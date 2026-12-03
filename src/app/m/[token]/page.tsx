@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 /**
- * 관리 링크로 들어옴 → 성공: 새 화면 없이 /map?recovered=1 (C10 토스트) / 실패: C10-b 옛 링크 안내
+ * 관리 링크로 들어옴 → POST /api/milemaps/sessions { manageToken } → 성공: 새 화면 없이 /map?recovered=1 (C10 토스트) / 실패: C10-b 옛 링크 안내
  * 담당: features/manage-link (RecoverScreen)
  */
 export default function Page() {

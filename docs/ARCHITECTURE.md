@@ -11,8 +11,9 @@
 |---|---|
 | 주인: 닉네임 → 마일맵 생성 → **관리 링크 저장** → 스토리로 초대 | 1:1 거리편지 (보내기·받기·배송 조회·보관함·편지함) |
 | 방문자: **공유 링크**로 들어와 로그인 없이 편지 남기기 (닉네임 산타 N) | 매직 링크·이메일 연결 (SES 승인 전) |
-| 12/25 0시 일괄 개봉 → 스토리 뷰어 → 한마디 카드 | 외부 브라우저 전환 화면 (인앱 그대로 사용) |
+| 12/25 0시 일괄 개봉 → 스토리 뷰어 → "편지 N통 도착" 카드로 스토리 공유 | 외부 브라우저 전환 화면 (인앱 그대로 사용) |
 | 쿠키 없음 → 관리 링크로 복구, 관리 링크 새로 받기 | 새해 편지 (시즌 종료 팝업에서 안내만) |
+| | 한마디 입력과 한마디 카드 C06-s (편지 쓰기 흐름 줄이기, §7-⑤) |
 
 ## 1. 화면 ↔ 라우트 ↔ 코드
 
@@ -26,7 +27,7 @@
 | C10 관리 링크 진입 + 토스트 · C10-b 옛 링크 | `/m/[token]` → `/map?recovered=1` | `features/manage-link/ui/RecoverScreen` |
 | C01 방문자 마일맵 | `/c/[mapId]` | `features/christmas-map/ui/VisitorMapScreen` |
 | C02 → A03 → A03-b → A07 출발 위치 → A08 봉인 → C04 → C04-b | `/c/[mapId]/write` | `features/map-letter` + `entities/sigungu/ui` |
-| C05 → C06 → C07 · C06-s | `/map/open` | `features/christmas-open` |
+| C05 → C06 → C07 | `/map/open` | `features/christmas-open` |
 | C08 시즌 종료 팝업 | `/map` (closesAt 이후 1회) | `features/christmas-map/ui/SeasonEndDialog` |
 
 ## 2. 폴더 트리
@@ -49,10 +50,10 @@ src/
 │   ├── share-link/            # ui/          C03-s 스토리 카드 + 공유 링크 복사
 │   ├── christmas-map/         # ui/           C03·C03-m·C01·C08
 │   ├── map-letter/            # api/ lib/ ui/ C02·A03·A03-b·A07·A08·C04·C04-b
-│   └── christmas-open/        # api/ ui/      C05·C06·C06-s·C07
+│   └── christmas-open/        # api/ ui/      C05·C06·C07
 ├── entities/
 │   ├── christmas-map/         # (model.ts zod 스키마, api.ts useMyMap/useMap) ui/ 지도 렌더러 어댑터, lib/ 마커·오픈 판정
-│   ├── sigungu/               # sigungu.json (npm run sync:sigungu), ui/ A07 위치 선택기(주인·방문자 공용), lib/ 검색·가까운 시군구
+│   ├── sigungu/               # sigungu.json (npm run sync:sigungu, 서버와 같은 코드표), ui/ A07 위치 선택기(주인·방문자 공용), lib/ 검색·가까운 시군구·코드→"부산 해운대구"·거리
 │   └── user/                  # (model.ts)
 ├── seasons/                   # default/ christmas/ newyear/ (토큰·오브제·일정), ui/ 배경 효과·오브제 슬롯
 ├── analytics/                 # (events.ts 명세, track.ts, PageViewTracker, gtag) — instrumentation-client.ts는 src/ 루트
@@ -90,21 +91,21 @@ src/
 - 서버 데이터(내 마일맵, 남의 마일맵, 개봉 편지, 산타 N)는 TanStack Query가 가져요.
 - 방문자가 쓰는 중인 편지와 단계, 시트 상태는 컴포넌트 상태로 둬요. 짧은 흐름이라 전역 상태를 두지 않았어요.
 - 개봉 전후 판정은 `serverNow()`(응답 `Date` 헤더 기준)로 화면을 나누고, 본문 차단은 서버가 해요.
-- 닉네임 산타 N은 서버가 순번으로 발급해요(동시 작성이나 blue/green 전환 중에도 번호가 겹치지 않게).
+- 닉네임 산타 N은 서버가 마일맵 안에서 겹치지 않게 발급해요(동시 작성이나 blue/green 전환 중에도). 프론트는 받은 값을 보여 주기만 해요(§7-②).
 
 ### 3-4. 인프라 (pr-obably-fine/infra)
 - Caddy가 `/api/*`는 backend-(blue|green)으로, 나머지는 frontend-(blue|green):3000으로 보내요. 한 번에 한쪽만 살아 있어요.
 - 브라우저는 같은 출처 `/api`만 호출해요. Next 서버는 백엔드를 부르지 않아요(컨테이너에 런타임 env가 없어요).
 - `deploymentId`(git sha)로 blue/green 전환 직후 옛 탭이 새 서버에 붙으면 하드 리로드해요. 헬스 체크 `GET /`는 정적 랜딩이 받아요.
 
-### 3-5. GA와 D2 기록
+### 3-5. GA
 - 페이지뷰는 `PageViewTracker` 한 곳에서 보내요(`/m/…`, `/c/…`는 패턴으로 바꿔서 보내요).
 - 커스텀 이벤트는 `analytics/events.ts`가 명세예요. 주인, 방문자, 12/25 이벤트와 공통 파라미터 `season`, `entry_from`, `in_app`이 있어요.
-- `JOURNEY_EVENTS`는 백엔드 `/api/logs`에도 sendBeacon으로 보내요(이탈 비율 집계).
+- 이탈 비율(퍼널)도 GA4 탐색 보고서로 봐요. 백엔드 `/api/logs`는 쓰지 않아요(§7-③).
 
 ## 4. MVP 흐름 빠짐 확인
 
-Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature에 들어가 있어요.
+Figma MVP 섹션 화면 26개(12/3 오후 기준) 중 MVP에서 뺀 C06-s를 제외한 25개가 모두 라우트와 feature에 들어가 있어요.
 
 | 줄 | 화면 | 라우트 | feature |
 |---|---|---|---|
@@ -115,7 +116,7 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 | | C03-s | `/map` | share-link |
 | ② 방문자 | C01 | `/c/[mapId]` | christmas-map |
 | | C02 · A03 · A03-b · A07 · A08 · C04 · C04-b | `/c/[mapId]/write` | map-letter + sigungu |
-| ③ 12/25 | C05 · C06 · C06-s · C07 | `/map/open` | christmas-open |
+| ③ 12/25 | C05 · C06 · C07 | `/map/open` | christmas-open |
 | | C08 | `/map` | christmas-map |
 | ④ 쿠키 없음 | C09 | `/map` · `/map/open` | manage-link |
 | | C10 · C10-b | `/m/[token]` → `/map?recovered=1` | manage-link |
@@ -128,7 +129,7 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 - 세 버튼 모두 `/map` 하나로 보내면 돼요. 세션이 있으면 C03, 없으면 C09가 떠요.
 
 ### Figma에 화면이 없지만 구조에서 처리하는 경우 (각 README에 적어 둠)
-- C05 "스토리에 공유하기"는 한마디 카드(C06-s)와 다른 "편지 N통 도착" 카드라서 카드 그리기는 `shared/lib/story-card`에 둬요.
+- C05 "스토리에 공유하기"는 "편지 N통 도착" 카드예요. 카드 그리기는 C03-s 초대 카드와 같이 쓰므로 `shared/lib/story-card`에 둬요.
 - 이미 세션이 있는 사람이 `/start`에 옴 → `/map`
 - 쿠키가 있는 주인이 자기 공유 링크로 들어옴 → `/map`
 - 없는 mapId → `not-found`
@@ -136,10 +137,10 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 - 12/25 이전 `/map/open` 직접 진입 → `/map`
 
 ## 5. 확정이 필요한 것
-1. **백엔드 "지도 스키마 V2"와 API 경로** (`shared/api/endpoints.ts` 가안): 마일맵·편지·관리 토큰 해시 테이블, 산타 N 발급, 12/25 전 본문 차단.
-2. **관리 링크 복구 방식**: `/m/{토큰}`을 프론트 페이지가 `POST`로 처리할지, 백엔드가 직접 받아 쿠키를 굽고 302로 보낼지 정해야 해요. 후자면 Caddy에 `/m/*` → backend 규칙이 필요해요.
+1. **API 명세**: 백엔드 명세와 대부분 같고, 다른 5가지는 §7에서 정했어요. 경로는 명세를 따라 `shared/api/endpoints.ts`에 모아요.
+2. ~~관리 링크 복구 방식~~ → **정함**: `/m/[token]` 페이지가 `POST /api/milemaps/sessions` `{ manageToken }`을 불러요. 서버가 주인 세션 쿠키를 심고 `milemapId`를 돌려줘요. Caddy `/m/*` 규칙은 필요 없어요.
 3. **인스타 인앱에서 카카오 공유창이 뜨는지** (테스트 중). 안 뜨면 C00의 기본 버튼을 "링크 복사"로 바꿔야 해요.
-4. **방문자 편지 수 상한, 스티커(누끼) 처리 위치**(클라이언트인지 서버인지). 사진은 C02에 "사진 1장 (선택) · 16:9"로 들어가 있어요(파일 저장소 E2 필요).
+4. **방문자 편지 수 상한, 스티커(누끼) 처리 위치**(클라이언트인지 서버인지). 사진은 C02에 "사진 1장 (선택) · 16:9"로 들어가 있어요(파일 저장소 E2 필요). 봉인 필수값은 본문·출발 지역이에요.
 5. **시즌 시각**: opensAt 12/25 00:00 KST와 closesAt(C08 노출 시점)을 정해야 해요.
 6. **지도 엔진**: `entities/christmas-map/ui/MapCanvas`만 교체하면 돼요.
 7. **위치 가져오기**: 인앱 테스트 표(Figma) 기준으로 지역 검색이 기본, "내 위치 가져오기"는 보조예요. 인앱에서 팝업 없이 멈추는 경우가 있어서 타임아웃(예: 8초) 뒤 실패 토스트를 띄워요. 지도에는 구 단위만, 서버에는 `sigunguCode`만 보내요.
@@ -159,4 +160,20 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 | 4 | 스토리 카드와 공유 링크 | `features/share-link` | #5 일부 |
 | 4-1 | 위치 선택기 (A07, 주인·방문자 공용) | `entities/sigungu` | (새로) |
 | 5 | 방문자 편지 남기기 (봉인 포함) | `features/map-letter` | #2, #4, #5 |
-| 6 | 12/25 개봉·스토리 뷰어·한마디 카드 | `features/christmas-open` | #9, #13 |
+| 6 | 12/25 개봉·스토리 뷰어·"편지 N통" 공유 카드 | `features/christmas-open` | #9 (#13 한마디 카드는 MVP 이후) |
+
+## 7. 백엔드 API 명세와 맞춘 결정 (12/3)
+
+| | 정한 것 | 이유 | 명세에서 바뀌는 것 |
+|---|---|---|---|
+| ① 지역 | **시군구 코드(5자리)로 주고받아요.** 요청은 `sigunguCode`, 응답의 지역도 코드(+화면용 이름은 있어도 됨) | "중구"는 서울·부산·대구 등 6곳에 있어서 이름은 시·도까지 맞춰야 하고 표기("서울"/"서울특별시")도 어긋나기 쉬워요. 코드는 백엔드 `sigungu.csv`와 같은 표라 변환이 필요 없어요. "내 위치 가져오기"도 기기 안에서 가장 가까운 코드를 찾아서 **좌표를 서버로 보내지 않아요.** 목록이 프론트에 있어서 인앱에서도 검색이 바로 돼요 | 마일맵 만들기·임시 저장·봉인을 코드 기준으로. `GET /api/regions`(시·도 목록, 시군구 목록)는 빼도 돼요 |
+| ② 산타 N | **서버가 발급해요.** 편지 초안을 만들 때 응답에 `senderNickname`을 담고, "다시 뽑기"는 서버에 새 닉네임을 요청해요 | 같은 마일맵 안에서 보내는 사람 이름이 겹치면 안 되고, 동시에 쓰는 사람끼리는 프론트가 알 수 없어요 | 초안 만들기 응답에 `senderNickname` 추가, 다시 뽑기 API 추가. 요청의 `senderNickname`은 빼요 |
+| ③ 행동 기록 | **GA만 써요.** `/api/logs`는 없어요 | 이탈 비율은 GA4 퍼널로 볼 수 있어요. API 하나와 저장 테이블을 줄여요 | 「이벤트 기록」 제거 그대로 |
+| ④ 최근 선택 지역 | **기기 저장소(localStorage)에 코드만** 저장해요 | 방문자는 로그인이 없어서 서버가 "내 편지"를 알기 어렵고, 편의 기능이라 사라져도 괜찮아요 | 「최근 고른 지역 보기」 `GET /api/regions?recent=5` 빼요 |
+| ⑤ 한마디 | **MVP에서 뺐어요.** C06-s 한마디 카드도 MVP 이후로 미루고, 스토리 공유는 C05 "편지 N통 도착" 카드 하나로 해요 | 편지 쓰기 흐름을 줄이기로 한 팀 결정과 맞추고, 남의 편지 내용을 스토리에 올리는 일도 피할 수 있어요 | 봉인 필수값은 본문·출발 지역 그대로 |
+
+**명세에서 확인한 것**
+- 관리 링크 되찾기: `POST /api/milemaps/sessions` `{ manageToken }` → 세션 쿠키 + `milemapId` (§5-2)
+- 12/25 개봉: 「마일맵 보기」 응답의 `pins`(주인일 때만 `letterId` 포함)로 편지 목록을 만들고, 스토리 뷰어에서 한 통씩 `POST /api/letters/{letterId}/open`을 불러요. 다음 편지는 미리 불러 두면 넘길 때 기다리지 않아요.
+- C05 "가장 멀리서 온 편지는 제주에서 452km"는 `pins`의 지역 코드와 주인 지역 코드로 프론트가 계산할 수 있어요(①을 코드로 정한 이유 중 하나). `pins`에 지역 코드가 들어 있어야 해요.
+
