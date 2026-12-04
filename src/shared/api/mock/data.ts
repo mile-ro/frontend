@@ -1,0 +1,101 @@
+/**
+ * 목업 데이터와 메모리 저장소. 새로고침하면 처음 상태로 돌아가요.
+ * 모양은 backend docs/milemap-api.md 계약서를 그대로 따라요.
+ * envelopeDesign 값은 계약서에 SOCK 하나만 있어서 나머지(ENVELOPE · BUNGEOPPANG · SNOWMAN · PHOTO)는 임시예요. 백엔드와 정하면 바꿔요.
+ */
+import { publicEnv } from "@/shared/config/public-env";
+
+export const OWNER_MAP_ID = "3f2a8c1e-7b4d-4e9a-9c1b-2d5e6f7a8b9c"; // 내 마일맵 (혜지)
+export const FRIEND_MAP_ID = "8d1b2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e"; // 친구 마일맵 (커비) → /c/{id} 로 편지 쓰기
+export const OPENS_AT = "2026-12-25T00:00:00+09:00";
+export const SEASON_END = "2027-01-01T00:00:00+09:00";
+export const ORIGIN = "https://milero.kr";
+
+export const NICKNAME_POOL = [
+  "커비", "소니", "미니", "감자", "신지", "에디", "카일", "카티", "해나", "훈", "데이빗", "미아", "옴마",
+  "감야", "우찬", "카본", "상현", "지니", "뚜뚜", "쳇쳇", "스카이", "테리", "도리", "로보", "아크",
+];
+
+type Photo = { key: string; layout: { x: number; y: number; scale: number } | null };
+export type MockLetter = {
+  letterId: number;
+  mapId: string;
+  mine: boolean; // 지금 사용자가 쓴 편지인지
+  senderNickname: string;
+  envelopeDesign: string | null;
+  envelopeDecoration: unknown;
+  envelopeImageKey: string | null;
+  content: string | null;
+  photo: Photo | null;
+  departureSigunguCode: string | null;
+  status: "DRAFT" | "SEALED";
+  departedAt: string | null; // 봉인 시각 = 출발 시각
+  firstOpenedAt: string | null;
+};
+export type MockMap = { milemapId: string; name: string; ownerSigunguCode: string; isOwner: boolean };
+
+const received = (
+  letterId: number, senderNickname: string, envelopeDesign: string, departureSigunguCode: string, content: string, departedAt: string,
+): MockLetter => ({
+  letterId, mapId: OWNER_MAP_ID, mine: false, senderNickname, envelopeDesign,
+  envelopeDecoration: { stickers: [{ key: "star", x: 0.4, y: 0.2 }] }, envelopeImageKey: null,
+  content, photo: null, departureSigunguCode, status: "SEALED", departedAt, firstOpenedAt: null,
+});
+
+function initialState() {
+  const scenario = publicEnv.apiMockScenario;
+  const maps = new Map<string, MockMap>([
+    [FRIEND_MAP_ID, { milemapId: FRIEND_MAP_ID, name: "커비", ownerSigunguCode: "26350", isOwner: false }],
+  ]);
+  if (scenario !== "new-user") {
+    maps.set(OWNER_MAP_ID, { milemapId: OWNER_MAP_ID, name: "혜지", ownerSigunguCode: "11440", isOwner: true });
+  }
+  const letters: MockLetter[] = scenario === "empty" || scenario === "new-user" ? [] : [
+    received(101, "커비", "SOCK", "26350", "혜지야 메리 크리스마스. 올해 같이 다닌 전시들 정말 좋았어. 내년에도 잘 부탁해.", "2026-12-03T21:10:00+09:00"),
+    received(102, "감자", "BUNGEOPPANG", "50110", "제주에서 보내! 귤 많이 보낼게.", "2026-12-05T10:00:00+09:00"),
+    received(103, "아크", "SNOWMAN", "47130", "경주에서 눈사람 하나 보내요.", "2026-12-07T19:30:00+09:00"),
+    received(104, "미아", "ENVELOPE", "41135", "판교 퇴근길에 쓰는 편지.", "2026-12-10T22:00:00+09:00"),
+    received(105, "도리", "SOCK", "30170", "대전 성심당 빵 같이 먹자.", "2026-12-12T13:20:00+09:00"),
+    received(106, "로보", "SNOWMAN", "11680", "강남에서 보내는 짧은 편지.", "2026-12-14T08:45:00+09:00"),
+  ];
+  return {
+    hasSession: scenario !== "no-session",
+    maps,
+    letters: new Map(letters.map((l) => [l.letterId, l])),
+    nextLetterId: 1001,
+    manageToken: "mock-manage-token",
+  };
+}
+
+export const store = initialState();
+
+/** 목업 서버 시각 (NEXT_PUBLIC_API_MOCK_NOW 가 있으면 그 시각) */
+export function mockNow(): number {
+  const fixed = publicEnv.apiMockNow ? Date.parse(publicEnv.apiMockNow) : NaN;
+  return Number.isNaN(fixed) ? Date.now() : fixed;
+}
+
+/** 센 대상 편지 = 봉인된 편지 (목업에는 숨긴 편지 없음) */
+export const countedLetters = (mapId: string) =>
+  [...store.letters.values()].filter((l) => l.mapId === mapId && l.status === "SEALED");
+
+/** 계약서 §0 마일맵 상태 계산 (위에서부터 먼저 맞는 것) */
+export function mapStatus(mapId: string) {
+  const now = mockNow();
+  if (now >= Date.parse(SEASON_END)) return "CLOSED";
+  if (now < Date.parse(OPENS_AT)) return "COLLECTING";
+  const counted = countedLetters(mapId);
+  return counted.length > 0 && counted.every((l) => l.firstOpenedAt) ? "OPENED" : "READY_TO_OPEN";
+}
+
+/** 마일맵에 아직 안 쓴 이름을 무작위로. 다 쓰면 전체에서, except(지금 이름)는 빼요 */
+export function pickNickname(mapId: string, except?: string) {
+  const used = new Set([...store.letters.values()].filter((l) => l.mapId === mapId).map((l) => l.senderNickname));
+  const unused = NICKNAME_POOL.filter((n) => !used.has(n) && n !== except);
+  const pool = unused.length > 0 ? unused : NICKNAME_POOL.filter((n) => n !== except);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/** S3 읽기 주소 대신 쓰는 그림 (목업은 실제 파일이 없어요) */
+export const mockImageUrl = (key: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><rect width="512" height="512" rx="48" fill="#EEF2F0"/><text x="50%" y="50%" text-anchor="middle" font-size="28" fill="#5E6964">${key.split("/").pop()}</text></svg>`)}`;

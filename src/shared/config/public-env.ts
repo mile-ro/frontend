@@ -1,7 +1,14 @@
 /**
- * NEXT_PUBLIC_* 모음. 운영 컨테이너는 런타임 env 가 없어서 빌드할 때 번들에 박혀요 (Dockerfile · docker-publish.yml).
- * process.env.NEXT_PUBLIC_X 는 이렇게 글자 그대로 써야 빌드가 값으로 바꿔 줘요.
+ * NEXT_PUBLIC_* 모음. 빌드할 때 값이 코드에 박혀요(운영 컨테이너에는 런타임 env가 없어요).
+ * process.env.NEXT_PUBLIC_XXX 는 이렇게 글자 그대로 써야 Next가 바꿔 넣어요.
  */
 export const publicEnv = {
+  /** 카카오 JS SDK 키 (카카오톡 나에게 보내기). 없으면 링크 복사로 대신해요 */
   kakaoJsKey: process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? "",
-};
+  /** "1"이면 백엔드 대신 shared/api/mock 이 응답해요 (로컬 개발 전용) */
+  apiMock: process.env.NEXT_PUBLIC_API_MOCK === "1",
+  /** 목업 상황: default(주인 + 친구 마일맵) · new-user(마일맵 없음) · no-session(쿠키 없음) · empty(받은 편지 0통) */
+  apiMockScenario: process.env.NEXT_PUBLIC_API_MOCK_SCENARIO ?? "default",
+  /** 목업 서버 시각(ISO). 예: 2026-12-25T09:00:00+09:00 → 12/25 이후 화면 확인 */
+  apiMockNow: process.env.NEXT_PUBLIC_API_MOCK_NOW,
+} as const;
