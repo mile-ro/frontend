@@ -1,0 +1,14 @@
+/* Figma v3.3 A01 (3293:49421): 상태 바 아래 31 에 「마일로」, 그 아래 제목 */
+.brand {
+  padding-top: 31px;
+  text-align: center;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  color: var(--on-dark);
+  opacity: 0.72;
+}
+
+/* CTA 가 두 줄(54 + 4 + 44)이라 토스트를 그 위 12 에 띄워요 */
+.toastAboveTwoButtons { display: contents; --toast-offset: 114px; } /* 버튼 사이 간격에 끼지 않게 */
