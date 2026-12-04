@@ -6,9 +6,14 @@ function makeQueryClient() {
     defaultOptions: {
       queries: {
         staleTime: 30_000,
-        // 4xx 는 다시 불러도 같아요. 네트워크 · 5xx 만 한 번 더
-        retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 1,
+        // 4xx · 응답 모양 다름은 다시 불러도 같아요. 네트워크(status 0) · 5xx 만 한 번 더
+        retry: (count, error) =>
+          !(error instanceof ApiError && error.status >= 200 && error.status < 500) && count < 1,
+        // 인앱 브라우저는 앱을 오가며 포커스가 자주 바뀌어서 포커스 때 다시 부르지 않아요
+        refetchOnWindowFocus: false,
       },
+      // 쓰기는 재시도하지 않아요 (봉인을 두 번 보내지 않게)
+      mutations: { retry: false },
     },
   });
 }
