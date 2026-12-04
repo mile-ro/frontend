@@ -11,6 +11,6 @@ export function checkMapName(raw: string): MapNameProblem | null {
 }
 
 export const mapNameMessage: Record<MapNameProblem, string> = {
-  empty: "마일맵 이름을 써 주세요",
+  empty: "이름을 써 주세요",
   tooLong: `이름은 ${MAP_NAME_MAX}자까지 쓸 수 있어요`,
 };
