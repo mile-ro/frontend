@@ -1,0 +1,61 @@
+/*
+ * 크리스마스 MVP 화면 테마 (docs/DESIGN_SYSTEM.md §1).
+ * 화면 루트에 data-theme 를 달아 고른다. 없으면 라이트(globals.css).
+ *   data-theme="map" : 크리스마스 밤 지도 (C00 · C01 · C03 · C08 · C10)
+ *   data-theme="sky" : 눈 내리는 밤하늘 (A01 · C05)
+ * 지도 위 바텀시트 · 모달은 라이트 유리 그대로라 data-theme="light" 로 되돌린다.
+ */
+[data-season="christmas"] {
+  /* 밤 지도 */
+  --map-ground: #0f2a20;
+  --map-block: #143528;
+  --map-road: #1d4534;
+  --map-label: rgba(246, 239, 223, 0.45);
+  --gold: #f2c063; /* 창문 · 가로등 · 카운트다운 숫자 */
+  --gold-glow: 0 0 18px rgba(242, 192, 99, 0.45);
+  --lamp: #ffc95c; /* 마커 뒤 빛 · 새 편지 점 · +N 배지 */
+  --night-ground: #0a1820;
+  --night-surface: #12241d;
+  --night-glass: rgba(24, 38, 31, 0.72);
+  --night-line: rgba(255, 255, 255, 0.14);
+  --shadow-night-glass: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --map-top-scrim: linear-gradient(180deg, rgba(10, 24, 32, 0.95) 0%, rgba(10, 24, 32, 0.65) 60%, rgba(10, 24, 32, 0) 100%);
+  --snow: #ffffff;
+
+  /* 어두운 바탕 위 글자 */
+  --on-dark: #f3eee4;
+  --on-dark-sub: #a3aaa6;
+  --on-dark-faint: #6c7570;
+
+  /* 밤하늘 (A01 · C05) */
+  --sky-gradient: linear-gradient(180deg, #0d1a2a 0%, #0f2a20 55%, #0a1e17 100%);
+  --dark-red: #cf433e;
+  --gold-muted: #d8b36a;
+  --dark-slot: rgba(255, 255, 255, 0.04);
+  --dark-slot-line: rgba(255, 255, 255, 0.14);
+}
+
+/* 지도 · 밤하늘: 글자 역할 토큰만 바꿔 끼운다. 화면 구조는 그대로 */
+[data-season="christmas"] [data-theme="map"],
+[data-season="christmas"] [data-theme="sky"] {
+  --text: var(--on-dark);
+  --text-sub: var(--on-dark-sub);
+  --text-faint: var(--on-dark-faint);
+  --slot: var(--dark-slot);
+  --slot-line: var(--dark-slot-line);
+  color: var(--text);
+}
+[data-season="christmas"] [data-theme="map"] { background: var(--map-ground); }
+[data-season="christmas"] [data-theme="sky"] {
+  --primary: var(--dark-red);
+  --shadow-primary: none;
+  background: var(--sky-gradient);
+}
+[data-season="christmas"] [data-theme="light"] {
+  --text: #16201c;
+  --text-sub: #5e6964;
+  --text-faint: #8a938f;
+  --slot: rgba(23, 36, 30, 0.03);
+  --slot-line: rgba(23, 36, 30, 0.16);
+  color: var(--text);
+}
