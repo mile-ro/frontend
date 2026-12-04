@@ -1,19 +1,85 @@
-/* 와이어프레임 흑백 팔레트. 시즌은 --color-accent 등만 덮어쓴다. 화면별 스타일은 각 이슈에서 추가 */
+/*
+ * 마일로 기본 토큰 = Figma 변수 컬렉션 "Milero" (docs/DESIGN_SYSTEM.md, v3.3).
+ * 기본은 라이트 화면. 지도 · 밤하늘 화면 토큰은 seasons/christmas/theme.css 에 있다.
+ * 화면별 스타일은 각 이슈에서 CSS Module로 쓰고, 색 · 모서리 · 그림자는 토큰만 쓴다 (hex 직접 쓰지 않기).
+ */
 :root {
-  --color-bg: #ffffff;
-  --color-surface: #f2f4f6;
-  --color-line: #e5e8eb;
-  --color-text: #191f28;
-  --color-sub: #8b95a1;
-  --color-accent: #191f28;
+  /* 라이트 바탕 */
+  --bg: #f8f9fa;
+  --bg-top: #ffffff;
+  --bg-bottom: #f5f7f6;
+  --bg-gradient: linear-gradient(180deg, var(--bg-top) 0%, var(--bg) 55%, var(--bg-bottom) 100%);
+  --surface: #ffffff;
+  --surface-2: #eef2f0;
+  --fill: rgba(23, 36, 30, 0.05);
+  --line: rgba(23, 36, 30, 0.08);
+  --slot: rgba(23, 36, 30, 0.03);
+  --slot-line: rgba(23, 36, 30, 0.16);
+  --scrim: rgba(5, 11, 14, 0.4);
+
+  /* 글자 */
+  --text: #16201c;
+  --text-sub: #5e6964;
+  --text-faint: #8a938f;
+
+  /* 브랜드 · 포인트 */
+  --primary: #1f4a3a;
+  --primary-tint: rgba(83, 159, 106, 0.25);
+  --primary-shadow: #143528;
+  --on-primary: #ffffff;
+  --red: #d92d3a; /* 편지 포인트 전용: 입력 커서 · 편지지 스트라이프 · 소인 · 봉인. 버튼에는 안 씀 */
+  --green: #23855b; /* 라이트 토스트 완료 체크 */
+  --gold-deep: #a87b26; /* 라이트 위 금색 아이콘 (관리 링크 열쇠) */
+
+  /* 편지 */
+  --paper: #fffdf7;
+  --paper-line: #eee5d3;
+  --letter-ink: #3a2a1e;
+  --letter-sub: #8c7b66;
+
+  /* 유리 면: 바탕 + 블러 + 1px 하이라이트 보더 + 그림자. 유리 위에 유리를 겹치지 않는다 */
+  --glass: rgba(255, 255, 255, 0.6);
+  --glass-strong: rgba(252, 253, 253, 0.9);
+  --glass-line: rgba(255, 255, 255, 0.85);
+  --glass-blur: blur(24px);
+  --glass-strong-blur: blur(30px);
+  --shadow-glass: 0 6px 24px rgba(28, 58, 46, 0.06);
+  --shadow-glass-strong: 0 12px 40px rgba(28, 58, 46, 0.14);
+  --shadow-primary: 0 1px 18px -4px var(--primary-shadow);
+  --shadow-sticker: drop-shadow(0 4px 12px rgba(28, 58, 46, 0.12));
+
+  /* 글꼴: Pretendard 하나 */
+  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+
+  /* 모서리 */
+  --r-button: 999px; /* 버튼 · FAB는 알약형 */
+  --r-field: 14px; /* 입력 · 검색 · 링크 박스 */
+  --r-chip: 10px;
+  --r-toast: 14px;
+  --r-card: 20px; /* 유리 카드 · 모달 */
+  --r-sheet: 24px; /* 바텀시트 윗변 */
+
+  /* 스티커 표시 크기 (원본 512×512) */
+  --sticker-map: 72px;
+  --sticker-focus: 96px;
+  --sticker-list: 48px;
+
+  --button-h: 54px;
+  --gutter: 20px;
+  --cta-bottom: max(20px, calc(env(safe-area-inset-bottom) + 12px));
   --app-max-width: 480px;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { background: var(--color-surface); color: var(--color-text); }
-body { font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Noto Sans KR", sans-serif; -webkit-font-smoothing: antialiased; }
+html, body { background: var(--surface-2); color: var(--text); }
+body { font-family: var(--font-ui); font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; word-break: keep-all; }
 /* 모바일 우선: 데스크톱에선 가운데 폰 폭 컬럼 */
-body > * { max-width: var(--app-max-width); min-height: 100dvh; margin: 0 auto; background: var(--color-bg); }
-button { font: inherit; cursor: pointer; }
+body > * { max-width: var(--app-max-width); min-height: 100dvh; margin: 0 auto; background: var(--bg-gradient); }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
 a { color: inherit; text-decoration: none; }
-input, textarea { font-size: 16px; } /* iOS 인앱에서 16px 미만이면 입력할 때 화면이 확대됨 */
+input, textarea { font: inherit; font-size: 16px; caret-color: var(--red); } /* iOS 인앱에서 16px 미만이면 입력할 때 화면이 확대됨 */
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "@/seasons/christmas/theme.css";
 
 export const metadata: Metadata = {
   title: { default: "마일로", template: "%s · 마일로" },
@@ -12,13 +13,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
-  themeColor: "#FFFFFF",
+  themeColor: "#F8F9FA",
 };
 
-// TODO(공통 기반 이슈): 시즌(data-season·토큰), TanStack Query Provider, GA(AnalyticsProvider)를 여기서 감싼다
+// MVP는 크리스마스만 있어서 data-season을 고정한다. 화면 테마(지도 · 밤하늘)는 각 화면 루트의 data-theme로 고른다
+// TODO(공통 기반 이슈): TanStack Query Provider, GA(AnalyticsProvider)를 여기서 감싼다
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko">
+    <html lang="ko" data-season="christmas">
       <body>{children}</body>
     </html>
   );
