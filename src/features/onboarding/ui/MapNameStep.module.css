@@ -1,0 +1,14 @@
+/* Figma v3.3 A02 (3293:49444): 입력 아래 64 · 표지판 132 · 미리보기 16 */
+.slot {
+  width: 132px;
+  height: 132px;
+  margin: 64px auto 0;
+  border-radius: 50%;
+  background: var(--slot);
+  border: 1px dashed var(--slot-line);
+}
+
+.preview { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 16px; text-align: center; }
+.previewLabel { font-size: 12px; line-height: 17px; color: var(--text-sub); }
+.previewTitle { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.previewTitle[data-example] { color: var(--text-faint); }
