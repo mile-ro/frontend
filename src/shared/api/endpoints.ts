@@ -4,4 +4,5 @@
 export const endpoints = {
   sessions: "/api/sessions", // POST 본문 없음 → 201 새 세션(Set-Cookie) · 200 이미 있음
   me: "/api/me", //             GET → { milemapId, draftLetterId } · 401 NO_SESSION = 처음 온 사람
+  milemaps: "/api/milemaps", // POST { name, sigunguCode } → 201 { milemapId, shareUrl, manageUrl(이때 한 번뿐) }
 } as const;

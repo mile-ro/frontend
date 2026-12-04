@@ -1,0 +1,61 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Chip, List, ListRow, SearchField } from "@/shared/ui";
+import { locate } from "../lib/locate";
+import { useRecentSigungu } from "../lib/recent";
+import { nearestSigungu, regionLabel, searchSigungu, sidoLabel } from "../lib/regions";
+import styles from "./RegionPicker.module.css";
+
+export const REGION_SEARCH_ID = "region-search";
+
+/**
+ * A07 지역 고르기 (주인 · 방문자 공용). 화면 제목 · CTA 는 쓰는 쪽이 정해요.
+ * - 지역 검색이 기본, 「현재 위치」는 보조 (인앱 브라우저에서 자주 막혀요)
+ * - 좌표는 기기 안에서 가장 가까운 시군구로만 바꾸고, 밖으로는 시군구 코드만 내보내요
+ * - 위치를 못 가져오면 onLocateFail 을 부르고 검색 입력에 포커스를 줘요
+ */
+export function RegionPicker({ value, onChange, onLocateFail }: {
+  value: string | null;
+  onChange: (code: string) => void;
+  onLocateFail: () => void;
+}) {
+  const [query, setQuery] = useState("");
+  const recent = useRecentSigungu();
+  const [locating, setLocating] = useState(false);
+
+  const codes = useMemo(() => {
+    if (query.trim()) return searchSigungu(query).map((s) => s.code);
+    return value && !recent.includes(value) ? [value, ...recent] : recent; // 고른 지역 · 최근 고른 지역
+  }, [query, recent, value]);
+
+  const onLocate = async () => {
+    if (locating) return;
+    setLocating(true);
+    try {
+      const { latitude, longitude } = await locate();
+      setQuery("");
+      onChange(nearestSigungu(latitude, longitude).code);
+    } catch {
+      onLocateFail();
+      document.getElementById(REGION_SEARCH_ID)?.focus();
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  return (
+    <div className={styles.picker}>
+      <SearchField id={REGION_SEARCH_ID} value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+      <Chip icon="locate" onClick={onLocate} aria-busy={locating || undefined} className={styles.chip}>현재 위치</Chip>
+      {codes.length > 0 && (
+        <List className={styles.list}>
+          {codes.map((code) => (
+            <ListRow key={code} title={regionLabel(code)} sub={sidoLabel(code)} selected={code === value} onClick={() => onChange(code)} />
+          ))}
+        </List>
+      )}
+      {query.trim() && codes.length === 0 && <p className={styles.empty}>찾는 지역이 없어요. 구 이름으로 찾아 보세요</p>}
+    </div>
+  );
+}
