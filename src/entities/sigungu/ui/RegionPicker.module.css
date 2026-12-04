@@ -1,0 +1,6 @@
+/* Figma v3.3 A07 (3293:49483): 검색 54 → 12 → 칩 34 → 20 → 지역 카드 */
+.picker { display: flex; flex-direction: column; align-items: flex-start; }
+.picker > :first-child { align-self: stretch; }
+.chip { margin-top: 12px; }
+.list { align-self: stretch; margin-top: 20px; }
+.empty { margin-top: 20px; font-size: 14px; line-height: 21px; color: var(--text-sub); }
