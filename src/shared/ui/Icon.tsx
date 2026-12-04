@@ -1,0 +1,27 @@
+import type { ReactElement } from "react";
+
+const PATHS = {
+  back: <path d="M20 12H5M11 6l-6 6 6 6" />,
+  prev: <path d="M15 5l-7 7 7 7" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  check: <path d="M5 12.5l5 4.5 9-9.5" />,
+  chevron: <path d="M9 5l7 7-7 7" />,
+  search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></>,
+  locate: <path d="M4 11l16-7-7 16-2-7-7-2z" />,
+  copy: <><rect x="8" y="8" width="11" height="11" rx="3" /><path d="M16 5H8a3 3 0 0 0-3 3v8" /></>,
+  share: <><path d="M12 4v11M7.5 8.5L12 4l4.5 4.5" /><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>,
+  key: <><circle cx="8" cy="12" r="4" /><path d="M12 12h8M17 12v3M20 12v2" /></>,
+  image: <><rect x="4" y="5" width="16" height="14" rx="3" /><path d="M5 17l5-4 4 3 2.5-2 3.5 3" /></>,
+} satisfies Record<string, ReactElement>;
+
+export type IconName = keyof typeof PATHS;
+
+/** 24 그리드 선 아이콘. 색은 currentColor */
+export function Icon({ name, size = 24, className }: { name: IconName; size?: number; className?: string }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+      {PATHS[name]}
+    </svg>
+  );
+}

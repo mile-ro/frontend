@@ -1,0 +1,14 @@
+/* 화면 맨 위 레이어. 터치는 아래로 통과 */
+.snow { position: absolute; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.flake {
+  position: absolute; top: -16px; border-radius: 50%; background: var(--snow);
+  animation: fall var(--d) linear var(--delay) infinite;
+}
+.front { filter: blur(3px); }
+@keyframes fall {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(var(--drift), calc(100dvh + 32px), 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flake { animation: none; transform: translate3d(0, var(--y0), 0); }
+}

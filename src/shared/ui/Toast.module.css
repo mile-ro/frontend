@@ -1,0 +1,20 @@
+/* 하단 CTA 12px 위. CTA가 두 줄이면 화면에서 --toast-offset 을 늘려요 */
+.wrap {
+  position: fixed; left: 50%; z-index: 50; width: calc(min(100vw, var(--app-max-width)) - 2 * var(--gutter)); transform: translateX(-50%);
+  bottom: calc(var(--cta-bottom) + var(--toast-offset, 66px)); pointer-events: none;
+}
+.toast {
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--r-toast);
+  font-size: 14px; line-height: 21px; animation: rise 200ms ease-out;
+}
+.light {
+  background: var(--glass-strong); backdrop-filter: var(--glass-strong-blur);
+  border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass-strong); color: var(--text);
+}
+.light svg { color: var(--green); }
+.night {
+  background: var(--night-glass); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
+}
+.night svg { color: var(--lamp); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
