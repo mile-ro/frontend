@@ -31,6 +31,11 @@
   --green: #23855b; /* 라이트 토스트 완료 체크 */
   --gold-deep: #a87b26; /* 라이트 위 금색 아이콘 (관리 링크 열쇠) */
 
+  /* 라이트 화면 뒤 흐린 지도 (Figma Map Ground · Theme=Mono, A02) */
+  --mono-ground: #f1f3f5;
+  --mono-block: #e6e9ec;
+  --mono-road: #ffffff;
+
   /* 편지 */
   --paper: #fffdf7;
   --paper-line: #eee5d3;
