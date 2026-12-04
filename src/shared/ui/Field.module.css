@@ -1,0 +1,23 @@
+.field { display: flex; flex-direction: column; gap: 8px; }
+.label { font-size: 13px; font-weight: 500; line-height: 18px; color: var(--text-sub); }
+.box {
+  display: flex; align-items: center; gap: 10px; height: var(--button-h); padding: 0 16px; border-radius: var(--r-field);
+  background: var(--glass); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass); color: var(--text-faint);
+  transition: background 160ms, box-shadow 160ms;
+}
+.box:focus-within { background: var(--surface); box-shadow: 0 6px 22px rgba(28, 58, 46, 0.1); }
+.box[data-disabled] { background: var(--fill); border-color: transparent; box-shadow: none; }
+.input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); }
+.input::placeholder { color: var(--text-faint); }
+.input:disabled { color: var(--text-faint); }
+.input::-webkit-search-cancel-button { display: none; }
+.hint { font-size: 12px; line-height: 17px; color: var(--text-sub); }
+
+.chip {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; border-radius: var(--r-chip);
+  font-size: 13px; font-weight: 500; color: var(--text);
+  background: var(--glass); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass);
+}
+.chip svg { color: var(--text-sub); }

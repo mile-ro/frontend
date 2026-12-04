@@ -1,0 +1,12 @@
+.list {
+  display: flex; flex-direction: column; padding: 2px 16px; border-radius: var(--r-card);
+  background: var(--glass); backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass);
+}
+.plain { padding: 0; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
+.row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 0; text-align: left; }
+.text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.title { font-weight: 500; color: var(--text); }
+.sub { font-size: 14px; line-height: 21px; color: var(--text-sub); }
+.check { color: var(--primary); }
+.chevron { color: var(--text-faint); }

@@ -1,0 +1,7 @@
+.box { display: flex; align-items: center; gap: 12px; padding: 6px 6px 6px 16px; border-radius: var(--r-field); background: var(--fill); }
+.key { flex: none; color: var(--gold-deep); }
+.text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 1px; }
+.label { font-size: 12px; line-height: 17px; color: var(--text-sub); }
+/* 클립보드가 막힌 인앱에서도 길게 눌러 통째로 복사할 수 있게 */
+.url { overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; user-select: all; -webkit-user-select: all; }
+.copy { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; color: var(--text-sub); }
