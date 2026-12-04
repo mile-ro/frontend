@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { publicEnv } from "@/shared/config/public-env";
 import { syncServerClock } from "@/shared/lib/server-clock";
 
 /**
@@ -13,6 +14,8 @@ import { syncServerClock } from "@/shared/lib/server-clock";
  *   - 서버 에러: 계약서의 code (예: MAILBOX_CLOSED)
  *   - NETWORK_ERROR (status 0): 연결 실패
  *   - INVALID_RESPONSE: 응답이 zod 스키마와 다름(계약서와 어긋남). 콘솔에 어디가 다른지 찍어요
+ *
+ * NEXT_PUBLIC_API_MOCK=1 이면 fetch 대신 shared/api/mock 이 응답해요 (shared/api/mock/README.md).
  */
 export class ApiError extends Error {
   constructor(
@@ -38,13 +41,15 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortEr
 async function request<T>(path: string, method: string, schema?: z.ZodType<T>, body?: unknown, init?: Init): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(path, {
-      method,
-      credentials: "same-origin",
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-      signal: init?.signal,
-    });
+    res = publicEnv.apiMock
+      ? await (await import("./mock")).mockFetch(method, path, body)
+      : await fetch(path, {
+          method,
+          credentials: "same-origin",
+          headers: body === undefined ? undefined : { "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          signal: init?.signal,
+        });
   } catch (e) {
     if (isAbort(e)) throw e; // TanStack Query 취소는 그대로 넘겨요
     throw networkError();
@@ -88,6 +93,11 @@ export const api = {
  * Content-Type 과 크기가 주소를 받을 때 보낸 값과 같아야 S3 가 받아 줘요. 주소는 60초만 유효해요.
  */
 export async function uploadToPresignedUrl(uploadUrl: string, file: Blob, init?: Init): Promise<void> {
+  if (publicEnv.apiMock) {
+    const { mockUpload } = await import("./mock");
+    if (!(await mockUpload(uploadUrl, file))) throw new ApiError(403, "UPLOAD_FAILED", "사진을 올리지 못했어요");
+    return;
+  }
   let res: Response;
   try {
     res = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": file.type }, body: file, signal: init?.signal });
