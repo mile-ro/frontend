@@ -3,9 +3,13 @@
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
+import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
+import type { PhotoLayout } from "@/entities/letter/model";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
 import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
+import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
+import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
@@ -13,7 +17,7 @@ type Step = "compose" | "object";
 
 /**
  * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제(#22) → A03-b → A07 출발 위치 → A08 봉인 → C04
- * 단계는 이 컴포넌트 상태예요. 본문은 서버에 자동 저장돼서 다시 들어와도 이어 써요.
+ * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
  * - 없는 마일맵(404) → not-found
@@ -25,13 +29,17 @@ export function WriteFlow() {
   const isOwner = Boolean(map.data?.isOwner);
   const draft = useLetterDraft(mapId);
   const reroll = useRerollNickname(mapId);
+  const photo = useLetterPhoto(mapId);
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
   const letter = draft.data;
   const content = edited ?? letter?.content ?? "";
-  const autosave = useAutosaveLetter(mapId, letter, content);
+  const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
+  const photoUrl = letter?.photo?.url ?? null;
+  const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
+  const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
 
   const error = draft.error ?? map.error;
   const closed = isApiError(error, "MAILBOX_CLOSED");
@@ -68,6 +76,7 @@ export function WriteFlow() {
 
   const onDone = async () => {
     if (!content.trim()) return show("편지 내용을 적어 주세요");
+    if (photo.attach.isPending) return show("사진을 올리는 중이에요. 잠시만 기다려 주세요");
     if (busy.current) return;
     busy.current = true;
     try {
@@ -91,6 +100,29 @@ export function WriteFlow() {
         reroll.mutate(letter.letterId, { onError: () => show("이름을 바꾸지 못했어요. 다시 눌러 주세요") });
       }}
       rerolling={reroll.isPending}
+      photo={
+        <LetterPhoto
+          url={photoUrl}
+          layout={layout}
+          onLayoutChange={setMovedLayout}
+          onPick={(file) => {
+            if (photo.attach.isPending) return;
+            photo.attach.mutate(
+              { letterId: letter.letterId, file },
+              { onSuccess: () => setMovedLayout(null), onError: (e) => show(letterPhotoErrorMessage(e)) },
+            );
+          }}
+          onRemove={() => {
+            if (photo.remove.isPending) return;
+            photo.remove.mutate(letter.letterId, {
+              onSuccess: () => setMovedLayout(null),
+              onError: () => show("사진을 빼지 못했어요. 다시 눌러 주세요"),
+            });
+          }}
+          uploading={photo.attach.isPending}
+          removing={photo.remove.isPending}
+        />
+      }
       notice={`편지는 암호화해서 보관하고, 12월 25일에 ${map.data.name}만 열어 볼 수 있어요`}
       onBack={back}
       onDone={onDone}

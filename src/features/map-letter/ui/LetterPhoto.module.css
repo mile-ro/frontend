@@ -1,0 +1,23 @@
+/* 사진 칸 16:9 (Figma v3.3 C02 「Slot · 편지 사진 (선택, 16:9)」) */
+.slot {
+  display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; aspect-ratio: 16 / 9;
+  border: 1px dashed var(--letter-sub); border-radius: 3px; background: transparent;
+  color: var(--letter-sub); font-size: 14px; line-height: 21px;
+}
+.slot[aria-busy] { opacity: 0.6; }
+
+/* 붙인 뒤: 같은 틀에 사진을 꽉 채워요. 끌기 · 두 손가락 확대 동안 화면이 같이 움직이지 않게 touch-action: none */
+.attached { display: flex; flex-direction: column; gap: 8px; }
+.frame {
+  position: relative; overflow: hidden; aspect-ratio: 16 / 9; border-radius: 3px;
+  background: var(--surface-2); cursor: grab; touch-action: none; user-select: none;
+}
+.frame:active { cursor: grabbing; }
+.frame[aria-busy] { opacity: 0.6; }
+.frame img { display: block; pointer-events: none; }
+.remove {
+  position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px;
+  border-radius: 999px; background: rgba(28, 58, 46, 0.55); color: #fff;
+}
+
+.hint { font-size: 12px; line-height: 17px; color: var(--letter-sub); }
