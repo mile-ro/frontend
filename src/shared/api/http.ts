@@ -33,7 +33,7 @@ export function isApiError(e: unknown, code?: string): e is ApiError {
   return e instanceof ApiError && (code === undefined || e.code === code);
 }
 
-type Init = { signal?: AbortSignal };
+type Init = { signal?: AbortSignal; keepalive?: boolean }; // keepalive: 화면을 닫는 중에도 요청을 끝까지 보내요 (자동 저장)
 
 const networkError = () => new ApiError(0, "NETWORK_ERROR", "인터넷 연결을 확인해 주세요");
 const isAbort = (e: unknown) => e instanceof DOMException && e.name === "AbortError";
@@ -49,6 +49,7 @@ async function request<T>(path: string, method: string, schema?: z.ZodType<T>, b
           headers: body === undefined ? undefined : { "content-type": "application/json" },
           body: body === undefined ? undefined : JSON.stringify(body),
           signal: init?.signal,
+          keepalive: init?.keepalive,
         });
   } catch (e) {
     if (isAbort(e)) throw e; // TanStack Query 취소는 그대로 넘겨요

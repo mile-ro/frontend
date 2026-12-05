@@ -1,0 +1,101 @@
+"use client";
+
+import { notFound, useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useMileMap } from "@/entities/christmas-map/api";
+import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
+import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
+import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
+import { isApiError } from "@/shared/api/http";
+import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
+
+type Step = "compose" | "object";
+
+/**
+ * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제(#22) → A03-b → A07 출발 위치 → A08 봉인 → C04
+ * 단계는 이 컴포넌트 상태예요. 본문은 서버에 자동 저장돼서 다시 들어와도 이어 써요.
+ * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
+ * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
+ * - 없는 마일맵(404) → not-found
+ */
+export function WriteFlow() {
+  const { mapId } = useParams<{ mapId: string }>();
+  const router = useRouter();
+  const map = useMileMap(mapId);
+  const isOwner = Boolean(map.data?.isOwner);
+  const draft = useLetterDraft(mapId);
+  const reroll = useRerollNickname(mapId);
+  const { toast, show } = useToast();
+  const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
+  const [step, setStep] = useState<Step>("compose");
+  const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
+  const letter = draft.data;
+  const content = edited ?? letter?.content ?? "";
+  const autosave = useAutosaveLetter(mapId, letter, content);
+
+  const error = draft.error ?? map.error;
+  const closed = isApiError(error, "MAILBOX_CLOSED");
+  const ownerBlocked = isOwner || isApiError(error, "MAILBOX_OWNER_CANNOT_WRITE");
+  useEffect(() => {
+    if (ownerBlocked) router.replace("/map");
+    else if (closed) router.replace(`/c/${encodeURIComponent(mapId)}`);
+  }, [ownerBlocked, closed, mapId, router]);
+
+  if (isApiError(error, "MAILBOX_NOT_FOUND") || (isApiError(error) && error.status === 404)) notFound();
+
+  const back = () => (window.history.length > 1 ? router.back() : router.replace(`/c/${encodeURIComponent(mapId)}`));
+
+  if (error && !closed && !ownerBlocked) {
+    return (
+      <ScreenLayout
+        top={<TopBar onBack={back} />}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{letterDraftErrorMessage(error)}</ScreenTitle>}
+        cta={<Button onClick={() => { void map.refetch(); void draft.refetch(); }}>다시 불러오기</Button>}
+      />
+    );
+  }
+  if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
+
+  if (step === "object") {
+    // A03 담을 오브제 고르기는 #22 에서 만들어요
+    return (
+      <ScreenLayout
+        top={<TopBar onBack={() => setStep("compose")} />}
+        title={<ScreenTitle sub="오브제 고르기는 다음 작업(#22)에서 만들어요">{"편지를 다 썼어요"}</ScreenTitle>}
+      />
+    );
+  }
+
+  const onDone = async () => {
+    if (!content.trim()) return show("편지 내용을 적어 주세요");
+    if (busy.current) return;
+    busy.current = true;
+    try {
+      await autosave.flush(); // 마지막 글자까지 저장한 뒤 넘어가요
+      setStep("object");
+    } catch {
+      show("저장하지 못했어요. 다시 눌러 주세요");
+    } finally {
+      busy.current = false;
+    }
+  };
+
+  return (
+    <LetterComposeStep
+      to={map.data.name}
+      nickname={letter.senderNickname}
+      content={content}
+      onContentChange={setEdited}
+      onReroll={() => {
+        if (reroll.isPending) return;
+        reroll.mutate(letter.letterId, { onError: () => show("이름을 바꾸지 못했어요. 다시 눌러 주세요") });
+      }}
+      rerolling={reroll.isPending}
+      notice={`편지는 암호화해서 보관하고, 12월 25일에 ${map.data.name}만 열어 볼 수 있어요`}
+      onBack={back}
+      onDone={onDone}
+      doneBlocked={!content.trim()}
+      toast={toast}
+    />
+  );
+}

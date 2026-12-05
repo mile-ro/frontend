@@ -13,6 +13,7 @@ const PATHS = {
   share: <><path d="M12 4v11M7.5 8.5L12 4l4.5 4.5" /><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>,
   key: <><circle cx="8" cy="12" r="4" /><path d="M12 12h8M17 12v3M20 12v2" /></>,
   image: <><rect x="4" y="5" width="16" height="14" rx="3" /><path d="M5 17l5-4 4 3 2.5-2 3.5 3" /></>,
+  shuffle: <path d="M16 4h4v4M4 20L20 4M20 16v4h-4M15 15l5 5M4 4l5 5" />,
 } satisfies Record<string, ReactElement>;
 
 export type IconName = keyof typeof PATHS;
