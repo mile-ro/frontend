@@ -20,12 +20,16 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
   const [view, setView] = useState<View>("opening");
   const [retried, setRetried] = useState(false);
   const started = useRef(false);
+  const lastToken = useRef(token); // 마지막으로 보낸 토큰. 「다시 열기」는 붙여넣은 링크로 다시 보내요
   const { mutate } = open;
 
-  const run = useCallback((t: string) => mutate(t, {
-    onSuccess: () => router.replace("/map?recovered=1"),
-    onError: (e) => setView(isUnusableLink(e) ? "unusable" : "failed"),
-  }), [mutate, router]);
+  const run = useCallback((t: string) => {
+    lastToken.current = t;
+    mutate(t, {
+      onSuccess: () => router.replace("/map?recovered=1"),
+      onError: (e) => setView(isUnusableLink(e) ? "unusable" : "failed"),
+    });
+  }, [mutate, router]);
 
   useEffect(() => {
     if (started.current) return;
@@ -50,7 +54,7 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
     return (
       <ScreenLayout
         title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"내 마일맵을\n불러오지 못했어요"}</ScreenTitle>}
-        cta={<Button onClick={() => { setView("opening"); run(token); }}>다시 열기</Button>}
+        cta={<Button onClick={() => { setView("opening"); run(lastToken.current); }}>다시 열기</Button>}
       />
     );
   }
