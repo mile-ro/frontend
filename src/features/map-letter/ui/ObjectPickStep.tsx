@@ -3,18 +3,20 @@
 import type { ReactNode } from "react";
 import { CHRISTMAS_OBJECTS, type ChristmasObject, type ObjectCode } from "@/seasons/christmas/objects";
 import { Button, Icon, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
+import { STICKER_ACCEPT } from "./StickerStep";
 import styles from "./ObjectPickStep.module.css";
 
 /**
  * A03 담을 오브제 고르기 (Figma v3.3 3293:50794). 큰 미리보기 + 아래 다섯 칸(봉투 · 붕어빵 · 양말 · 눈사람 · 사진).
  * 화면만 그려요. 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 3D 그림이 아직 없어서 Figma 처럼 빈 자리(점선)와 이름만 보여요
- * - 「사진」은 내 사진으로 스티커 만들기(A03-b)로 가요
+ * - 「사진」을 누르면 바로 사진 고르기가 열리고, 고르면 내 사진 스티커 만들기(A03-b)로 가요. 만든 스티커가 있으면 그 칸에 보여요
  */
-export function ObjectPickStep({ selected, onSelect, onPhoto, onBack, onDone, saving, toast }: {
+export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, onDone, saving, toast }: {
   selected: ChristmasObject;
   onSelect: (code: ObjectCode) => void;
-  onPhoto: () => void;
+  sticker: string | null; // 저장된 내 사진 스티커 주소
+  onPhoto: (file: File) => void;
   onBack: () => void;
   onDone: () => void;
   saving: boolean;
@@ -51,12 +53,28 @@ export function ObjectPickStep({ selected, onSelect, onPhoto, onBack, onDone, sa
           </li>
         ))}
         <li>
-          <button type="button" className={styles.option} onClick={onPhoto}>
-            <span className={styles.tile} data-add>
-              <Icon name="plus" size={20} />
+          {/* label 로 감싸서 누른 그 순간 사진 고르기가 열려요 (인앱 브라우저는 다른 곳에서 열면 막혀요) */}
+          <label className={styles.option}>
+            <input
+              type="file"
+              accept={STICKER_ACCEPT}
+              className={styles.file}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) onPhoto(file);
+              }}
+            />
+            <span className={styles.tile}>
+              {sticker ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={sticker} alt="" draggable={false} />
+              ) : (
+                <Icon name="plus" size={20} />
+              )}
             </span>
             사진
-          </button>
+          </label>
         </li>
       </ul>
     </ScreenLayout>
