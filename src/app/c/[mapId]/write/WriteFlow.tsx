@@ -136,7 +136,7 @@ export function WriteFlow() {
       <LetterLocationStep
         code={regionCode}
         onCodeChange={setRegion}
-        onBack={() => setStep("object")}
+        onBack={() => { if (!saveLocation.isPending) setStep("object"); }} // 저장 중에는 막아요. 끝나면 봉인 단계로 넘어가서 화면이 튀어요
         onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요")}
         onNext={() => {
           if (saveLocation.isPending) return;
@@ -146,7 +146,7 @@ export function WriteFlow() {
             {
               onSuccess: () => setStep("seal"),
               onError: (e) => show(
-                isApiError(e, "INVALID_LOCATION") || isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
+                isApiError(e, "INVALID_SIGUNGU_CODE") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
               ),
             },
           );
