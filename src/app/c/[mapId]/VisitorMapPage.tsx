@@ -58,6 +58,8 @@ export function VisitorMapPage() {
       router.push(`/c/${encodeURIComponent(mapId)}/write`);
     } catch {
       show("편지를 쓰러 가지 못했어요. 다시 눌러 주세요");
+    } finally {
+      // 뒤로 가기로 돌아오면 Next 가 이 화면 상태를 그대로 살려 둬요. 풀어 두지 않으면 다시 못 눌러요
       busy.current = false;
       setWriting(false);
     }
