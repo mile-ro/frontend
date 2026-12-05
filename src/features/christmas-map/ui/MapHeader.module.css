@@ -1,0 +1,7 @@
+.header {
+  display: flex; flex-direction: column; align-items: stretch;
+  padding: 18px var(--gutter) 28px; background: var(--map-top-scrim);
+}
+.name { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; color: var(--on-dark); }
+.count { margin-top: 2px; font-size: 14px; line-height: 21px; color: var(--on-dark-sub); }
+.header > [role="timer"] { margin-top: 16px; }

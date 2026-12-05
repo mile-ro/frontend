@@ -2,6 +2,9 @@
 .screen[data-theme="light"] { background: var(--bg-gradient); }
 .background { position: absolute; inset: 0; z-index: 0; }
 .layer { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; }
+/* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
+.screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
+.screen[data-theme="map"] .layer > :not(.body), .screen[data-theme="map"] .body > * { pointer-events: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px 0 18px; }
 .topTitle { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 500; }
 .topRight { margin-left: auto; color: var(--text-sub); }

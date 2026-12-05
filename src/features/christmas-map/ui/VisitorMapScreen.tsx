@@ -2,13 +2,14 @@
 
 import type { ReactNode } from "react";
 import { Snowfall } from "@/seasons/ui/Snowfall";
-import { BottomSheet, Button, Countdown, ScreenLayout, SheetActions, SheetHead } from "@/shared/ui";
+import { BottomSheet, Button, ScreenLayout, SheetActions, SheetHead } from "@/shared/ui";
+import { MapHeader } from "./MapHeader";
 import styles from "./VisitorMapScreen.module.css";
 
 /**
  * C01 친구 마일맵 (Figma v3.3 3293:50575). 밤 지도 + 아래 고정 시트(딤 없음).
  * 화면만 그려요. 데이터 · 이동은 app/c/[mapId] 에서 조합해요.
- * - 지도 바닥 · 편지 핀은 #19(C03)에서 entities/christmas-map/ui 로 만들어서 map 슬롯에 넣어요
+ * - 지도 바닥 · 편지 핀은 entities/christmas-map/ui/MapCanvas 를 app 에서 map 슬롯에 넣어요
  * - closed: 12/25 0시가 지나 새 편지를 못 남길 때(MAILBOX_CLOSED). 「편지 쓰기」를 숨겨요
  */
 export function VisitorMapScreen({ name, letterCount, countdown, closed, map, writing, onWrite, onMakeMine, onMine, toast }: {
@@ -26,14 +27,8 @@ export function VisitorMapScreen({ name, letterCount, countdown, closed, map, wr
   return (
     <ScreenLayout
       theme="map"
-      background={map ?? <Snowfall />}
-      top={
-        <header className={styles.header}>
-          <h1 className={styles.name}>{name}의 마일맵</h1>
-          <p className={styles.count}>편지 {letterCount}통</p>
-          {countdown && <Countdown value={countdown} />}
-        </header>
-      }
+      background={<>{map}<Snowfall /></>}
+      top={<MapHeader name={name} letterCount={letterCount} countdown={countdown} />}
     >
       <BottomSheet open dim={false} onClose={() => {}} label={`${name}에게 편지 남기기`} className={styles.sheet}>
         {closed ? (

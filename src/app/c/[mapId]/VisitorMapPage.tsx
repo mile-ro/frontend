@@ -4,6 +4,7 @@ import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
@@ -69,6 +70,7 @@ export function VisitorMapPage() {
       letterCount={map.data.letterCount}
       countdown={!closed && untilOpen !== null ? formatCountdown(untilOpen) : null}
       closed={closed}
+      map={<MapCanvas pins={map.data.pins} homeCode={map.data.ownerSigunguCode} />}
       writing={writing}
       onWrite={onWrite}
       onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
