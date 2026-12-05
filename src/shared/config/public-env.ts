@@ -3,6 +3,8 @@
  * process.env.NEXT_PUBLIC_XXX 는 이렇게 글자 그대로 써야 Next가 바꿔 넣어요.
  */
 export const publicEnv = {
+  /** 카카오 JS SDK 키 (카카오톡 나에게 보내기). 없으면 링크 복사로 대신해요 */
+  kakaoJsKey: process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? "",
   /** "1"이면 백엔드 대신 shared/api/mock 이 응답해요 (로컬 개발 전용) */
   apiMock: process.env.NEXT_PUBLIC_API_MOCK === "1",
   /** 목업 상황: default(주인 + 친구 마일맵) · new-user(마일맵 없음) · no-session(쿠키 없음) · empty(받은 편지 0통) */
