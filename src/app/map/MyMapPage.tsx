@@ -2,15 +2,22 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
+import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
 import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
+import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
+import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
+import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
+import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
+import { isApiError } from "@/shared/api/http";
+import { copyText } from "@/shared/lib/copy-text";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
@@ -21,17 +28,28 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  *   원본이 없으면(새로고침 등) 시트 없이 /map 으로. 원본은 시트를 닫으면 메모리에서도 지워요
  * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
  * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
+ * - 유저 아이콘 → 메뉴(C03-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(C03-n) → 새 링크는 C00 시트(renewed)로
+ * - 세션 · 마일맵이 없으면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
  */
 export function MyMapPage() {
   const router = useRouter();
   const qc = useQueryClient();
-  const isNew = useSearchParams().get("new") === "1";
+  const params = useSearchParams();
+  const isNew = params.get("new") === "1";
+  const recovered = params.get("recovered") === "1";
   const [manageUrl, setManageUrl] = useState(() => qc.getQueryData<string>(queryKeys.pendingManageLink) ?? null);
   const { toast, show } = useToast("night");
   const [welcomeOpen, setWelcomeOpen] = useState(false);
   const [welcomeDone, setWelcomeDone] = useState(false); // 「시작하기」를 누르면 이번 방문 동안 편지를 숨겨요
   const [shareOpen, setShareOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
+  const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
+  const recoveredShown = useRef(false);
   const me = useMe();
+  const open = useOpenWithToken();
+  const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
@@ -39,6 +57,12 @@ export function MyMapPage() {
   useEffect(() => {
     if (isNew && !manageUrl) router.replace("/map");
   }, [isNew, manageUrl, router]);
+  useEffect(() => { // C10: 관리 링크로 열고 넘어왔어요. 지도가 뜬 뒤 한 번만 알려요
+    if (!recovered || !map.data || recoveredShown.current) return;
+    recoveredShown.current = true;
+    show("내 마일맵을 찾았어요", { done: true });
+    router.replace("/map");
+  }, [recovered, map.data, show, router]);
   useEffect(() => {
     if (status === "READY_TO_OPEN" || status === "OPENED") router.replace("/map/open");
   }, [status, router]);
@@ -50,9 +74,20 @@ export function MyMapPage() {
     if (saved === "copied") show("관리 링크 복사 완료", { done: true });
   };
 
-  // TODO(C09): 세션이 없거나 마일맵이 없는 사람. 관리 링크로 여는 화면은 따로 만들어요
+  // C09: 세션이 없거나(401) 마일맵이 없는 사람. 관리 링크를 붙여넣어 열어요
   if (me.isSuccess && !me.data?.milemapId) {
-    return <ScreenLayout theme="map" title={<ScreenTitle sub="관리 링크로 열어 주세요">{"내 마일맵을\n찾지 못했어요"}</ScreenTitle>} />;
+    return (
+      <ManageLinkEntry
+        title={"이 기기엔\n마일맵이 없어요"}
+        sub="관리 링크로 열어 주세요"
+        hint="카톡 나와의 채팅을 찾아봐요"
+        onOpen={(token) => open.mutate(token, { onSuccess: () => router.replace("/map?recovered=1") })}
+        opening={open.isPending}
+        error={open.isError ? (isUnusableLink(open.error) ? "열 수 없는 링크예요. 가장 최근에 받은 링크인지 확인해 주세요" : "열지 못했어요. 다시 눌러 주세요") : null}
+        secondaryLabel="새로 만들기"
+        onSecondary={() => router.push("/start")}
+      />
+    );
   }
   if (me.error || map.error) { // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요
     const retry = () => (me.error ? me.refetch() : map.refetch());
@@ -67,6 +102,39 @@ export function MyMapPage() {
   if (!map.data || status === "READY_TO_OPEN" || status === "OPENED") return <ScreenLayout theme="map" />;
 
   const { name, letterCount, pins, ownerSigunguCode, shareUrl } = map.data;
+  const copyShare = async () => {
+    if (await copyText(shareUrl ?? "")) {
+      setMenuOpen(false);
+      show("공유 링크 복사 완료", { done: true });
+    } else { // 복사가 막힌 인앱 브라우저: 링크 박스를 길게 눌러 복사하는 시트로
+      setMenuOpen(false);
+      setShareOpen(true);
+    }
+  };
+  const renewLink = async () => {
+    if (renewing.current) return;
+    renewing.current = true;
+    try {
+      const { manageUrl: url } = await renew.mutateAsync();
+      setRenewOpen(false);
+      setMenuOpen(false);
+      setRenewedUrl(url);
+    } catch (e) {
+      if (isApiError(e, "NO_SESSION")) { // 쿠키가 사라졌어요 → C09
+        setRenewOpen(false);
+        setMenuOpen(false);
+        void qc.invalidateQueries({ queryKey: queryKeys.me });
+      } else {
+        show("새로 받지 못했어요. 다시 눌러 주세요");
+      }
+    } finally {
+      renewing.current = false;
+    }
+  };
+  const closeRenewed = (saved?: ManageLinkSaved) => {
+    setRenewedUrl(null);
+    if (saved === "copied") show("관리 링크 복사 완료", { done: true });
+  };
   const startSharing = () => {
     setWelcomeOpen(false);
     setWelcomeDone(true);
@@ -86,8 +154,12 @@ export function MyMapPage() {
         />
       }
       onShare={() => setShareOpen(true)}
+      onMenu={() => setMenuOpen(true)}
     >
       {isNew && manageUrl && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
+      <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
+      <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
+      {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
       <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {toast}
