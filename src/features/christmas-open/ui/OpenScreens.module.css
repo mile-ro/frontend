@@ -1,0 +1,33 @@
+/* Figma v3.3 C05 (3293:51258) · C07 (3293:51403). 375 기준, 상태 바(48) 아래부터 잰 값 */
+
+/* C05: 상태 바 아래 56 에 「12월 25일 0시」, 8 아래 메리 크리스마스 (Hero 34) */
+.skyHead { display: flex; flex-direction: column; gap: 8px; padding: 56px var(--gutter) 0; text-align: center; }
+.eyebrow { font-size: 13px; font-weight: 500; line-height: 18px; letter-spacing: -0.002em; color: var(--on-dark-sub); }
+.hero { font-size: 34px; font-weight: 600; line-height: 44px; letter-spacing: -0.025em; white-space: pre-line; color: var(--on-dark); }
+
+/* 선물 더미 자리 228×224 (모서리 130), 제목 아래 23 */
+.gifts, .tree {
+  display: grid; place-items: center; margin: 0 auto;
+  border: 1px dashed var(--slot-line); background: var(--slot);
+  font-size: 12px; line-height: 17px; color: var(--text-faint);
+}
+.gifts { width: 228px; height: 224px; margin-top: -5px; border-radius: 130px; } /* body 위 여백 28 → 23 */
+
+/* 「N 통의 편지가 도착했어요!」(Title 20), 8 아래 가장 먼 편지 (Body S 14) */
+.count { display: flex; flex-direction: column; gap: 8px; margin-top: 39px; text-align: center; white-space: pre-line; }
+.countTitle { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; color: var(--on-dark); }
+.countTitle b { font-weight: 600; color: var(--gold-muted); } /* Figma 노트: 금색 숫자 하나로 도착을 알려요 (gold-muted · C05 편지 수 숫자) */
+.countSub { font-size: 14px; line-height: 21px; letter-spacing: -0.003em; color: var(--on-dark-sub); }
+
+/* C07: 상단 바(52) 아래 36 에 트리 190×228 (모서리 24), 32 아래 제목 */
+.tree { width: 190px; height: 228px; margin-top: 8px; border-radius: 24px; } /* body 위 여백 28 + 8 = 36 */
+.readHead { display: flex; flex-direction: column; gap: 8px; margin-top: 32px; text-align: center; }
+.readTitle { font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; white-space: pre-line; }
+.readSub { font-size: 16px; line-height: 24px; color: var(--text-sub); }
+
+/* 스토리 카드 미리보기 (9:16). 길게 눌러 저장할 수 있게 그대로 둬요 */
+.storyPreview {
+  align-self: center; width: 133px; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 14px;
+  background: var(--night-ground); box-shadow: var(--shadow-glass-strong);
+}
+.storyPreview img { display: block; width: 100%; height: 100%; -webkit-touch-callout: default; user-select: auto; }

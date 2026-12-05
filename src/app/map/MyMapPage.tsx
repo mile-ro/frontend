@@ -9,6 +9,7 @@ import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
+import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
 import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
@@ -18,12 +19,14 @@ import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
 import { copyText } from "@/shared/lib/copy-text";
+import { hasSeen, markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
  * /map = 내 마일맵(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
- * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05) / CLOSED → 카운트다운 없이 지도 (C08 은 따로)
+ * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
+ *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 C00 시트, 복사하면 C00-b 토스트
  *   원본이 없으면(새로고침 등) 시트 없이 /map 으로. 원본은 시트를 닫으면 메모리에서도 지워요
  * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
@@ -53,6 +56,13 @@ export function MyMapPage() {
   const map = useMileMap(me.data?.milemapId ?? null);
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
+  const milemapId = map.data?.milemapId ?? "";
+  const [seasonEndClosed, setSeasonEndClosed] = useState(false);
+  // 12/25 이후 /map/open 으로 보낼지. 편지가 있으면 다 열 때까지 C05, 0통 · 다 읽음은 한 번 본 뒤로는 지도
+  const toOpen = Boolean(map.data) && (
+    status === "READY_TO_OPEN" ? (map.data!.letterCount > 0 || !hasSeen(seenKeys.emptyArrival(milemapId)))
+      : status === "OPENED" ? !hasSeen(seenKeys.allRead(milemapId)) : false
+  );
 
   useEffect(() => {
     if (isNew && !manageUrl) router.replace("/map");
@@ -64,8 +74,8 @@ export function MyMapPage() {
     router.replace("/map");
   }, [recovered, map.data, show, router]);
   useEffect(() => {
-    if (status === "READY_TO_OPEN" || status === "OPENED") router.replace("/map/open");
-  }, [status, router]);
+    if (toOpen) router.replace("/map/open");
+  }, [toOpen, router]);
 
   const closeSheet = (saved?: ManageLinkSaved) => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
@@ -99,7 +109,7 @@ export function MyMapPage() {
       />
     );
   }
-  if (!map.data || status === "READY_TO_OPEN" || status === "OPENED") return <ScreenLayout theme="map" />;
+  if (!map.data || toOpen) return <ScreenLayout theme="map" />;
 
   const { name, letterCount, pins, ownerSigunguCode, shareUrl } = map.data;
   const copyShare = async () => {
@@ -135,6 +145,11 @@ export function MyMapPage() {
     setRenewedUrl(null);
     if (saved === "copied") show("관리 링크 복사 완료", { done: true });
   };
+  const seasonEndOpen = status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
+  const closeSeasonEnd = () => {
+    markSeen(seenKeys.seasonEnd(milemapId));
+    setSeasonEndClosed(true);
+  };
   const startSharing = () => {
     setWelcomeOpen(false);
     setWelcomeDone(true);
@@ -160,6 +175,7 @@ export function MyMapPage() {
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
       {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
+      <SeasonEndDialog open={seasonEndOpen} onClose={closeSeasonEnd} />
       <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {toast}

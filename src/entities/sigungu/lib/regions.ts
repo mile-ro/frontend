@@ -38,6 +38,9 @@ export function regionLabel(code: string) {
 /** 목록 둘째 줄: "서울특별시" */
 export const sidoLabel = (code: string) => sidoOf(code)[1];
 
+/** 시 · 도 짧은 이름: "제주", "부산" (C05 「가장 먼 편지는 제주에서」) */
+export const sidoShortLabel = (code: string) => sidoOf(code)[0];
+
 /** 마지막 이름만: "마포구", "영통구" (방문자 「○○에서 보내기」) */
 export const shortLabel = (code: string) => spaced(BY_CODE.get(code)?.name ?? "").split(" ").pop() ?? "";
 
