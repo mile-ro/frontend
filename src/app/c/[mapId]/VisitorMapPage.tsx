@@ -1,0 +1,79 @@
+"use client";
+
+import { notFound, useParams, useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useMileMap } from "@/entities/christmas-map/api";
+import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { useMe } from "@/entities/user/api";
+import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
+import { useStartSession } from "@/features/onboarding/api/use-start-session";
+import { isApiError } from "@/shared/api/http";
+import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
+
+/**
+ * /c/[mapId] = C01 친구 마일맵. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
+ * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
+ * - 「편지 쓰기」: 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
+ * - 「나도 받아 보기」: 이미 마일맵이 있으면 토스트, 없으면 /start (A02)
+ * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
+ * - 없는 마일맵(404) → not-found
+ */
+export function VisitorMapPage() {
+  const { mapId } = useParams<{ mapId: string }>();
+  const router = useRouter();
+  const map = useMileMap(mapId);
+  const me = useMe();
+  const start = useStartSession();
+  const untilOpen = useUntilOpen();
+  const { toast, show } = useToast("night"); // 밤 지도 위라 어두운 토스트 (light 는 글자가 흰색이 돼 안 보여요)
+  const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
+  const [writing, setWriting] = useState(false);
+
+  const isOwner = Boolean(map.data?.isOwner);
+  useEffect(() => {
+    if (isOwner) router.replace("/map");
+  }, [isOwner, router]);
+
+  if (map.error && isApiError(map.error) && map.error.status === 404) notFound();
+
+  if (map.error) {
+    return (
+      <ScreenLayout
+        theme="map"
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        cta={<Button onClick={() => map.refetch()}>다시 불러오기</Button>}
+      />
+    );
+  }
+  if (!map.data || isOwner) return <ScreenLayout theme="map" />; // 불러오는 중 · /map 으로 가는 중
+
+  const closed = map.data.status !== "COLLECTING" || untilOpen === 0;
+
+  const onWrite = async () => {
+    if (busy.current) return;
+    busy.current = true;
+    setWriting(true);
+    try {
+      if (!me.data) await start.mutateAsync(); // 세션이 없거나 아직 모름. 이미 있으면 서버가 200 으로 그대로 둬요
+      router.push(`/c/${encodeURIComponent(mapId)}/write`);
+    } catch {
+      show("편지를 쓰러 가지 못했어요. 다시 눌러 주세요");
+      busy.current = false;
+      setWriting(false);
+    }
+  };
+
+  return (
+    <VisitorMapScreen
+      name={map.data.name}
+      letterCount={map.data.letterCount}
+      countdown={!closed && untilOpen !== null ? formatCountdown(untilOpen) : null}
+      closed={closed}
+      writing={writing}
+      onWrite={onWrite}
+      onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
+      onMine={() => router.push("/map")}
+      toast={toast}
+    />
+  );
+}
