@@ -9,9 +9,14 @@ import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter
 import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
+import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
+import { makeSticker, NoSubjectError } from "@/features/map-letter/lib/make-sticker";
+import { ImageReadError } from "@/features/map-letter/lib/resize-image";
+import { SegmenterLoadError } from "@/features/map-letter/lib/segment-subject";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
+import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
@@ -46,6 +51,54 @@ export function WriteFlow() {
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
   const [picked, setPicked] = useState<ObjectCode | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
   const object = findObject(picked ?? letter?.envelopeDesign) ?? findObject(DEFAULT_OBJECT)!;
+  const [holder, setHolder] = useState<string | null>(null); // A07 제목용: 「스티커」면 스티커에 담았어요
+
+  // A03-b 내 사진 스티커: 고르면 바로 만들기 시작(S02). 다 만들면 S03, 주인공이 없으면 S03-f
+  const saveSticker = useSaveSticker(mapId);
+  const [sticker, setSticker] = useState<StickerState | null>(null);
+  const stickerBlob = useRef<Blob | null>(null);
+  const stickerRun = useRef(0); // 「취소」 · 다른 사진을 고르면 앞의 만들기 결과는 버려요
+  const urls = useRef<string[]>([]); // 화면에 띄운 사진 · 스티커 주소. 바꿀 때 메모리에서 놓아줘요
+  const showUrl = (blob: Blob) => {
+    const url = URL.createObjectURL(blob);
+    urls.current.push(url);
+    return url;
+  };
+  const releaseUrls = () => {
+    urls.current.forEach((u) => URL.revokeObjectURL(u));
+    urls.current = [];
+  };
+  useEffect(() => releaseUrls, []);
+  const startSticker = (file: File) => {
+    const run = ++stickerRun.current;
+    releaseUrls();
+    stickerBlob.current = null;
+    setSticker({ kind: "making", photoUrl: showUrl(file) });
+    setStep("sticker");
+    makeSticker(file).then(
+      (blob) => {
+        if (run !== stickerRun.current) return;
+        stickerBlob.current = blob;
+        setSticker({ kind: "done", stickerUrl: showUrl(blob) });
+      },
+      (e) => {
+        if (run !== stickerRun.current) return;
+        if (e instanceof NoSubjectError) return setSticker({ kind: "failed" });
+        cancelSticker(); // 열 수 없는 사진 · 준비 실패는 A03 으로 돌아가서 알려요
+        show(
+          e instanceof SegmenterLoadError ? "인터넷 연결을 확인하고 다시 골라 주세요"
+            : e instanceof ImageReadError ? "이 사진은 열 수 없어요. 다른 사진을 골라 주세요"
+              : "스티커를 만들지 못했어요. 다른 사진을 골라 주세요",
+        );
+      },
+    );
+  };
+  const cancelSticker = () => {
+    stickerRun.current++;
+    stickerBlob.current = null;
+    setSticker(null);
+    setStep("object");
+  };
 
   const error = draft.error ?? map.error;
   const closed = isApiError(error, "MAILBOX_CLOSED");
@@ -70,33 +123,52 @@ export function WriteFlow() {
   }
   if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
 
-  if (step === "sticker" || step === "location") {
-    // A03-b 사진 스티커(#23) · A07 출발 위치는 다음 작업에서 만들어요
-    const sticker = step === "sticker";
+  if (step === "location") {
+    // A07 출발 위치는 다음 작업에서 만들어요
     return (
       <ScreenLayout
         top={<TopBar onBack={() => setStep("object")} />}
-        title={
-          <ScreenTitle sub="다음 작업에서 만들어요">
-            {sticker ? "내 사진으로 스티커 만들기" : `${object.name}에 담았어요`}
-          </ScreenTitle>
-        }
+        title={<ScreenTitle sub="다음 작업에서 만들어요">{`${holder ?? object.name}에 담았어요`}</ScreenTitle>}
       />
     );
   }
 
-  if (step === "object") {
+  if (step === "sticker" && sticker) {
+    return (
+      <StickerStep
+        state={sticker}
+        onBack={cancelSticker}
+        onRepick={startSticker}
+        onSave={() => {
+          if (sticker.kind !== "done" || saveSticker.isPending || !stickerBlob.current) return;
+          saveSticker.mutate(
+            { letterId: letter.letterId, sticker: stickerBlob.current },
+            {
+              onSuccess: () => { setHolder("스티커"); setStep("location"); },
+              onError: (e) => show(isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요"),
+            },
+          );
+        }}
+        onUseDefault={() => { cancelSticker(); setPicked(DEFAULT_OBJECT); }}
+        saving={saveSticker.isPending}
+        toast={toast}
+      />
+    );
+  }
+
+  if (step === "object" || step === "sticker") {
     return (
       <ObjectPickStep
         selected={object}
         onSelect={setPicked}
-        onPhoto={() => setStep("sticker")}
+        sticker={letter.envelopeImageUrl}
+        onPhoto={startSticker}
         onBack={() => setStep("compose")}
         onDone={() => {
           if (saveObject.isPending) return;
           saveObject.mutate(
             { letterId: letter.letterId, code: object.code },
-            { onSuccess: () => setStep("location"), onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
+            { onSuccess: () => { setHolder(null); setStep("location"); }, onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
           );
         }}
         saving={saveObject.isPending}
