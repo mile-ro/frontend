@@ -10,6 +10,7 @@ import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/fe
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
+import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
 import { makeSticker, NoSubjectError } from "@/features/map-letter/lib/make-sticker";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
@@ -18,12 +19,13 @@ import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
+import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
-type Step = "compose" | "object" | "sticker" | "location" | "seal";
+type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
 
 /**
  * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04
@@ -42,6 +44,8 @@ export function WriteFlow() {
   const photo = useLetterPhoto(mapId);
   const saveObject = useSaveObject(mapId);
   const saveLocation = useSaveLocation(mapId);
+  const seal = useSealLetter(mapId);
+  const sealing = useRef(false); // 봉인은 딱 한 번: 빠른 두 번 누름도 막아요
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
@@ -154,14 +158,37 @@ export function WriteFlow() {
   }
 
   if (step === "seal") {
-    // A08 봉인 확인은 다음 작업에서 만들어요
     return (
-      <ScreenLayout
-        top={<TopBar onBack={() => setStep("location")} />}
-        title={<ScreenTitle sub="다음 작업에서 만들어요">편지를 봉인해요</ScreenTitle>}
+      <SealStep
+        onBack={() => { if (!seal.isPending) setStep("location"); }}
+        onSeal={() => {
+          if (sealing.current) return;
+          sealing.current = true;
+          seal.mutate(letter.letterId, {
+            onSuccess: () => setStep("sent"),
+            onError: (e) => {
+              if (isApiError(e, "MAILBOX_CLOSED")) return router.replace(`/c/${encodeURIComponent(mapId)}`);
+              show(sealErrorMessage(e));
+            },
+            onSettled: () => { sealing.current = false; },
+          });
+        }}
+        sealing={seal.isPending}
+        toast={toast}
       />
     );
   }
+
+  if (step === "sent" || letter.status === "SEALED") {
+    // C04 전송 완료(#24)는 다음 작업에서 만들어요. 봉인한 편지는 다시 고칠 수 없어서 뒤로 가면 친구 마일맵으로
+    return (
+      <ScreenLayout
+        top={<TopBar onBack={() => router.replace(`/c/${encodeURIComponent(mapId)}`)} />}
+        title={<ScreenTitle sub="12월 25일 0시에 같이 열려요">{`${map.data.name} 마일맵에\n내 편지가 떴어요`}</ScreenTitle>}
+      />
+    );
+  }
+
 
   if (step === "sticker" && sticker) {
     // 올리는 중에는 「뒤로」 · 「다른 사진 고르기」를 막아요. 업로드는 중간에 멈출 수 없어서, 끝나면 위치 단계로 넘어가요
