@@ -22,5 +22,5 @@
   border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass);
 }
 .countdown[data-plain] { padding: 0; background: none; backdrop-filter: none; border: 0; box-shadow: none; }
-.countdownLabel { font-size: 12px; line-height: 17px; color: var(--on-dark-sub); }
-.countdownValue { font-size: 36px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--gold); text-shadow: var(--gold-glow); font-variant-numeric: tabular-nums; }
+.countdownLabel { font-size: 16px; line-height: 17px; color: var(--on-dark-sub); }
+.countdownValue { font-size: 32px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--snow); font-variant-numeric: tabular-nums; }

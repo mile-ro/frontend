@@ -9,8 +9,8 @@ import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
+import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
-import { copyText } from "@/shared/lib/copy-text";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
@@ -19,8 +19,8 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05) / CLOSED → 카운트다운 없이 지도 (C08 은 따로)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 C00 시트, 복사하면 C00-b 토스트
  *   원본이 없으면(새로고침 등) 시트 없이 /map 으로. 원본은 시트를 닫으면 메모리에서도 지워요
- * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업
- * - 「편지 받기」: 지금은 공유 링크 복사. 스토리 이미지 시트(C03-s)는 다음 PR
+ * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
+ * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
  */
 export function MyMapPage() {
   const router = useRouter();
@@ -29,6 +29,8 @@ export function MyMapPage() {
   const [manageUrl, setManageUrl] = useState(() => qc.getQueryData<string>(queryKeys.pendingManageLink) ?? null);
   const { toast, show } = useToast("night");
   const [welcomeOpen, setWelcomeOpen] = useState(false);
+  const [welcomeDone, setWelcomeDone] = useState(false); // 「시작하기」를 누르면 이번 방문 동안 편지를 숨겨요
+  const [shareOpen, setShareOpen] = useState(false);
   const me = useMe();
   const map = useMileMap(me.data?.milemapId ?? null);
   const untilOpen = useUntilOpen();
@@ -65,10 +67,10 @@ export function MyMapPage() {
   if (!map.data || status === "READY_TO_OPEN" || status === "OPENED") return <ScreenLayout theme="map" />;
 
   const { name, letterCount, pins, ownerSigunguCode, shareUrl } = map.data;
-  const onShare = async () => {
-    if (!shareUrl) return;
-    const ok = await copyText(shareUrl);
-    show(ok ? "공유 링크 복사 완료" : "복사하지 못했어요. 잠시 뒤 다시 눌러 주세요", { done: ok });
+  const startSharing = () => {
+    setWelcomeOpen(false);
+    setWelcomeDone(true);
+    setShareOpen(true);
   };
 
   return (
@@ -80,13 +82,14 @@ export function MyMapPage() {
         <MapCanvas
           pins={pins}
           homeCode={ownerSigunguCode}
-          homeMarker={letterCount === 0 ? <WelcomeLetter onOpen={() => setWelcomeOpen(true)} /> : undefined}
+          homeMarker={letterCount === 0 && !welcomeDone ? <WelcomeLetter onOpen={() => setWelcomeOpen(true)} /> : undefined}
         />
       }
-      onShare={onShare}
+      onShare={() => setShareOpen(true)}
     >
       {isNew && manageUrl && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
-      <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
+      <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
+      {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {toast}
     </MyMapScreen>
   );

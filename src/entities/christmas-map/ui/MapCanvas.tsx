@@ -12,9 +12,12 @@ import { PinMarker } from "./PinMarker";
 import styles from "./MapCanvas.module.css";
 
 const SOURCE = "pins";
-const MAX_ZOOM = 16;
+const MAX_ZOOM = 13; // 길 · 건물을 안 그려서 더 들어가도 볼 게 없어요
+const MIN_ZOOM = 5.5; // 가장 멀리 봐도 우리나라까지
+/** 지도를 끌어도 우리나라 밖으로 안 나가요 (제주 · 울릉도 · 독도 포함) [서남, 동북] */
+const KOREA: [[number, number], [number, number]] = [[123.5, 32.5], [132.5, 39.2]];
 const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
-const CLUSTER_MAX_ZOOM = 15; // 이보다 더 확대해도 겹치면 계속 묶여 있어요 (같은 구에서 온 편지)
+const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대해도 겹치면 계속 묶여 있어요 (같은 구에서 온 편지)
 const SEOUL: [number, number] = [126.978, 37.5665];
 
 type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: MapPin; more: number; clusterId?: number };
@@ -75,6 +78,8 @@ export function MapCanvas({ pins, homeCode, homeMarker }: { pins: MapPin[]; home
           center: [homeLng, homeLat],
           zoom: START_ZOOM,
           maxZoom: MAX_ZOOM,
+          minZoom: MIN_ZOOM,
+          maxBounds: KOREA,
           attributionControl: { compact: true },
           dragRotate: false,
           pitchWithRotate: false,
