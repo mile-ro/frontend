@@ -1,0 +1,42 @@
+/* Figma v3.3 C02 (3293:50709). 눈 없이 편지지 뒤 따뜻한 빛 하나 */
+.glow {
+  position: absolute; inset: 0;
+  background: radial-gradient(60% 40% at 50% 38%, rgba(242, 192, 99, 0.16) 0%, rgba(242, 192, 99, 0) 100%);
+}
+
+/* 편지지: 모서리 4 · 위 캔디 스트라이프 6 · 안쪽 좌우 22 */
+.paper {
+  display: flex; flex-direction: column; overflow: hidden; border-radius: 4px; padding-bottom: 22px;
+  background: var(--paper); box-shadow: 0 18px 40px rgba(28, 58, 46, 0.14); color: var(--letter-ink);
+}
+.stripe { height: 6px; background: repeating-linear-gradient(135deg, var(--red) 0 5px, var(--paper) 5px 10px); }
+.inner { display: flex; flex-direction: column; gap: 14px; padding: 32px 22px 0; }
+.to { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; }
+.opens { margin-top: 4px; font-size: 12px; line-height: 17px; color: var(--letter-sub); }
+
+/* 본문: 줄 간격 28, 줄은 각 줄 25px 아래 (Figma Rule) */
+.body {
+  display: block; width: 100%; min-height: 140px; padding: 0; border: 0; resize: none; overflow: hidden;
+  background: repeating-linear-gradient(to bottom, transparent 0 25px, var(--paper-line) 25px 26px, transparent 26px 28px);
+  color: var(--letter-ink); font-size: 16px; line-height: 28px; letter-spacing: -0.003em; outline: none;
+}
+.body::placeholder { color: var(--letter-sub); }
+
+/* 사진 칸 16:9 (점선) */
+.photoSlot {
+  display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 9;
+  border: 1px dashed var(--letter-sub); border-radius: 3px; color: var(--letter-sub); font-size: 14px; line-height: 21px;
+}
+
+.from { display: flex; align-items: center; justify-content: space-between; }
+.nickname { font-size: 16px; font-weight: 500; line-height: 24px; }
+.reroll {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 8px; border-radius: 8px;
+  background: #efe6d2; color: var(--letter-ink); font-size: 12px; line-height: 17px;
+}
+.reroll[aria-busy] { opacity: 0.6; }
+
+/* 편지지 아래 24: 글자 수 · 안내 */
+.meta { display: flex; flex-direction: column; gap: 4px; margin-top: 24px; font-size: 12px; line-height: 17px; color: var(--text-faint); }
+.count { font-variant-numeric: tabular-nums; }
+.notice { color: var(--text-sub); }
