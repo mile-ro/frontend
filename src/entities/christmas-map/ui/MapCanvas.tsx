@@ -2,7 +2,7 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { findSigungu } from "@/entities/sigungu/lib/regions";
 import { publicEnv } from "@/shared/config/public-env";
 import { mapStyle, readMapColors } from "../lib/map-style";
@@ -13,6 +13,7 @@ import styles from "./MapCanvas.module.css";
 
 const SOURCE = "pins";
 const MAX_ZOOM = 16;
+const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
 const CLUSTER_MAX_ZOOM = 15; // 이보다 더 확대해도 겹치면 계속 묶여 있어요 (같은 구에서 온 편지)
 const SEOUL: [number, number] = [126.978, 37.5665];
 
@@ -21,11 +22,13 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
 /**
  * 크리스마스 밤 지도 (MapLibre GL). 주인 C03 · 친구 C01 이 같이 써요.
  * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §6).
+ * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
+ * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
  * - 핀: 출발 시군구 가운데. 중심끼리 56px 보다 가까우면 묶고(클러스터), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
  */
-export function MapCanvas({ pins, homeCode }: { pins: MapPin[]; homeCode: string }) {
+export function MapCanvas({ pins, homeCode, homeMarker }: { pins: MapPin[]; homeCode: string; homeMarker?: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pinsRef = useRef(pins);
@@ -63,14 +66,14 @@ export function MapCanvas({ pins, homeCode }: { pins: MapPin[]; homeCode: string
       setHome(map.project([homeLng, homeLat]));
     };
 
-    import("maplibre-gl").then(({ Map: MapLibre, LngLatBounds }) => {
+    import("maplibre-gl").then(({ Map: MapLibre }) => {
       if (gone) return;
       try {
         map = new MapLibre({
           container: el,
           style: mapStyle(publicEnv.mapTilesUrl, readMapColors(el)),
           center: [homeLng, homeLat],
-          zoom: 12,
+          zoom: START_ZOOM,
           maxZoom: MAX_ZOOM,
           attributionControl: { compact: true },
           dragRotate: false,
@@ -81,22 +84,18 @@ export function MapCanvas({ pins, homeCode }: { pins: MapPin[]; homeCode: string
         return; // WebGL 을 못 쓰는 브라우저: 지도 바탕색만 보여요
       }
       map.touchZoomRotate.disableRotation();
+      map.setPadding({ top: 200, bottom: 120, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
       mapRef.current = map;
 
       map.on("load", () => {
         if (!map) return;
-        const data = pinFeatures(pinsRef.current, [homeLng, homeLat]);
         map.addSource(SOURCE, {
-          type: "geojson", data, cluster: true, clusterRadius: 56, clusterMaxZoom: CLUSTER_MAX_ZOOM,
+          type: "geojson", data: pinFeatures(pinsRef.current, [homeLng, homeLat]), cluster: true, clusterRadius: 56, clusterMaxZoom: CLUSTER_MAX_ZOOM,
           clusterProperties: { first: ["min", ["get", "idx"]] }, // 묶음 대표 = 가장 앞 편지
         });
         // 소스 타일을 만들게 하려고 둔 투명 레이어. 실제 모양은 PinMarker
         map.addLayer({ id: SOURCE, type: "circle", source: SOURCE, paint: { "circle-opacity": 0, "circle-radius": 1 } });
-
-        const bounds = new LngLatBounds([homeLng, homeLat], [homeLng, homeLat]);
-        data.features.forEach((f) => bounds.extend(f.geometry.coordinates));
         el.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show"); // 출처는 (i) 로 접어 둬요
-        map.fitBounds(bounds, { padding: { top: 260, bottom: 140, left: 60, right: 60 }, maxZoom: 13, duration: 0 });
       });
       map.on("render", sync);
     });
@@ -124,6 +123,9 @@ export function MapCanvas({ pins, homeCode }: { pins: MapPin[]; homeCode: string
           <span className={styles.region} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>
             {findSigungu(homeCode)?.name}
           </span>
+        )}
+        {home && homeMarker && (
+          <div className={styles.homeMarker} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>{homeMarker}</div>
         )}
         {items.map((it) => (
           <PinMarker

@@ -9,6 +9,10 @@
   font-size: 12px; line-height: 17px; color: var(--map-label); white-space: nowrap;
 }
 
+/* 마일맵 위치에 띄우는 것: 좌표 = 아래 가운데 (지역 이름 바로 위) */
+.homeMarker { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; }
+.homeMarker > * { position: absolute; left: 0; bottom: 14px; transform: translateX(-50%); }
+
 /* 마커: 좌표 = 스티커 가운데 */
 .marker {
   position: absolute; left: 0; top: 0; margin: calc(var(--sticker-map) / -2) 0 0 calc(var(--sticker-map) / -2);

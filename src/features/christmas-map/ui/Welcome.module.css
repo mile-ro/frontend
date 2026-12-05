@@ -1,0 +1,8 @@
+.letter { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.letter img { filter: drop-shadow(0 0 18px color-mix(in srgb, var(--lamp) 55%, transparent)); }
+.tag {
+  padding: 3px 9px; border-radius: 8px; white-space: nowrap;
+  background: var(--night-glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--night-line);
+  font-size: 12px; line-height: 17px; color: var(--gold);
+}
+.start { width: 100%; }

@@ -45,10 +45,13 @@ export function ScreenTitle({ children, sub, center, hero }: { children: ReactNo
   );
 }
 
-/** 오픈 카운트다운 카드 (밤 유리 + 골드 숫자). 남은 시간 계산은 serverNow() 쓰는 쪽에서 */
-export function Countdown({ label = "오픈까지", value }: { label?: string; value: string }) {
+/**
+ * 오픈 카운트다운 (골드 숫자). 기본은 밤 유리 카드, plain 이면 카드 없이 글자만 (지도 헤더).
+ * 남은 시간 계산은 serverNow() 쓰는 쪽에서
+ */
+export function Countdown({ label = "오픈까지", value, plain }: { label?: string; value: string; plain?: boolean }) {
   return (
-    <div className={styles.countdown} role="timer" aria-label={`${label} ${value}`}>
+    <div className={styles.countdown} data-plain={plain || undefined} role="timer" aria-label={`${label} ${value}`}>
       <span className={styles.countdownLabel}>{label}</span>
       <span className={styles.countdownValue}>{value}</span>
     </div>

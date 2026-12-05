@@ -8,6 +8,7 @@ import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/coun
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
+import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { copyText } from "@/shared/lib/copy-text";
 import { queryKeys } from "@/shared/query/keys";
@@ -18,6 +19,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05) / CLOSED → 카운트다운 없이 지도 (C08 은 따로)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 C00 시트, 복사하면 C00-b 토스트
  *   원본이 없으면(새로고침 등) 시트 없이 /map 으로. 원본은 시트를 닫으면 메모리에서도 지워요
+ * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업
  * - 「편지 받기」: 지금은 공유 링크 복사. 스토리 이미지 시트(C03-s)는 다음 PR
  */
 export function MyMapPage() {
@@ -26,6 +28,7 @@ export function MyMapPage() {
   const isNew = useSearchParams().get("new") === "1";
   const [manageUrl, setManageUrl] = useState(() => qc.getQueryData<string>(queryKeys.pendingManageLink) ?? null);
   const { toast, show } = useToast("night");
+  const [welcomeOpen, setWelcomeOpen] = useState(false);
   const me = useMe();
   const map = useMileMap(me.data?.milemapId ?? null);
   const untilOpen = useUntilOpen();
@@ -73,10 +76,17 @@ export function MyMapPage() {
       name={name}
       letterCount={letterCount}
       countdown={status === "COLLECTING" && untilOpen ? formatCountdown(untilOpen) : null}
-      map={<MapCanvas pins={pins} homeCode={ownerSigunguCode} />}
+      map={
+        <MapCanvas
+          pins={pins}
+          homeCode={ownerSigunguCode}
+          homeMarker={letterCount === 0 ? <WelcomeLetter onOpen={() => setWelcomeOpen(true)} /> : undefined}
+        />
+      }
       onShare={onShare}
     >
       {isNew && manageUrl && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
+      <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} />
       {toast}
     </MyMapScreen>
   );
