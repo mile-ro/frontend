@@ -16,8 +16,8 @@ export const nicknameSchema = z.object({ senderNickname: z.string() });
 const photoLayoutSchema = z.object({ x: z.number(), y: z.number(), scale: z.number() });
 export type PhotoLayout = z.infer<typeof photoLayoutSchema>;
 
-/** POST /api/letters/{id}/photo/upload-url 사진 올릴 주소 받기 (60초 유효) */
-export const photoUploadUrlSchema = z.object({ uploadUrl: z.string(), photoKey: z.string() });
+/** POST /api/letters/{id}/photo/upload-url 사진 · 누끼 올릴 주소 받기 (60초 유효). 응답 이름은 `key` (backend#51, 12/5 확정) */
+export const photoUploadUrlSchema = z.object({ uploadUrl: z.string(), key: z.string() });
 
 /**
  * GET /api/letters/{id} 편지 하나 보기. 쓰던 편지 이어 쓰기(C02) · 봉인 확인 요약(A08)에서 써요.

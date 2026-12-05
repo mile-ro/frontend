@@ -26,13 +26,13 @@ export function useLetterPhoto(milemapId: string) {
   const attach = useMutation({
     mutationFn: async ({ letterId, file }: { letterId: number; file: File }) => {
       const blob = await resizeImage(file);
-      const { uploadUrl, photoKey } = await api.post(
+      const { uploadUrl, key } = await api.post(
         endpoints.letterPhotoUploadUrl(letterId),
         { purpose: "LETTER_PHOTO", contentType: blob.type, contentLength: blob.size },
         photoUploadUrlSchema,
       );
       await uploadToPresignedUrl(uploadUrl, blob);
-      await api.put(endpoints.letterPhoto(letterId), { photoKey, layout: DEFAULT_PHOTO_LAYOUT });
+      await api.put(endpoints.letterPhoto(letterId), { photoKey: key, layout: DEFAULT_PHOTO_LAYOUT });
       return URL.createObjectURL(blob);
     },
     onSuccess: (url) => setPhoto({ url, layout: DEFAULT_PHOTO_LAYOUT }),

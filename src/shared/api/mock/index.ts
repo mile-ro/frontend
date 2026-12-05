@@ -168,8 +168,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     if (!Number.isInteger(size) || size <= 0) return fail(400, "INVALID_CONTENT_LENGTH", "파일 크기가 잘못됐습니다.");
     if (size > 5 * 1024 * 1024) return fail(400, "PHOTO_TOO_LARGE", "사진은 5MB까지입니다.");
     const ext = type.split("/")[1].replace("jpeg", "jpg");
-    const photoKey = `letters/${l.letterId}/${purpose === "LETTER_PHOTO" ? "photo" : "envelope"}/${crypto.randomUUID()}.${ext}`;
-    return ok({ uploadUrl: `mock-s3://${photoKey}`, photoKey });
+    const key = `letters/${l.letterId}/${purpose === "LETTER_PHOTO" ? "photo" : "envelope"}/${crypto.randomUUID()}.${ext}`;
+    return ok({ key, uploadUrl: `mock-s3://${key}` });
   }],
   ["PUT", /^\/api\/letters\/(\d+)\/photo$/, ([id], body) => {
     const l = myLetter(id);
