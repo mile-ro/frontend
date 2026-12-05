@@ -1,0 +1,25 @@
+/* Figma v3.3 A03 (3293:50794): 제목 아래 40 에 미리보기 210, 바닥 그림자 200×30, 이름, 다섯 칸(56, 간격 12) */
+.stage { display: flex; flex-direction: column; align-items: center; margin-top: 40px; }
+.preview {
+  display: grid; place-items: center; width: 210px; height: 210px; border-radius: 50%; overflow: hidden;
+}
+.preview img, .tile img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
+.preview[data-empty], .tile[data-empty] { background: var(--slot); border: 1px dashed var(--slot-line); }
+.floor {
+  width: 200px; height: 30px; margin-top: 4px; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(28, 58, 46, 0.12), transparent);
+}
+.name { margin-top: 18px; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; }
+
+.options { display: flex; justify-content: center; gap: 12px; margin-top: 24px; list-style: none; padding: 0; }
+.option {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; width: 56px;
+  font-size: 12px; line-height: 17px; color: var(--text-sub);
+}
+.tile {
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; overflow: hidden;
+  background: var(--glass-strong); box-shadow: var(--shadow-glass); color: var(--text-sub);
+}
+.tile[data-empty] { box-shadow: none; }
+.option[aria-pressed="true"] { color: var(--text); font-weight: 600; }
+.option[aria-pressed="true"] .tile { outline: 2px solid var(--primary); outline-offset: -2px; }

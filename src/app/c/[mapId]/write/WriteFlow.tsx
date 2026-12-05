@@ -8,15 +8,18 @@ import type { PhotoLayout } from "@/entities/letter/model";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
 import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
+import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
+import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
+import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
-type Step = "compose" | "object";
+type Step = "compose" | "object" | "sticker" | "location";
 
 /**
- * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제(#22) → A03-b → A07 출발 위치 → A08 봉인 → C04
+ * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04
  * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
@@ -30,6 +33,7 @@ export function WriteFlow() {
   const draft = useLetterDraft(mapId);
   const reroll = useRerollNickname(mapId);
   const photo = useLetterPhoto(mapId);
+  const saveObject = useSaveObject(mapId);
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
@@ -40,6 +44,8 @@ export function WriteFlow() {
   const photoUrl = letter?.photo?.url ?? null;
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
+  const [picked, setPicked] = useState<ObjectCode | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
+  const object = findObject(picked ?? letter?.envelopeDesign) ?? findObject(DEFAULT_OBJECT)!;
 
   const error = draft.error ?? map.error;
   const closed = isApiError(error, "MAILBOX_CLOSED");
@@ -64,12 +70,37 @@ export function WriteFlow() {
   }
   if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
 
-  if (step === "object") {
-    // A03 담을 오브제 고르기는 #22 에서 만들어요
+  if (step === "sticker" || step === "location") {
+    // A03-b 사진 스티커(#23) · A07 출발 위치는 다음 작업에서 만들어요
+    const sticker = step === "sticker";
     return (
       <ScreenLayout
-        top={<TopBar onBack={() => setStep("compose")} />}
-        title={<ScreenTitle sub="오브제 고르기는 다음 작업(#22)에서 만들어요">{"편지를 다 썼어요"}</ScreenTitle>}
+        top={<TopBar onBack={() => setStep("object")} />}
+        title={
+          <ScreenTitle sub="다음 작업에서 만들어요">
+            {sticker ? "내 사진으로 스티커 만들기" : `${object.name}에 담았어요`}
+          </ScreenTitle>
+        }
+      />
+    );
+  }
+
+  if (step === "object") {
+    return (
+      <ObjectPickStep
+        selected={object}
+        onSelect={setPicked}
+        onPhoto={() => setStep("sticker")}
+        onBack={() => setStep("compose")}
+        onDone={() => {
+          if (saveObject.isPending) return;
+          saveObject.mutate(
+            { letterId: letter.letterId, code: object.code },
+            { onSuccess: () => setStep("location"), onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
+          );
+        }}
+        saving={saveObject.isPending}
+        toast={toast}
       />
     );
   }
