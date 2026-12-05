@@ -8,12 +8,14 @@ import type { PhotoLayout } from "@/entities/letter/model";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
 import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
+import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
 import { makeSticker, NoSubjectError } from "@/features/map-letter/lib/make-sticker";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
 import { SegmenterLoadError } from "@/features/map-letter/lib/segment-subject";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
+import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
@@ -21,7 +23,7 @@ import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
-type Step = "compose" | "object" | "sticker" | "location";
+type Step = "compose" | "object" | "sticker" | "location" | "seal";
 
 /**
  * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04
@@ -39,6 +41,7 @@ export function WriteFlow() {
   const reroll = useRerollNickname(mapId);
   const photo = useLetterPhoto(mapId);
   const saveObject = useSaveObject(mapId);
+  const saveLocation = useSaveLocation(mapId);
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
@@ -51,7 +54,8 @@ export function WriteFlow() {
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
   const [picked, setPicked] = useState<ObjectCode | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
   const object = findObject(picked ?? letter?.envelopeDesign) ?? findObject(DEFAULT_OBJECT)!;
-  const [holder, setHolder] = useState<string | null>(null); // A07 제목용: 「스티커」면 스티커에 담았어요
+  const [region, setRegion] = useState<string | null>(null); // 고르기 전에는 저장된 출발 지역
+  const regionCode = region ?? letter?.departureSigunguCode ?? null;
 
   // A03-b 내 사진 스티커: 고르면 바로 만들기 시작(S02). 다 만들면 S03, 주인공이 없으면 S03-f
   const saveSticker = useSaveSticker(mapId);
@@ -124,11 +128,37 @@ export function WriteFlow() {
   if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
 
   if (step === "location") {
-    // A07 출발 위치는 다음 작업에서 만들어요
+    return (
+      <LetterLocationStep
+        code={regionCode}
+        onCodeChange={setRegion}
+        onBack={() => setStep("object")}
+        onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요")}
+        onNext={() => {
+          if (saveLocation.isPending) return;
+          if (!regionCode) return show("지역을 골라 주세요");
+          saveLocation.mutate(
+            { letterId: letter.letterId, code: regionCode },
+            {
+              onSuccess: () => setStep("seal"),
+              onError: (e) => show(
+                isApiError(e, "INVALID_LOCATION") || isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
+              ),
+            },
+          );
+        }}
+        saving={saveLocation.isPending}
+        toast={toast}
+      />
+    );
+  }
+
+  if (step === "seal") {
+    // A08 봉인 확인은 다음 작업에서 만들어요
     return (
       <ScreenLayout
-        top={<TopBar onBack={() => setStep("object")} />}
-        title={<ScreenTitle sub="다음 작업에서 만들어요">{`${holder ?? object.name}에 담았어요`}</ScreenTitle>}
+        top={<TopBar onBack={() => setStep("location")} />}
+        title={<ScreenTitle sub="다음 작업에서 만들어요">편지를 봉인해요</ScreenTitle>}
       />
     );
   }
@@ -146,7 +176,7 @@ export function WriteFlow() {
           saveSticker.mutate(
             { letterId: letter.letterId, sticker: stickerBlob.current },
             {
-              onSuccess: () => { setHolder("스티커"); setStep("location"); },
+              onSuccess: () => { setStep("location"); },
               onError: (e) => show(isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요"),
             },
           );
@@ -170,7 +200,7 @@ export function WriteFlow() {
           if (saveObject.isPending) return;
           saveObject.mutate(
             { letterId: letter.letterId, code: object.code },
-            { onSuccess: () => { setHolder(null); setStep("location"); }, onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
+            { onSuccess: () => setStep("location"), onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
           );
         }}
         saving={saveObject.isPending}
