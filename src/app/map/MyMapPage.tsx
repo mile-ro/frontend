@@ -49,12 +49,13 @@ export function MyMapPage() {
   if (me.isSuccess && !me.data?.milemapId) {
     return <ScreenLayout theme="map" title={<ScreenTitle sub="관리 링크로 열어 주세요">{"내 마일맵을\n찾지 못했어요"}</ScreenTitle>} />;
   }
-  if (map.error) {
+  if (me.error || map.error) { // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요
+    const retry = () => (me.error ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="map"
         title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
-        cta={<Button onClick={() => map.refetch()}>다시 불러오기</Button>}
+        cta={<Button onClick={retry}>다시 불러오기</Button>}
       />
     );
   }
