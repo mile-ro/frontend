@@ -16,13 +16,13 @@ export function useSaveSticker(milemapId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ letterId, sticker }: { letterId: number; sticker: Blob }) => {
-      const { uploadUrl, photoKey } = await api.post(
+      const { uploadUrl, key } = await api.post(
         endpoints.letterPhotoUploadUrl(letterId),
         { purpose: "ENVELOPE_IMAGE", contentType: sticker.type, contentLength: sticker.size },
         photoUploadUrlSchema,
       );
       await uploadToPresignedUrl(uploadUrl, sticker);
-      await api.patch(endpoints.letter(letterId), { envelopeImageKey: photoKey });
+      await api.patch(endpoints.letter(letterId), { envelopeImageKey: key });
       return URL.createObjectURL(sticker);
     },
     onSuccess: (url) => {
