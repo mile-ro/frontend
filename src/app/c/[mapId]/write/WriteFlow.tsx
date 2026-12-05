@@ -134,11 +134,13 @@ export function WriteFlow() {
   }
 
   if (step === "sticker" && sticker) {
+    // 올리는 중에는 「뒤로」 · 「다른 사진 고르기」를 막아요. 업로드는 중간에 멈출 수 없어서, 끝나면 위치 단계로 넘어가요
+    const saving = saveSticker.isPending;
     return (
       <StickerStep
         state={sticker}
-        onBack={cancelSticker}
-        onRepick={startSticker}
+        onBack={() => { if (!saving) cancelSticker(); }}
+        onRepick={(file) => { if (!saving) startSticker(file); }}
         onSave={() => {
           if (sticker.kind !== "done" || saveSticker.isPending || !stickerBlob.current) return;
           saveSticker.mutate(
@@ -150,7 +152,7 @@ export function WriteFlow() {
           );
         }}
         onUseDefault={() => { cancelSticker(); setPicked(DEFAULT_OBJECT); }}
-        saving={saveSticker.isPending}
+        saving={saving}
         toast={toast}
       />
     );
