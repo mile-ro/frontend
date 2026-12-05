@@ -1,0 +1,49 @@
+/* 지도 바탕 + 마커 레이어. 지도는 화면 전체, 마커는 그 위에 HTML 로 */
+.canvas { position: absolute; inset: 0; background: var(--map-ground); }
+.map { position: absolute; inset: 0; }
+.overlay { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+
+/* 지역 이름 하나 (마일맵 위치) */
+.region {
+  position: absolute; left: 0; top: 0; margin: -9px 0 0 -40px; width: 80px; text-align: center;
+  font-size: 12px; line-height: 17px; color: var(--map-label); white-space: nowrap;
+}
+
+/* 마일맵 위치에 띄우는 것: 좌표 = 아래 가운데 (지역 이름 바로 위) */
+.homeMarker { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: auto; }
+.homeMarker > * { position: absolute; left: 0; bottom: 14px; transform: translateX(-50%); }
+
+/* 마커: 좌표 = 스티커 가운데 */
+.marker {
+  position: absolute; left: 0; top: 0; margin: calc(var(--sticker-map) / -2) 0 0 calc(var(--sticker-map) / -2);
+  display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--sticker-map);
+  pointer-events: none; will-change: transform;
+}
+button.marker { pointer-events: auto; }
+.stack { position: relative; width: var(--sticker-map); height: var(--sticker-map); }
+.stack::before { /* 마커 뒤 --lamp 빛 */
+  content: ""; position: absolute; inset: -14px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--lamp) 45%, transparent), transparent);
+}
+.sticker {
+  position: absolute; inset: 0; overflow: hidden; border: 3px solid var(--snow); border-radius: 18px;
+  background: var(--night-surface); filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--night-ground) 90%, transparent));
+}
+.sticker img { width: 100%; height: 100%; object-fit: contain; }
+.stack[data-cluster] .sticker:nth-child(1) { transform: translate(-6px, 4px) rotate(-8deg); }
+.stack[data-cluster] .sticker:nth-child(2) { transform: translate(-3px, 2px) rotate(-4deg); }
+.badge {
+  position: absolute; top: -8px; right: -10px; min-width: 28px; padding: 2px 7px; border-radius: 999px;
+  background: var(--lamp); color: var(--night-ground); font-size: 12px; font-weight: 600; line-height: 17px; text-align: center;
+}
+.tag {
+  max-width: 120px; padding: 3px 9px; border-radius: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--night-glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--night-line);
+  font-size: 12px; line-height: 17px; color: var(--on-dark);
+}
+
+/* MapLibre 출처 표시: 접힌 (i) 버튼, 밤 지도에 어울리게 흐리게 */
+.canvas :global(.maplibregl-ctrl-attrib) { background: var(--night-glass); color: var(--on-dark-sub); }
+.canvas :global(.maplibregl-ctrl-attrib a) { color: var(--on-dark-sub); }
+.canvas :global(.maplibregl-ctrl-attrib-button) { filter: invert(1); opacity: 0.5; }
+.canvas :global(.maplibregl-ctrl-bottom-left), .canvas :global(.maplibregl-ctrl-bottom-right) { bottom: var(--map-attrib-bottom, 0); }

@@ -1,0 +1,9 @@
+.header { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 18px var(--gutter) 0; }
+/* 지도 위쪽 전체 어두운 레이어 (위 → 아래 그라데이션). 지도 터치는 막지 않아요 */
+.header::before {
+  content: ""; position: absolute; inset: calc(-1 * env(safe-area-inset-top)) 0 -96px; z-index: -1;
+  background: var(--map-top-scrim); pointer-events: none;
+}
+.name { font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; color: var(--on-dark); }
+.count { margin-top: 2px; font-size: 15px; line-height: 22px; color: var(--on-dark-sub); }
+.header > [role="timer"] { margin-top: 20px; }

@@ -2,6 +2,9 @@
 .screen[data-theme="light"] { background: var(--bg-gradient); }
 .background { position: absolute; inset: 0; z-index: 0; }
 .layer { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; }
+/* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
+.screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
+.screen[data-theme="map"] .layer > :not(.body), .screen[data-theme="map"] .body > * { pointer-events: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px 0 18px; }
 .topTitle { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 500; }
 .topRight { margin-left: auto; color: var(--text-sub); }
@@ -18,5 +21,6 @@
   background: var(--night-glass); backdrop-filter: var(--glass-blur);
   border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass);
 }
-.countdownLabel { font-size: 12px; line-height: 17px; color: var(--on-dark-sub); }
-.countdownValue { font-size: 36px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--gold); text-shadow: var(--gold-glow); font-variant-numeric: tabular-nums; }
+.countdown[data-plain] { padding: 0; background: none; backdrop-filter: none; border: 0; box-shadow: none; }
+.countdownLabel { font-size: 16px; line-height: 17px; color: var(--on-dark-sub); }
+.countdownValue { font-size: 32px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--snow); font-variant-numeric: tabular-nums; }

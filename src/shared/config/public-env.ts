@@ -5,6 +5,8 @@
 export const publicEnv = {
   /** 카카오 JS SDK 키 (카카오톡 나에게 보내기). 없으면 링크 복사로 대신해요 */
   kakaoJsKey: process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? "",
+  /** 지도 벡터 타일(TileJSON, OpenMapTiles 스키마). 기본은 OpenFreeMap(키 없음 · SLA 없음). 운영은 우리 서버로 바꿀 예정 */
+  mapTilesUrl: process.env.NEXT_PUBLIC_MAP_TILES_URL || "https://tiles.openfreemap.org/planet",
   /** "1"이면 백엔드 대신 shared/api/mock 이 응답해요 (로컬 개발 전용) */
   apiMock: process.env.NEXT_PUBLIC_API_MOCK === "1",
   /** 목업 상황: default(주인 + 친구 마일맵) · new-user(마일맵 없음) · no-session(쿠키 없음) · empty(받은 편지 0통) */
