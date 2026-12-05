@@ -22,12 +22,6 @@
 }
 .body::placeholder { color: var(--letter-sub); }
 
-/* 사진 칸 16:9 (점선) */
-.photoSlot {
-  display: flex; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 16 / 9;
-  border: 1px dashed var(--letter-sub); border-radius: 3px; color: var(--letter-sub); font-size: 14px; line-height: 21px;
-}
-
 .from { display: flex; align-items: center; justify-content: space-between; }
 .nickname { font-size: 16px; font-weight: 500; line-height: 24px; }
 .reroll {

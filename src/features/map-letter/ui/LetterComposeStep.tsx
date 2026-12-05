@@ -9,7 +9,7 @@ import styles from "./LetterComposeStep.module.css";
  * C02 편지 쓰기 (Figma v3.3 3293:50709). 편지지 한 장: To. 주인 → 본문(줄 노트) → 사진 칸 → From. 닉네임 · 다시 뽑기.
  * 화면만 그려요. 초안 · 자동 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 닉네임은 서버가 준 이름 그대로 (풀 25개에서 무작위, 번호 없음)
- * - 사진 칸: 사진 붙이기(#4)는 photo 슬롯으로 넣어요. 없으면 빈 칸만 보여요
+ * - 사진 칸은 photo 슬롯으로 받아요 (LetterPhoto)
  */
 export function LetterComposeStep({
   to, nickname, content, onContentChange, onReroll, rerolling, photo, notice, onBack, onDone, doneBlocked, toast,
@@ -20,7 +20,7 @@ export function LetterComposeStep({
   onContentChange: (content: string) => void;
   onReroll: () => void;
   rerolling: boolean;
-  photo?: ReactNode;
+  photo: ReactNode;
   notice?: ReactNode;
   onBack: () => void;
   onDone: () => void;
@@ -63,12 +63,7 @@ export function LetterComposeStep({
             rows={5}
             placeholder={`${to}에게 하고 싶은 말을 적어 주세요`}
           />
-          {photo ?? (
-            <div className={styles.photoSlot}>
-              <Icon name="image" size={18} />
-              사진 붙이기 (선택)
-            </div>
-          )}
+          {photo}
           <footer className={styles.from}>
             <p className={styles.nickname}>From. {nickname}</p>
             <button type="button" className={styles.reroll} onClick={onReroll} aria-busy={rerolling || undefined}>
