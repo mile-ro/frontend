@@ -17,7 +17,7 @@ export class ImageReadError extends Error {
   }
 }
 
-function loadImage(file: Blob): Promise<HTMLImageElement> {
+export function loadImage(file: Blob): Promise<HTMLImageElement> {
   const url = URL.createObjectURL(file);
   const img = new Image();
   img.src = url;

@@ -21,5 +21,9 @@
   background: var(--glass-strong); box-shadow: var(--shadow-glass); color: var(--text-sub);
 }
 .tile[data-empty] { box-shadow: none; }
+.option { cursor: pointer; }
+/* 「사진」 칸의 파일 고르기: 안 보이게 두되 키보드로는 닿게 */
+.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.option:has(.file:focus-visible) .tile { outline: 2px solid var(--primary); outline-offset: 2px; }
 .option[aria-pressed="true"] { color: var(--text); font-weight: 600; }
 .option[aria-pressed="true"] .tile { outline: 2px solid var(--primary); outline-offset: -2px; }
