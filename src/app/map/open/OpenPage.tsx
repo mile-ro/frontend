@@ -10,13 +10,14 @@ import { useMe } from "@/entities/user/api";
 import { AllReadScreen } from "@/features/christmas-open/ui/AllReadScreen";
 import { ArrivalStorySheet } from "@/features/christmas-open/ui/ArrivalStorySheet";
 import { ArrivedScreen } from "@/features/christmas-open/ui/ArrivedScreen";
+import { LetterViewer } from "@/features/christmas-open/ui/LetterViewer";
 import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
 import { markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
-import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
+import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
  * /map/open = 12/25 0시 이후 주인 화면. 마일맵 상태로 고르고, 시트 · 토스트도 여기서 정해요.
@@ -24,7 +25,7 @@ import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui
  *   편지 0통이면 C05 「도착한 편지가 없어요」. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - OPENED: C07 다 읽은 뒤. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
- * - C06 편지 열람은 다음 작업(#9)이라 「편지 열기」는 임시 화면으로 가요
+ * - 「편지 열기」 → C06 편지 보기. 마지막 편지에서 넘기면 마일맵을 다시 받아 C07 로, 「X」 는 C05 로
  */
 export function OpenPage() {
   const router = useRouter();
@@ -97,11 +98,16 @@ export function OpenPage() {
   }
 
   if (reading) {
-    // C06 편지 열람(#9)은 다음 작업에서 만들어요
+    const letterIds = pins.flatMap((p) => (p.letterId === null ? [] : [p.letterId]));
     return (
-      <ScreenLayout
-        top={<TopBar onBack={() => setReading(false)} />}
-        title={<ScreenTitle sub="다음 작업에서 만들어요">편지 열기</ScreenTitle>}
+      <LetterViewer
+        letterIds={letterIds}
+        onClose={() => setReading(false)}
+        onDone={() => {
+          // 다 넘겼으면 마일맵을 다시 받아 OPENED → C07 로 가요
+          setReading(false);
+          void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) });
+        }}
       />
     );
   }
