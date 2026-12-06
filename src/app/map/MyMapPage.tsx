@@ -184,7 +184,14 @@ export function MyMapPage() {
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
       {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
-      <SeasonEndDialog open={seasonEndOpen} onClose={closeSeasonEnd} />
+      <SeasonEndDialog
+        open={seasonEndOpen}
+        onClose={closeSeasonEnd}
+        onNewYear={() => { // 1:1 새해 편지는 MVP 에 없어서 안내만 해요
+          closeSeasonEnd();
+          show("새해 편지는 준비 중이에요");
+        }}
+      />
       <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {rereadIds && (

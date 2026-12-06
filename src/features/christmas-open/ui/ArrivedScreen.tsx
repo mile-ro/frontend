@@ -8,7 +8,7 @@ import styles from "./OpenScreens.module.css";
 /**
  * C05 12/25 0시 오픈 (Figma v3.3 3293:51258). 밤하늘 + 눈, 선물 더미 하나와 숫자 하나로 도착을 알려요. 화면만 그려요.
  * - 선물 더미 3D 그림이 아직 없어서 Figma 처럼 빈 자리(점선)로 둬요. 그림은 편지 수에 따라 1~5 / 6~20 / 21+ 세 단계예요
- * - 편지가 0통이면 「도착한 편지가 없어요」 변형 (디자인 요청 중이라 문구 · 구성은 임시)
+ * - 편지가 0통이면 「도착한 편지가 없어요」 변형 (문구 확정 12/6)
  */
 export function ArrivedScreen({ count, farthest, onOpen, onShare, onToMap, children }: {
   count: number;

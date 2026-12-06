@@ -88,14 +88,14 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
   return (
     <ScreenLayout
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle center sub="모양이 이상하면 다른 사진으로 다시 해 보세요">배경을 지웠어요</ScreenTitle>}
+      title={<ScreenTitle center sub="흰 테두리를 둘러 붙였어요">스티커 완성</ScreenTitle>}
       cta={
         <>
           {toast}
           {picker}
-          <p className={styles.note}>사진 원본은 저장하지 않고 스티커만 남겨요</p>
+          <p className={styles.note}>원본 사진은 저장 안 해요</p>
           <Button onClick={onSave} aria-busy={saving || undefined}>이 스티커에 담기</Button>
-          <Button variant="text" onClick={repick} disabled={saving}>다른 사진 고르기</Button>
+          <Button variant="text" onClick={repick} disabled={saving}>다른 사진</Button>
         </>
       }
     >

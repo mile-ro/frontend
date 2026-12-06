@@ -26,7 +26,7 @@
 .nickname { font-size: 16px; font-weight: 500; line-height: 24px; }
 .reroll {
   display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px 6px 8px; border-radius: 8px;
-  background: #efe6d2; color: var(--letter-ink); font-size: 12px; line-height: 17px;
+  background: var(--letter-chip); color: var(--letter-ink); font-size: 12px; line-height: 17px;
 }
 .reroll[aria-busy] { opacity: 0.6; }
 

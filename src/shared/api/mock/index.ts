@@ -137,7 +137,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       l.content = body.content;
     }
     if ("sigunguCode" in body) {
-      if (typeof body.sigunguCode !== "string" || !/^\d{5}$/.test(body.sigunguCode)) return fail(400, "INVALID_SIGUNGU_CODE", "지역을 다시 골라 주세요.");
+      if (typeof body.sigunguCode !== "string" || !/^\d{5}$/.test(body.sigunguCode)) return fail(400, "INVALID_REGION", "지역을 다시 골라 주세요.");
       l.departureSigunguCode = body.sigunguCode;
     }
     if ("envelopeDecoration" in body) {

@@ -41,6 +41,7 @@
   --paper-line: #eee5d3;
   --letter-ink: #3a2a1e;
   --letter-sub: #8c7b66;
+  --letter-chip: #efe6d2; /* 편지지 위 작은 버튼 바탕 (산타 다시 뽑기) */
 
   /* 유리 면: 바탕 + 블러 + 1px 하이라이트 보더 + 그림자. 유리 위에 유리를 겹치지 않는다 */
   --glass: rgba(255, 255, 255, 0.6);

@@ -17,7 +17,7 @@
 .frame img { display: block; pointer-events: none; }
 .remove {
   position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px;
-  border-radius: 999px; background: rgba(28, 58, 46, 0.55); color: #fff;
+  border-radius: 999px; background: rgba(28, 58, 46, 0.55); color: var(--on-primary);
 }
 
 .hint { font-size: 12px; line-height: 17px; color: var(--letter-sub); }
