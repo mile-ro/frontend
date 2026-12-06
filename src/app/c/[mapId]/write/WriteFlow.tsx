@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
 import type { PhotoLayout } from "@/entities/letter/model";
+import { useMe } from "@/entities/user/api";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
 import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
@@ -20,6 +21,7 @@ import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep"
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
+import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
@@ -28,7 +30,7 @@ import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui
 type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
 
 /**
- * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04
+ * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04 (→ C04-b)
  * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
@@ -38,6 +40,7 @@ export function WriteFlow() {
   const { mapId } = useParams<{ mapId: string }>();
   const router = useRouter();
   const map = useMileMap(mapId);
+  const me = useMe(); // C04 「나도 받아 보기」: 이미 내 마일맵이 있는지
   const isOwner = Boolean(map.data?.isOwner);
   const draft = useLetterDraft(mapId);
   const reroll = useRerollNickname(mapId);
@@ -49,6 +52,7 @@ export function WriteFlow() {
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
+  const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
   const letter = draft.data;
   const content = edited ?? letter?.content ?? "";
@@ -180,12 +184,23 @@ export function WriteFlow() {
   }
 
   if (step === "sent" || letter.status === "SEALED") {
-    // C04 전송 완료(#24)는 다음 작업에서 만들어요. 봉인한 편지는 다시 고칠 수 없어서 뒤로 가면 친구 마일맵으로
+    // C04 전송 완료. 봉인한 편지는 다시 고칠 수 없어서 「닫기」는 친구 마일맵으로
+    // 지도 조각의 다른 편지: 친구 마일맵 핀에서 내 편지(같은 닉네임 · 출발 지역 하나)를 빼고 앞에서부터
+    const others = [...map.data.pins];
+    const mineAt = others.findIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
+    if (mineAt >= 0) others.splice(mineAt, 1);
     return (
-      <ScreenLayout
-        top={<TopBar onBack={() => router.replace(`/c/${encodeURIComponent(mapId)}`)} />}
-        title={<ScreenTitle sub="12월 25일 0시에 같이 열려요">{`${map.data.name} 마일맵에\n내 편지가 떴어요`}</ScreenTitle>}
-      />
+      <SentStep
+        mapName={map.data.name}
+        mine={{ name: letter.senderNickname, imageUrl: letter.envelopeImageUrl }}
+        others={others.map((p) => ({ name: p.senderNickname, imageUrl: p.envelopeImageUrl }))}
+        onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
+        onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
+        onOneOnOne={() => setOneOnOneOpen(true)}
+      >
+        <OneOnOneDialog open={oneOnOneOpen} onClose={() => setOneOnOneOpen(false)} />
+        {toast}
+      </SentStep>
     );
   }
 

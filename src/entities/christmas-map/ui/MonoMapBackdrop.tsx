@@ -8,22 +8,34 @@ export function MonoMapBackdrop() {
   return (
     <div className={styles.backdrop} aria-hidden>
       <svg className={styles.map} viewBox="0 0 375 812" preserveAspectRatio="xMidYMin slice">
-        <rect width="375" height="812" className={styles.ground} />
-        <g className={styles.blocks}>
-          {BLOCKS.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} rx="6" />)}
-        </g>
-        <g className={styles.roads} fill="none">
-          <path d="M-40 640C60 600 150 668 250 640C320 620 352 560 420 540" strokeWidth="22" strokeLinecap="round" />
-          <path d="M262 860C238 770 300 700 270 600C250 520 300 470 284 360" strokeWidth="14" strokeLinecap="round" />
-          <path d="M-20 236H400" strokeWidth="10" />
-          <path d="M128 120V600" strokeWidth="8" />
-          <path d="M-20 456C80 466 180 440 400 380" strokeWidth="8" />
-          <path d="M220 120L208 360" strokeWidth="4" />
-          <path d="M-20 360H120" strokeWidth="4" />
-        </g>
+        <MapGroundShapes ground={styles.ground} blocks={styles.blocks} roads={styles.roads} />
       </svg>
       <div className={styles.fade} />
     </div>
+  );
+}
+
+/**
+ * Figma Map Ground 그림(375×812 좌표)의 바탕 · 블록 · 길. 색은 넘겨받은 클래스로 정해요.
+ * 흐린 배경(Mono)과 C04 지도 조각(밤 지도 색)이 같이 써요
+ */
+export function MapGroundShapes({ ground, blocks, roads }: { ground: string; blocks: string; roads: string }) {
+  return (
+    <>
+      <rect width="375" height="812" className={ground} />
+      <g className={blocks}>
+        {BLOCKS.map(([x, y, w, h]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={h} rx="6" />)}
+      </g>
+      <g className={roads} fill="none">
+        <path d="M-40 640C60 600 150 668 250 640C320 620 352 560 420 540" strokeWidth="22" strokeLinecap="round" />
+        <path d="M262 860C238 770 300 700 270 600C250 520 300 470 284 360" strokeWidth="14" strokeLinecap="round" />
+        <path d="M-20 236H400" strokeWidth="10" />
+        <path d="M128 120V600" strokeWidth="8" />
+        <path d="M-20 456C80 466 180 440 400 380" strokeWidth="8" />
+        <path d="M220 120L208 360" strokeWidth="4" />
+        <path d="M-20 360H120" strokeWidth="4" />
+      </g>
+    </>
   );
 }
 
