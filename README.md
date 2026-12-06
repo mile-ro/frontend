@@ -15,5 +15,5 @@ npm run dev        # /api/* 는 DEV_API_ORIGIN(기본 localhost:8080)으로 프�
 
 ## 배포
 
-`dev`에 머지하면 GitHub Actions가 `ghcr.io/pr-obably-fine/frontend:dev`와 `:<sha>` 이미지를 올려요.
-서버에서는 infra 레포의 `./deploy.sh frontend <sha>`로 blue/green 전환해요.
+`dev`에 머지하면 GitHub Actions가 이미지를 ECR `hanmadi-frontend:<커밋 7자리>`로 올리고,
+개발 서버(`dev.hanmadi.link`)에서 infra 레포의 `deploy.sh frontend <태그>`를 실행해 롤링으로 바꿔요. ([.github/workflows/deploy-dev.yml](.github/workflows/deploy-dev.yml))

@@ -1,4 +1,4 @@
-# ghcr.io/pr-obably-fine/frontend:<tag> 로 올라가고, infra 의 frontend-blue/green 이 실행한다.
+# ECR hanmadi-frontend:<커밋 7자리>로 올라가고, infra 의 frontend-1(운영은 frontend-2까지)이 실행한다.
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
