@@ -10,10 +10,10 @@ export const endpoints = {
   manageLink: (milemapId: string) => `/api/milemaps/${id(milemapId)}/manage-link`, // POST 관리 링크 새로 받기
   // 편지
   letters: "/api/letters", // POST 편지 초안 만들기 (201 새로 · 200 쓰던 초안)
-  letter: (letterId: number) => `/api/letters/${id(letterId)}`, // GET 편지 하나 보기 · PATCH 임시 저장
+  letter: (letterId: number) => `/api/letters/${id(letterId)}`, // GET 편지 하나 보기 · PATCH 임시 저장 (사진 붙이기도 photoKey 로 여기)
   letterNickname: (letterId: number) => `/api/letters/${id(letterId)}/nickname`, // POST 닉네임 다시 뽑기
   letterPhotoUploadUrl: (letterId: number) => `/api/letters/${id(letterId)}/photo/upload-url`, // POST 사진 올릴 주소 받기
-  letterPhoto: (letterId: number) => `/api/letters/${id(letterId)}/photo`, // PUT 사진 붙이기 · DELETE 사진 빼기
+  letterPhoto: (letterId: number) => `/api/letters/${id(letterId)}/photo`, // DELETE 사진 빼기
   letterSeal: (letterId: number) => `/api/letters/${id(letterId)}/seal`, // POST 봉인하기
   letterOpen: (letterId: number) => `/api/letters/${id(letterId)}/open`, // POST 받은 편지 열기 (12/25 이후, 주인)
   // 세션

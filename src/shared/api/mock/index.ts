@@ -153,6 +153,11 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       l.envelopeImageKey = key as string | null;
     }
     if (typeof body.envelopeDesign === "string") l.envelopeDesign = body.envelopeDesign;
+    if (typeof body.photoKey === "string") { // 사진 붙이기 (backend#56: PATCH 의 photoKey)
+      if (!body.photoKey.startsWith(`letters/${l.letterId}/photo/`)) return fail(400, "INVALID_PHOTO_KEY", "사진 경로 형식이 올바르지 않습니다.");
+      if (!uploaded.has(body.photoKey)) return fail(404, "PHOTO_NOT_UPLOADED", "업로드된 사진을 찾을 수 없습니다.");
+      l.photo = { key: body.photoKey, layout: null };
+    }
     if (body.photoLayout && l.photo) l.photo.layout = body.photoLayout as NonNullable<MockLetter["photo"]>["layout"];
     return ok(undefined, 204);
   }],
@@ -170,16 +175,6 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     const ext = type.split("/")[1].replace("jpeg", "jpg");
     const key = `letters/${l.letterId}/${purpose === "LETTER_PHOTO" ? "photo" : "envelope"}/${crypto.randomUUID()}.${ext}`;
     return ok({ key, uploadUrl: `mock-s3://${key}` });
-  }],
-  ["PUT", /^\/api\/letters\/(\d+)\/photo$/, ([id], body) => {
-    const l = myLetter(id);
-    if (isReply(l)) return l;
-    if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
-    const key = body?.photoKey;
-    if (typeof key !== "string" || !key.startsWith(`letters/${l.letterId}/photo/`)) return fail(400, "INVALID_PHOTO_KEY", "이 편지의 사진이 아닙니다.");
-    if (!uploaded.has(key)) return fail(400, "PHOTO_NOT_UPLOADED", "사진이 아직 올라가지 않았습니다.");
-    l.photo = { key, layout: (body?.layout as NonNullable<MockLetter["photo"]>["layout"]) ?? null };
-    return ok(undefined, 204);
   }],
   ["DELETE", /^\/api\/letters\/(\d+)\/photo$/, ([id]) => {
     const l = myLetter(id);
