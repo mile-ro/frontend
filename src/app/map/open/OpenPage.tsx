@@ -1,0 +1,121 @@
+"use client";
+
+import { useQueryClient } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { useMileMap } from "@/entities/christmas-map/api";
+import { farthestFrom } from "@/entities/sigungu/lib/distance";
+import { sidoShortLabel } from "@/entities/sigungu/lib/regions";
+import { useMe } from "@/entities/user/api";
+import { AllReadScreen } from "@/features/christmas-open/ui/AllReadScreen";
+import { ArrivalStorySheet } from "@/features/christmas-open/ui/ArrivalStorySheet";
+import { ArrivedScreen } from "@/features/christmas-open/ui/ArrivedScreen";
+import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
+import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
+import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
+import { isApiError } from "@/shared/api/http";
+import { markSeen, seenKeys } from "@/shared/lib/seen-once";
+import { queryKeys } from "@/shared/query/keys";
+import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
+
+/**
+ * /map/open = 12/25 0시 이후 주인 화면. 마일맵 상태로 고르고, 시트 · 토스트도 여기서 정해요.
+ * - READY_TO_OPEN: C05 오픈. 편지를 다 열 때까지 계속 여기로 와서 열다 만 편지도 이어서 열어요
+ *   편지 0통이면 C05 「도착한 편지가 없어요」. 한 번 보면 그 뒤로는 /map 지도로 가요
+ * - OPENED: C07 다 읽은 뒤. 한 번 보면 그 뒤로는 /map 지도로 가요
+ * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
+ * - C06 편지 열람은 다음 작업(#9)이라 「편지 열기」는 임시 화면으로 가요
+ */
+export function OpenPage() {
+  const router = useRouter();
+  const qc = useQueryClient();
+  const me = useMe();
+  const milemapId = me.data?.milemapId ?? null;
+  const map = useMileMap(milemapId);
+  const status = map.data?.status;
+  const { toast, show } = useToast();
+  const [reading, setReading] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const [renewOpen, setRenewOpen] = useState(false);
+  const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
+  const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
+  const renew = useRenewManageLink(milemapId ?? "");
+
+  const noMap = me.isSuccess && !milemapId;
+  useEffect(() => {
+    if (noMap || status === "COLLECTING" || status === "CLOSED") router.replace("/map");
+  }, [noMap, status, router]);
+
+  if (me.error || map.error) { // 서버에 닿지 못함 (5xx · 네트워크)
+    const retry = () => (me.error ? me.refetch() : map.refetch());
+    return (
+      <ScreenLayout
+        theme="sky"
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        cta={<Button onClick={retry}>다시 불러오기</Button>}
+      />
+    );
+  }
+  if (!map.data || !milemapId || (status !== "READY_TO_OPEN" && status !== "OPENED")) return <ScreenLayout theme="sky" />;
+
+  const { name, letterCount, pins, ownerSigunguCode } = map.data;
+  const toMap = (seen: string) => {
+    markSeen(seen);
+    router.replace("/map");
+  };
+
+  if (status === "OPENED") {
+    const renewLink = async () => {
+      if (renewing.current) return;
+      renewing.current = true;
+      try {
+        const { manageUrl } = await renew.mutateAsync();
+        setRenewOpen(false);
+        setRenewedUrl(manageUrl);
+      } catch (e) {
+        if (isApiError(e, "NO_SESSION")) { // 쿠키가 사라졌어요 → /map 에서 C09
+          setRenewOpen(false);
+          void qc.invalidateQueries({ queryKey: queryKeys.me });
+        } else {
+          show("새로 받지 못했어요. 다시 눌러 주세요");
+        }
+      } finally {
+        renewing.current = false;
+      }
+    };
+    const closeRenewed = (saved?: ManageLinkSaved) => {
+      setRenewedUrl(null);
+      if (saved === "copied") show("관리 링크 복사 완료", { done: true });
+    };
+    return (
+      <AllReadScreen count={letterCount} onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)}>
+        <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
+        {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
+        {toast}
+      </AllReadScreen>
+    );
+  }
+
+  if (reading) {
+    // C06 편지 열람(#9)은 다음 작업에서 만들어요
+    return (
+      <ScreenLayout
+        top={<TopBar onBack={() => setReading(false)} />}
+        title={<ScreenTitle sub="다음 작업에서 만들어요">편지 열기</ScreenTitle>}
+      />
+    );
+  }
+
+  const far = farthestFrom(ownerSigunguCode, pins.map((p) => p.departureSigunguCode));
+  return (
+    <ArrivedScreen
+      count={letterCount}
+      farthest={far && far.km > 0 ? { place: sidoShortLabel(far.code), km: far.km } : null}
+      onOpen={() => setReading(true)}
+      onShare={() => setShareOpen(true)}
+      onToMap={() => toMap(seenKeys.emptyArrival(milemapId))}
+    >
+      <ArrivalStorySheet open={shareOpen} name={name} count={letterCount} onClose={() => setShareOpen(false)} />
+    </ArrivedScreen>
+  );
+}
