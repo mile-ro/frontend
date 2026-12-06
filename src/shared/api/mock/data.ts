@@ -1,7 +1,7 @@
 /**
  * 목업 데이터와 메모리 저장소. 새로고침하면 처음 상태로 돌아가요.
  * 모양은 backend docs/milemap-api.md 계약서를 그대로 따라요.
- * envelopeDesign 값은 계약서에 SOCK 하나만 있어서 나머지(ENVELOPE · BUNGEOPPANG · SNOWMAN · PHOTO)는 임시예요. 백엔드와 정하면 바꿔요.
+ * envelopeDesign 값은 Figma A03 오브제 코드(ENVELOPE · BUNGEOPPANG · TREE · GIFT)와 사진 스티커 PHOTO 예요.
  */
 import { publicEnv } from "@/shared/config/public-env";
 
@@ -51,12 +51,12 @@ function initialState() {
     maps.set(OWNER_MAP_ID, { milemapId: OWNER_MAP_ID, name: "혜지", ownerSigunguCode: "11440", isOwner: true });
   }
   const letters: MockLetter[] = scenario === "empty" || scenario === "new-user" ? [] : [
-    received(101, "커비", "SOCK", "26350", "혜지야 메리 크리스마스. 올해 같이 다닌 전시들 정말 좋았어. 내년에도 잘 부탁해.", "2026-12-03T21:10:00+09:00"),
+    received(101, "커비", "GIFT", "26350", "혜지야 메리 크리스마스. 올해 같이 다닌 전시들 정말 좋았어. 내년에도 잘 부탁해.", "2026-12-03T21:10:00+09:00"),
     received(102, "감자", "BUNGEOPPANG", "50110", "제주에서 보내! 귤 많이 보낼게.", "2026-12-05T10:00:00+09:00"),
-    received(103, "아크", "SNOWMAN", "47130", "경주에서 눈사람 하나 보내요.", "2026-12-07T19:30:00+09:00"),
+    received(103, "아크", "TREE", "47130", "경주에서 트리 하나 보내요.", "2026-12-07T19:30:00+09:00"),
     received(104, "미아", "ENVELOPE", "41135", "판교 퇴근길에 쓰는 편지.", "2026-12-10T22:00:00+09:00"),
-    received(105, "도리", "SOCK", "30170", "대전 성심당 빵 같이 먹자.", "2026-12-12T13:20:00+09:00"),
-    received(106, "로보", "SNOWMAN", "11680", "강남에서 보내는 짧은 편지.", "2026-12-14T08:45:00+09:00"),
+    received(105, "도리", "GIFT", "30170", "대전 성심당 빵 같이 먹자.", "2026-12-12T13:20:00+09:00"),
+    received(106, "로보", "TREE", "11680", "강남에서 보내는 짧은 편지.", "2026-12-14T08:45:00+09:00"),
   ];
   return {
     hasSession: scenario !== "no-session",

@@ -28,5 +28,5 @@ NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00   # 비우면 지금 시각. 
 
 ## 주의
 - 계약서(backend `docs/milemap-api.md`)가 바뀌면 여기도 같이 고쳐요. 목업이 계약서와 다르면 연동할 때 깨져요.
-- `envelopeDesign`은 계약서에 `SOCK`만 있어서 나머지 값(`ENVELOPE` · `BUNGEOPPANG` · `SNOWMAN` · `PHOTO`)은 임시예요.
+- `envelopeDesign`은 Figma A03 오브제 코드(`ENVELOPE` · `BUNGEOPPANG` · `TREE` · `GIFT`)와 사진 스티커 `PHOTO`를 써요 (`seasons/christmas/objects.ts`).
 - 운영 빌드에서는 변수가 없어서 이 폴더 코드가 실행되지 않아요.

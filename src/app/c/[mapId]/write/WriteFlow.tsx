@@ -23,7 +23,7 @@ import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
-import { DEFAULT_OBJECT, findObject, type ObjectCode } from "@/seasons/christmas/objects";
+import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
@@ -60,8 +60,10 @@ export function WriteFlow() {
   const photoUrl = letter?.photo?.url ?? null;
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
-  const [picked, setPicked] = useState<ObjectCode | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
-  const object = findObject(picked ?? letter?.envelopeDesign) ?? findObject(DEFAULT_OBJECT)!;
+  const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
+  const saved = letter?.envelopeDesign;
+  const choice: EnvelopeChoice =
+    picked ?? (saved === PHOTO_DESIGN && letter?.envelopeImageUrl ? PHOTO_DESIGN : findObject(saved)?.code ?? DEFAULT_OBJECT);
   const [region, setRegion] = useState<string | null>(null); // 고르기 전에는 저장된 출발 지역
   const regionCode = region ?? letter?.departureSigunguCode ?? null;
 
@@ -192,8 +194,8 @@ export function WriteFlow() {
     return (
       <SentStep
         mapName={map.data.name}
-        mine={{ name: letter.senderNickname, imageUrl: letter.envelopeImageUrl }}
-        others={others.map((p) => ({ name: p.senderNickname, imageUrl: p.envelopeImageUrl }))}
+        mine={{ name: letter.senderNickname, imageUrl: envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl) }}
+        others={others.map((p) => ({ name: p.senderNickname, imageUrl: envelopeArt(p.envelopeDesign, p.envelopeImageUrl) }))}
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
         onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
         onOneOnOne={() => setOneOnOneOpen(true)}
@@ -218,7 +220,7 @@ export function WriteFlow() {
           saveSticker.mutate(
             { letterId: letter.letterId, sticker: stickerBlob.current },
             {
-              onSuccess: () => { setStep("location"); },
+              onSuccess: () => { setPicked(PHOTO_DESIGN); setStep("location"); },
               onError: (e) => show(isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요"),
             },
           );
@@ -233,7 +235,7 @@ export function WriteFlow() {
   if (step === "object" || step === "sticker") {
     return (
       <ObjectPickStep
-        selected={object}
+        selected={choice}
         onSelect={setPicked}
         sticker={letter.envelopeImageUrl}
         onPhoto={startSticker}
@@ -241,7 +243,7 @@ export function WriteFlow() {
         onDone={() => {
           if (saveObject.isPending) return;
           saveObject.mutate(
-            { letterId: letter.letterId, code: object.code },
+            { letterId: letter.letterId, code: choice },
             { onSuccess: () => setStep("location"), onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
           );
         }}
