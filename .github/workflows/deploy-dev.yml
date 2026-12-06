@@ -51,14 +51,23 @@ jobs:
           NEXT_PUBLIC_KAKAO_JS_KEY: ${{ vars.NEXT_PUBLIC_KAKAO_JS_KEY }}
         run: |
           TAG=${GITHUB_SHA::7}
-          docker build -t "$REGISTRY/$REPOSITORY:$TAG" \
-            --build-arg DEPLOYMENT_VERSION="$TAG" \
-            --build-arg NEXT_PUBLIC_APP_ENV=dev \
-            --build-arg NEXT_PUBLIC_SITE_URL \
-            --build-arg NEXT_PUBLIC_GA_ID \
-            --build-arg NEXT_PUBLIC_KAKAO_JS_KEY \
-            .
-          docker push "$REGISTRY/$REPOSITORY:$TAG"
+          # ECR은 태그를 덮어쓸 수 없다(IMMUTABLE). 같은 커밋으로 다시 돌리면(Re-run, workflow_dispatch)
+          # 이미 올라간 이미지를 그대로 배포한다. 확인이 실패하면 0으로 보고 기존처럼 빌드한다
+          # 주의: 그래서 NEXT_PUBLIC_* 변수만 바꾸고 다시 돌리면 옛 값이 박힌 이미지가 나간다. 변수를 바꿨으면 새 커밋을 올린다
+          FOUND=$(aws ecr batch-get-image --repository-name "$REPOSITORY" --image-ids imageTag="$TAG" \
+            --query 'length(images)' --output text 2>/dev/null || echo 0)
+          if [ "$FOUND" -gt 0 ]; then
+            echo "이미 있는 태그($TAG)라 build·push 건너뜀"
+          else
+            docker build -t "$REGISTRY/$REPOSITORY:$TAG" \
+              --build-arg DEPLOYMENT_VERSION="$TAG" \
+              --build-arg NEXT_PUBLIC_APP_ENV=dev \
+              --build-arg NEXT_PUBLIC_SITE_URL \
+              --build-arg NEXT_PUBLIC_GA_ID \
+              --build-arg NEXT_PUBLIC_KAKAO_JS_KEY \
+              .
+            docker push "$REGISTRY/$REPOSITORY:$TAG"
+          fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: 개발 EC2에 롤링 배포 (SSM)
