@@ -1,19 +1,20 @@
 import type { CSSProperties } from "react";
+import { envelopeArt } from "@/seasons/christmas/objects";
 import type { MapPin } from "../model";
 import styles from "./MapCanvas.module.css";
 
 /**
  * 지도 마커 (DESIGN_SYSTEM §6): 흰 테두리 스티커 72 + 뒤에 --lamp 빛 + Night Glass 이름표.
  * more > 0 이면 묶음: 스티커 세 장 겹침 + +N 배지(100 이상 99+). 누르면 확대
- * 오픈 전이라 편지 내용은 없고 오브제(누끼 이미지)만 보여요. 개봉 뒤 주인 지도에서는 낱개 핀도 눌러 편지를 봐요
+ * 오픈 전이라 편지 내용은 없고 오브제 그림만 보여요(사진 스티커를 고른 편지는 스티커). 개봉 뒤 주인 지도에서는 낱개 핀도 눌러 편지를 봐요
  */
 export function PinMarker({ pin, more, style, onClick }: { pin: MapPin; more: number; style: CSSProperties; onClick?: () => void }) {
   const name = more > 0 ? `${pin.senderNickname} 외` : pin.senderNickname;
   const sticker = (
     <span className={styles.sticker}>
-      {/* 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
+      {/* 스티커는 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {pin.envelopeImageUrl && <img src={pin.envelopeImageUrl} alt="" draggable={false} />}
+      <img src={envelopeArt(pin.envelopeDesign, pin.envelopeImageUrl)} alt="" draggable={false} />
     </span>
   );
   const body = (
