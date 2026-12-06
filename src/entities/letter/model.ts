@@ -30,7 +30,7 @@ export const letterSchema = z.object({
   envelopeDecoration: z.unknown().nullable(),
   envelopeImageUrl: z.string().nullable(),
   content: z.string().nullable(),
-  photo: z.object({ url: z.string(), layout: photoLayoutSchema.nullable() }).nullable(),
+  photo: z.object({ url: z.string().nullable(), layout: photoLayoutSchema.nullable() }).nullable(), // url 은 S3 주소를 못 만들면 null
   departureSigunguCode: z.string().nullable(),
   status: z.string(), // DRAFT · SEALED
   sealedAt: z.string().nullable(),

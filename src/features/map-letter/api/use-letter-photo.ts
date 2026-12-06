@@ -10,7 +10,7 @@ import { ImageReadError, resizeImage } from "../lib/resize-image";
 
 /**
  * C02 편지 사진 (1장, 선택). 서버 순서 3단계:
- *   ① POST …/photo/upload-url → 60초짜리 S3 주소   ② 그 주소로 파일을 직접 PUT   ③ PUT …/photo { photoKey, layout } 로 편지에 붙이기
+ *   ① POST …/photo/upload-url → 60초짜리 S3 주소   ② 그 주소로 파일을 직접 PUT   ③ PATCH /api/letters/{id} { photoKey, photoLayout } 로 편지에 붙이기
  * 주소가 60초만 유효해서, 사진을 줄인 다음에 주소를 받아요.
  * 붙인 뒤에는 방금 고른 사진(브라우저 안 주소)을 바로 보여 줘요. 다시 들어오면 서버가 준 주소로 보여요.
  */
@@ -32,7 +32,7 @@ export function useLetterPhoto(milemapId: string) {
         photoUploadUrlSchema,
       );
       await uploadToPresignedUrl(uploadUrl, blob);
-      await api.put(endpoints.letterPhoto(letterId), { photoKey: key, layout: DEFAULT_PHOTO_LAYOUT });
+      await api.patch(endpoints.letter(letterId), { photoKey: key, photoLayout: DEFAULT_PHOTO_LAYOUT });
       return URL.createObjectURL(blob);
     },
     onSuccess: (url) => setPhoto({ url, layout: DEFAULT_PHOTO_LAYOUT }),
