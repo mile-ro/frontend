@@ -48,7 +48,7 @@ export function SentStep({ mapName, mine, others, onClose, onMakeMine, onOneOnOn
         <h1 className={styles.title}>{`${mapName} 마일맵에\n내 편지가 떴어요`}</h1>
         <p className={styles.sub}>12월 25일 0시에 같이 열려요</p>
       </div>
-      {children}
+      <div className={styles.overlays}>{children}</div>
     </ScreenLayout>
   );
 }

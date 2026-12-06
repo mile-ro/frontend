@@ -31,3 +31,6 @@
 .sub { font-size: 16px; line-height: 24px; letter-spacing: -0.005em; color: var(--text-sub); }
 
 .ok { width: 100%; }
+
+/* 토스트는 버튼 두 줄(54 + 4 + 44) 위 12 에 띄워요. 기본(66)이면 「나도 받아 보기」를 가려요 */
+.overlays { display: contents; --toast-offset: 114px; }
