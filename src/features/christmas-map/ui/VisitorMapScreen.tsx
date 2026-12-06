@@ -34,7 +34,7 @@ export function VisitorMapScreen({ name, letterCount, countdown, closed, map, wr
         {closed ? (
           <SheetHead title={"편지를 받는 시간이\n끝났어요"} description="12월 25일 0시에 편지들이 열렸어요" />
         ) : (
-          <SheetHead title={`${name}에게\n편지 한 통 남겨요`} description="이름 대신 닉네임으로 남겨요" />
+          <SheetHead title={`${name}님에게\n크리스마스 편지를 남겨요`} description="이름 대신 익명(예: 산타)으로 보여요" />
         )}
         <div className={styles.actions}>
           {!closed && (

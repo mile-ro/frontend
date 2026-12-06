@@ -1,8 +1,6 @@
-/* Figma v3.3 C08 (3293:51585). 새해 오브제 자리 96×96 (1:1), 팝업 맨 위 */
-.object {
+/* Figma v3.3 C08 (3293:51585). 캐릭터 89×78 팝업 맨 위, 제목 위 6 · 버튼 두 개(54 + 44, 간격 4) */
+.mascot {
   order: -1; /* Dialog 는 제목 · 설명 다음에 children 을 그려서, 순서만 맨 위로 올려요 */
-  display: grid; place-items: center; width: 96px; height: 96px; border-radius: 48px;
-  border: 1px dashed var(--slot-line); background: var(--slot);
-  font-size: 12px; line-height: 17px; color: var(--text-faint);
+  width: 89px; height: 78px; object-fit: contain;
 }
-.close { width: 100%; }
+.buttons { display: flex; flex-direction: column; gap: 4px; width: 100%; }

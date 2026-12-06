@@ -39,7 +39,7 @@ export function ManageLinkSheet({ manageUrl, renewed = false, onSaved, onClose }
   return (
     <BottomSheet open label="관리 링크 저장" onClose={() => tried && onClose()}>
       {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
-      <SheetHead title={renewed ? "새 관리 링크, 꼭 챙겨요" : "관리 링크, 꼭 챙기세요!"} description="12월 25일에 이 링크로 편지를 볼 수 있어요" />
+      <SheetHead title={renewed ? "새 관리 링크, 꼭 챙겨요" : "관리 링크, 꼭 챙기세요!"} description="12월 25일에 편지를 여는 열쇠예요" />
       <LinkBox kind="manage" url={manageUrl} onCopy={copy} />
       {copyFailed && <p className={styles.alert} role="alert">복사가 안 되는 브라우저예요. 위 링크를 길게 눌러 복사해 주세요</p>}
       <SheetActions stack>

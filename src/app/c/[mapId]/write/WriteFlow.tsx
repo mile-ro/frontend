@@ -150,7 +150,7 @@ export function WriteFlow() {
             {
               onSuccess: () => setStep("seal"),
               onError: (e) => show(
-                isApiError(e, "INVALID_SIGUNGU_CODE") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
+                isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
               ),
             },
           );
