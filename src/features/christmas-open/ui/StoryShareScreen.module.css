@@ -1,0 +1,14 @@
+/* Figma v3.3 C06-s (3293:51364). 상태 바(48) 아래부터 잰 값 */
+
+/* 제목: 위 바 아래 4 · Title 20/28 가운데 */
+.title { padding: 4px var(--gutter) 0; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; text-align: center; }
+
+/* 카드 216×384 (9:16), 제목 아래 24. body 위 여백(28)에서 4 를 빼요. 그린 PNG 는 1080×1920 */
+.card {
+  width: 216px; aspect-ratio: 9 / 16; margin: -4px auto 0; overflow: hidden; border-radius: 16px;
+  background: var(--night-ground); box-shadow: var(--shadow-glass-strong);
+}
+.card img { display: block; width: 100%; height: 100%; -webkit-touch-callout: default; user-select: auto; }
+
+/* 버튼 위 안내 (Caption 12/17). 버튼까지 9 = cta gap 4 + 5 */
+.hint { margin-bottom: 5px; font-size: 12px; line-height: 17px; color: var(--text-faint); text-align: center; }

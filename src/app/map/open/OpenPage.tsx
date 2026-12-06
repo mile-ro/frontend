@@ -8,13 +8,14 @@ import { farthestFrom } from "@/entities/sigungu/lib/distance";
 import { sidoShortLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
 import { AllReadScreen } from "@/features/christmas-open/ui/AllReadScreen";
-import { ArrivalStorySheet } from "@/features/christmas-open/ui/ArrivalStorySheet";
 import { ArrivedScreen } from "@/features/christmas-open/ui/ArrivedScreen";
 import { LetterViewer } from "@/features/christmas-open/ui/LetterViewer";
+import { StoryShareScreen } from "@/features/christmas-open/ui/StoryShareScreen";
 import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
+import { copyText } from "@/shared/lib/copy-text";
 import { markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
@@ -25,6 +26,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  *   편지 0통이면 C05 「도착한 편지가 없어요」. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - OPENED: C07 다 읽은 뒤. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
+ * - 「스토리에 자랑하기」 → C06-s 화면. 「닫기」 는 C05 로
  * - 「편지 열기」 → C06 편지 보기. 마지막 편지에서 넘기면 마일맵을 다시 받아 C07 로, 「X」 는 C05 로
  */
 export function OpenPage() {
@@ -119,6 +121,19 @@ export function OpenPage() {
     );
   }
 
+  if (shareOpen) {
+    const copyLink = async () => {
+      // 스토리를 본 사람은 마일로 메인으로 와요 (Figma C06-s: ?from=story). 12/25 이후라 친구 공유 링크는 넣지 않아요
+      if (await copyText(`${window.location.origin}/?from=story`)) show("링크 복사 완료", { done: true });
+      else show("복사하지 못했어요. 다시 눌러 주세요");
+    };
+    return (
+      <StoryShareScreen name={name} count={letterCount} onClose={() => setShareOpen(false)} onCopyLink={copyLink}>
+        {toast}
+      </StoryShareScreen>
+    );
+  }
+
   const far = farthestFrom(ownerSigunguCode, pins.map((p) => p.departureSigunguCode));
   return (
     <ArrivedScreen
@@ -127,8 +142,6 @@ export function OpenPage() {
       onOpen={() => setReading(true)}
       onShare={() => setShareOpen(true)}
       onToMap={() => toMap(seenKeys.emptyArrival(milemapId))}
-    >
-      <ArrivalStorySheet open={shareOpen} name={name} count={letterCount} onClose={() => setShareOpen(false)} />
-    </ArrivedScreen>
+    />
   );
 }
