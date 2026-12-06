@@ -6,8 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
+import type { MapPin } from "@/entities/christmas-map/model";
 import { useMe } from "@/entities/user/api";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
+import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
@@ -32,6 +34,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
  * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
  * - 유저 아이콘 → 메뉴(C03-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(C03-n) → 새 링크는 C00 시트(renewed)로
+ * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요 (같은 구 편지는 같이 넘겨요)
  * - 세션 · 마일맵이 없으면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
  */
 export function MyMapPage() {
@@ -46,6 +49,7 @@ export function MyMapPage() {
   const [welcomeDone, setWelcomeDone] = useState(false); // 「시작하기」를 누르면 이번 방문 동안 편지를 숨겨요
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [rereadIds, setRereadIds] = useState<number[] | null>(null); // 지도에서 다시 볼 편지들
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
@@ -150,6 +154,10 @@ export function MyMapPage() {
     markSeen(seenKeys.seasonEnd(milemapId));
     setSeasonEndClosed(true);
   };
+  const openLetters = (picked: MapPin[]) => {
+    const ids = picked.flatMap((p) => (p.letterId === null ? [] : [p.letterId])); // 주인일 때만 letterId 가 와요
+    if (ids.length > 0) setRereadIds(ids);
+  };
   const startSharing = () => {
     setWelcomeOpen(false);
     setWelcomeDone(true);
@@ -166,6 +174,7 @@ export function MyMapPage() {
           pins={pins}
           homeCode={ownerSigunguCode}
           homeMarker={letterCount === 0 && !welcomeDone ? <WelcomeLetter onOpen={() => setWelcomeOpen(true)} /> : undefined}
+          onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
         />
       }
       onShare={() => setShareOpen(true)}
@@ -178,6 +187,16 @@ export function MyMapPage() {
       <SeasonEndDialog open={seasonEndOpen} onClose={closeSeasonEnd} />
       <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
+      {rereadIds && (
+        <LetterPopup
+          letterIds={rereadIds}
+          onClose={() => setRereadIds(null)}
+          onSessionLost={() => { // 쿠키가 사라졌어요 → C09
+            setRereadIds(null);
+            void qc.invalidateQueries({ queryKey: queryKeys.me });
+          }}
+        />
+      )}
       {toast}
     </MyMapScreen>
   );

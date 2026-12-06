@@ -1,0 +1,26 @@
+/* Figma v3.3 C06 (3293:51285). 375 기준, 상태 바(48) 아래부터 잰 값. 읽는 화면이라 눈은 없어요 */
+
+/* 위: 상태 바 아래 8 에 닫기(X) · 「3 / 12」 · 빈 자리 24 */
+.top { display: flex; align-items: center; justify-content: space-between; padding: 8px var(--gutter) 0; }
+.close { display: grid; place-items: center; width: 24px; height: 24px; color: var(--text); }
+.spacer { width: 24px; }
+.count { font-size: 16px; font-weight: 500; line-height: 24px; letter-spacing: -0.005em; color: var(--text); font-variant-numeric: tabular-nums; }
+.total { color: var(--text-faint); }
+
+/* 편지 자리: 위 바(32) + body 여백(28) 아래 71 → 상태 바 아래 131 (Figma 179 - 48) */
+.stage { position: relative; margin-top: 71px; }
+.prevZone, .nextZone { position: absolute; top: 0; bottom: 0; z-index: 1; width: 50%; background: none; }
+.prevZone { left: 0; }
+.nextZone { right: 0; }
+.prevZone:disabled { cursor: default; }
+
+/* 편지가 아래에서 솟아올라요 (Figma 노트 480ms). reduced-motion 이면 globals.css 가 멈춰요 */
+.rise { animation: rise 480ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.rise[data-error] { position: relative; z-index: 2; } /* 못 열었을 때는 「다시 열기」를 누를 수 있게 넘기기 자리보다 위로 */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(48px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* 아래 안내 (Figma Text 버튼 모양, 누르는 곳은 아니에요) */
+.hint { display: grid; place-items: center; height: 44px; font-size: 14px; line-height: 21px; letter-spacing: -0.003em; color: var(--text-sub); }

@@ -36,3 +36,22 @@ export const letterSchema = z.object({
   sealedAt: z.string().nullable(),
 });
 export type Letter = z.infer<typeof letterSchema>;
+
+/**
+ * POST /api/letters/{id}/open 받은 편지 열기 (12/25 0시 이후, 주인만). 다시 열어도 같은 값이에요.
+ * hanmadi 는 크리스마스 편지에서 늘 null 이라 받지 않아요
+ */
+export const openedLetterSchema = z.object({
+  senderNickname: z.string(),
+  recipientName: z.string(), // 마일맵 주인 이름
+  envelopeDesign: z.string().nullable(),
+  envelopeImageUrl: z.string().nullable(),
+  content: z.string().nullable(),
+  // 사진 키가 잘못 저장돼 있으면 서버가 url 을 null 로 줘요 (backend PhotoReadUrls.urlOrNull)
+  photo: z.object({ url: z.string().nullable(), layout: photoLayoutSchema.nullable() }).nullable(),
+  departureSigunguCode: z.string().nullable(),
+  arrivalSigunguCode: z.string().nullable(),
+  departedAt: z.string().nullable(),
+  arrivedAt: z.string().nullable(),
+});
+export type OpenedLetter = z.infer<typeof openedLetterSchema>;
