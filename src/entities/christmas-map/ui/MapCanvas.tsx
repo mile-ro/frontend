@@ -30,8 +30,12 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
  * - 핀: 출발 시군구 가운데. 중심끼리 56px 보다 가까우면 묶고(클러스터), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
+ * - onPinClick: 주어지면 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기).
+ *   같은 구에서 온 편지는 같은 자리라 확대해도 안 갈라져서, 그 자리 편지를 다 넘겨요
  */
-export function MapCanvas({ pins, homeCode, homeMarker }: { pins: MapPin[]; homeCode: string; homeMarker?: ReactNode }) {
+export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
+  pins: MapPin[]; homeCode: string; homeMarker?: ReactNode; onPinClick?: (pins: MapPin[]) => void;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const pinsRef = useRef(pins);
@@ -117,8 +121,15 @@ export function MapCanvas({ pins, homeCode, homeMarker }: { pins: MapPin[]; home
     const source = map?.getSource<GeoJSONSource>(SOURCE);
     if (!map || !source || item.clusterId === undefined) return;
     const zoom = await source.getClusterExpansionZoom(item.clusterId);
+    if (onPinClick && zoom > CLUSTER_MAX_ZOOM) { // 확대해도 안 갈라지는 묶음 = 같은 자리 편지들
+      const leaves = await source.getClusterLeaves(item.clusterId, Infinity, 0);
+      onPinClick(leaves.map((f) => pinsRef.current[(f.properties as { idx: number }).idx]).filter((p): p is MapPin => !!p));
+      return;
+    }
     map.easeTo({ center: item.lngLat, zoom: Math.min(zoom + 1, MAX_ZOOM) }); // 갈라진 마커(72)가 겹치지 않게 한 단계 더
   };
+  // 낱개 핀: 같은 자리(같은 출발 구)에 겹친 편지까지 같이 넘겨요
+  const openPin = (pin: MapPin) => onPinClick?.(pinsRef.current.filter((p) => p.departureSigunguCode === pin.departureSigunguCode));
 
   return (
     <div className={styles.canvas}>
@@ -138,7 +149,7 @@ export function MapCanvas({ pins, homeCode, homeMarker }: { pins: MapPin[]; home
             pin={it.pin}
             more={it.more}
             style={{ transform: `translate3d(${it.x}px, ${it.y}px, 0)` }}
-            onClick={it.clusterId === undefined ? undefined : () => zoomInto(it)}
+            onClick={it.clusterId !== undefined ? () => zoomInto(it) : onPinClick ? () => openPin(it.pin) : undefined}
           />
         ))}
       </div>

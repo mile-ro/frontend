@@ -1,11 +1,9 @@
 "use client";
 
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
-import { photoStyle } from "@/entities/letter/lib/photo-layout";
-import type { OpenedLetter } from "@/entities/letter/model";
-import { regionLabel } from "@/entities/sigungu/lib/regions";
+import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { Icon, ScreenLayout } from "@/shared/ui";
 import { useOpenLetter, usePrefetchLetter } from "../api/use-open-letter";
+import { LetterPaper, PaperState } from "./LetterPaper";
 import styles from "./LetterViewer.module.css";
 
 const SWIPE_PX = 40; // 이만큼 가로로 밀면 넘겨요
@@ -85,52 +83,10 @@ export function LetterViewer({ letterIds, onClose, onDone }: {
         <button type="button" className={styles.prevZone} onClick={tap(prev)} aria-label="이전 편지" disabled={index === 0} />
         <button type="button" className={styles.nextZone} onClick={tap(next)} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
-          {letter.data ? (
-            <Paper letter={letter.data} />
-          ) : (
-            <PaperFrame>
-              {letter.isError ? (
-                <div className={styles.state}>
-                  <p>편지를 열지 못했어요</p>
-                  <button type="button" className={styles.retry} onClick={() => letter.refetch()}>다시 열기</button>
-                </div>
-              ) : (
-                <p className={styles.state}>편지를 여는 중이에요</p>
-              )}
-            </PaperFrame>
-          )}
+          {letter.data ? <LetterPaper letter={letter.data} /> : <PaperState error={letter.isError} onRetry={() => letter.refetch()} />}
         </div>
       </div>
     </ScreenLayout>
   );
 }
 
-function PaperFrame({ children }: { children: ReactNode }) {
-  return (
-    <article className={styles.paper}>
-      <div className={styles.stripe} aria-hidden />
-      <div className={styles.inner}>{children}</div>
-    </article>
-  );
-}
-
-function Paper({ letter }: { letter: OpenedLetter }) {
-  const from = letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) : "";
-  return (
-    <PaperFrame>
-      <header className={styles.head}>
-        <h1 className={styles.to}>To. {letter.recipientName}</h1>
-        {from && <p className={styles.from}>{from}에서</p>}
-      </header>
-      <p className={styles.body}>{letter.content}</p>
-      {letter.photo?.url && (
-        <div className={styles.photo}>
-          {/* 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={letter.photo.url} alt="편지에 붙인 사진" draggable={false} style={photoStyle(letter.photo.layout)} />
-        </div>
-      )}
-      <p className={styles.sender}>From. {letter.senderNickname}</p>
-    </PaperFrame>
-  );
-}
