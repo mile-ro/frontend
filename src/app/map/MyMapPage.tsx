@@ -187,7 +187,16 @@ export function MyMapPage() {
       <SeasonEndDialog open={seasonEndOpen} onClose={closeSeasonEnd} />
       <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
-      {rereadIds && <LetterPopup letterIds={rereadIds} onClose={() => setRereadIds(null)} />}
+      {rereadIds && (
+        <LetterPopup
+          letterIds={rereadIds}
+          onClose={() => setRereadIds(null)}
+          onSessionLost={() => { // 쿠키가 사라졌어요 → C09
+            setRereadIds(null);
+            void qc.invalidateQueries({ queryKey: queryKeys.me });
+          }}
+        />
+      )}
       {toast}
     </MyMapScreen>
   );

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Icon } from "@/shared/ui";
-import { useOpenLetter } from "../api/use-open-letter";
+import { openFailure, useOpenLetter } from "../api/use-open-letter";
 import { LetterPaper, PaperState } from "./LetterPaper";
 import styles from "./LetterPopup.module.css";
 
@@ -11,10 +11,15 @@ import styles from "./LetterPopup.module.css";
  * - 같은 구에서 온 편지는 한 자리에 겹쳐 있어서 여러 통이 같이 와요 → 「‹ 1 / 3 ›」 으로 넘겨요
  * - 바깥(딤) · 「닫기」 · Esc 로 닫아요. 편지는 C06 과 같은 POST …/open (다시 열어도 같은 값)
  */
-export function LetterPopup({ letterIds, onClose }: { letterIds: number[]; onClose: () => void }) {
+export function LetterPopup({ letterIds, onClose, onSessionLost }: { letterIds: number[]; onClose: () => void; onSessionLost: () => void }) {
   const [index, setIndex] = useState(0);
   const letter = useOpenLetter(letterIds[index] ?? null);
   const many = letterIds.length > 1;
+  const failure = letter.isError ? openFailure(letter.error) : null;
+
+  useEffect(() => {
+    if (failure === "session") onSessionLost(); // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
+  }, [failure, onSessionLost]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -31,7 +36,7 @@ export function LetterPopup({ letterIds, onClose }: { letterIds: number[]; onClo
       <div className={styles.dim} onClick={onClose} aria-hidden />
       <section role="dialog" aria-modal aria-label="받은 편지" className={styles.popup} data-theme="light">
         <div className={styles.scroll}>
-          {letter.data ? <LetterPaper letter={letter.data} /> : <PaperState error={letter.isError} onRetry={() => letter.refetch()} />}
+          {letter.data ? <LetterPaper letter={letter.data} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
         </div>
         <div className={styles.bar}>
           {many && (

@@ -36,17 +36,19 @@ export function LetterPaper({ letter }: { letter: OpenedLetter }) {
   );
 }
 
-/** 여는 중 · 못 열었을 때 (편지지 안) */
-export function PaperState({ error, onRetry }: { error: boolean; onRetry: () => void }) {
+/** 여는 중 · 못 열었을 때 (편지지 안). closed 면 다시 눌러도 안 열려서 「다시 열기」를 빼요 */
+export function PaperState({ error, closed, onRetry }: { error: boolean; closed?: boolean; onRetry: () => void }) {
   return (
     <PaperFrame>
-      {error ? (
+      {!error ? (
+        <p className={styles.state}>편지를 여는 중이에요</p>
+      ) : closed ? (
+        <p className={styles.state}>열 수 없는 편지예요</p>
+      ) : (
         <div className={styles.state}>
           <p>편지를 열지 못했어요</p>
           <button type="button" className={styles.retry} onClick={onRetry}>다시 열기</button>
         </div>
-      ) : (
-        <p className={styles.state}>편지를 여는 중이에요</p>
       )}
     </PaperFrame>
   );
