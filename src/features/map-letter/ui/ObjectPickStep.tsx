@@ -1,8 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { CHRISTMAS_OBJECTS, PHOTO_DESIGN, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { Button, Icon, RemoteImage, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
+import { preloadSegmenter } from "../lib/segment-subject";
 import { STICKER_ACCEPT } from "./StickerStep";
 import styles from "./ObjectPickStep.module.css";
 
@@ -23,6 +24,7 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
   saving: boolean;
   toast: ReactNode;
 }) {
+  useEffect(() => preloadSegmenter(), []); // 「사진」을 누르기 전에 누끼 엔진 · 모델을 미리 받아 둬요
   const photo = selected === PHOTO_DESIGN && sticker ? sticker : null;
   const object = findObject(selected) ?? CHRISTMAS_OBJECTS[0];
   return (
@@ -37,7 +39,9 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
       }
     >
       <div className={styles.stage}>
-        <Art src={photo ?? object.image} className={styles.preview} onExpired={onStickerExpired} />
+        <div key={photo ? PHOTO_DESIGN : object.code} className={styles.pop}>
+          <Art src={photo ?? object.image} className={styles.preview} onExpired={onStickerExpired} />
+        </div>
         <div className={styles.floor} aria-hidden />
         <p className={styles.name} aria-live="polite">{photo ? "내 사진 스티커" : object.name}</p>
       </div>

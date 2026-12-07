@@ -142,10 +142,10 @@ function measure(mask: HTMLCanvasElement) {
 
 export async function makeSticker(file: File): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new ImageReadError();
-  const img = await loadImage(file);
+  const img = await loadImage(file, WORK_EDGE);
   const ratio = Math.min(1, WORK_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
   const [photo, pctx] = canvas(Math.max(1, Math.round(img.naturalWidth * ratio)), Math.max(1, Math.round(img.naturalHeight * ratio)));
-  pctx.drawImage(img, 0, 0, photo.width, photo.height);
+  pctx.drawImage(img.source, 0, 0, photo.width, photo.height);
   const pixels = pctx.getImageData(0, 0, photo.width, photo.height).data;
 
   const mask = await subjectMask(photo, pixels);
@@ -192,4 +192,19 @@ export async function makeSticker(file: File): Promise<Blob> {
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
   if (!blob || blob.size > PHOTO_MAX_BYTES) throw new ImageReadError();
   return blob;
+}
+
+/** 만들기가 너무 오래 걸려요 (저사양 · 느린 망). 계산은 멈출 수 없어서, 쓰는 쪽이 결과를 버려요 */
+export class StickerTimeoutError extends Error {
+  constructor() {
+    super("스티커 만들기가 너무 오래 걸려요");
+    this.name = "StickerTimeoutError";
+  }
+}
+
+export function makeStickerWithin(file: File, ms: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new StickerTimeoutError()), ms);
+    makeSticker(file).then(resolve, reject).finally(() => clearTimeout(t));
+  });
 }

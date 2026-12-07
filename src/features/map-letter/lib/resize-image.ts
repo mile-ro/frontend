@@ -17,17 +17,41 @@ export class ImageReadError extends Error {
   }
 }
 
-export function loadImage(file: Blob): Promise<HTMLImageElement> {
+/** 그릴 수 있는 사진. naturalWidth · naturalHeight 는 줄이기 전이 아니라 source 의 크기예요 */
+export type DecodedImage = { source: CanvasImageSource; naturalWidth: number; naturalHeight: number };
+
+/**
+ * 사진 열기. maxEdge 보다 큰 사진은 디코드 단계에서 줄여서 열어요(저사양 · 인앱에서 수천만 화소를 통째로 풀지 않게).
+ * 크기는 onload 로 먼저 알아내고, 줄이기는 createImageBitmap 이 있을 때만 해요(없으면 예전처럼 통째로 열어요)
+ */
+export async function loadImage(file: Blob, maxEdge?: number): Promise<DecodedImage> {
   const url = URL.createObjectURL(file);
-  const img = new Image();
-  img.src = url;
-  return img
-    .decode()
-    .then(() => img)
-    .catch(() => {
+  try {
+    const img = new Image();
+    img.src = url;
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new ImageReadError());
+    });
+    const { naturalWidth: w, naturalHeight: h } = img;
+    const ratio = maxEdge ? maxEdge / Math.max(w, h) : 1;
+    if (ratio < 1 && typeof createImageBitmap === "function") {
+      try {
+        const rw = Math.max(1, Math.round(w * ratio));
+        const rh = Math.max(1, Math.round(h * ratio));
+        const bitmap = await createImageBitmap(file, { resizeWidth: rw, resizeHeight: rh, resizeQuality: "medium" });
+        return { source: bitmap, naturalWidth: bitmap.width, naturalHeight: bitmap.height };
+      } catch {
+        // 못 줄이면 아래에서 통째로 열어요
+      }
+    }
+    await img.decode().catch(() => {
       throw new ImageReadError();
-    })
-    .finally(() => URL.revokeObjectURL(url));
+    });
+    return { source: img, naturalWidth: w, naturalHeight: h };
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
@@ -35,7 +59,7 @@ const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
 
 export async function resizeImage(file: File): Promise<Blob> {
   if (!file.type.startsWith("image/")) throw new ImageReadError();
-  const img = await loadImage(file);
+  const img = await loadImage(file, MAX_EDGE);
   const ratio = Math.min(1, MAX_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.naturalWidth * ratio));
@@ -44,7 +68,7 @@ export async function resizeImage(file: File): Promise<Blob> {
   if (!ctx) throw new ImageReadError();
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
 
   for (const q of QUALITIES) {
     const blob = await toBlob(canvas, q);
