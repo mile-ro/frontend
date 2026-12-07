@@ -2,7 +2,7 @@
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
-import { Icon, ScreenLayout } from "@/shared/ui";
+import { Icon, ScreenLayout, useToast } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
 import { LetterPaper, PaperState } from "./LetterPaper";
 import styles from "./LetterViewer.module.css";
@@ -16,13 +16,14 @@ const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가
  * - 보이는 편지만 POST …/open 으로 열어요. 미리 열면 안 본 편지도 서버에서 읽음이 돼서 미리 열지 않아요
  * - 너무 빨리 넘기지 않게 넘긴 뒤 TAP_GAP_MS 동안은 탭을 받지 않아요 (스와이프 · 키보드는 그대로)
  * - 세션이 사라지면(401) onSessionLost. 403 · 404 · 409 는 「열 수 없는 편지예요」
- * - 마지막 편지에서 다음 → onDone (C07). 「X」 → onClose (C05)
+ * - 마지막 편지에서 다음 → onDone (C07). 받는 동안은 더 안 눌리고, 실패하면 토스트. 「X」 → onClose (C05)
+ * - 키를 누르고 있어도(e.repeat) 한 통만 넘어가요. Esc 는 닫기(C05). 위 진행 막대, 마지막 편지엔 안내 문구, 밀 때는 편지가 손가락을 따라가요
  * - 편지가 솟아오르는 움직임(480ms)만 넣었어요. 선물 상자 그림은 아직 없어요
  */
 export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
   letterIds: number[];
   onClose: () => void;
-  onDone: () => void;
+  onDone: () => Promise<void>; // 마일맵을 다시 받아 와요. 실패하면 던져요
   onSessionLost: () => void; // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
 }) {
   const [index, setIndex] = useState(0);
@@ -32,6 +33,31 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
   const swiped = useRef(false);
   const lastTap = useRef(0);
   const failure = letter.isError ? openFailure(letter.error) : null;
+  const [finishing, setFinishing] = useState(false); // 마지막 편지 다음을 받는 중
+  const { toast, show } = useToast();
+
+  const finishRef = useRef(false); // 동시에 두 번 불려도 한 번만 (setFinishing 은 다음 렌더에야 바뀌어요)
+  const finish = async () => {
+    if (finishRef.current) return;
+    finishRef.current = true;
+    setFinishing(true);
+    try {
+      await onDone();
+    } catch {
+      show("확인하지 못했어요. 다시 눌러 주세요");
+    } finally {
+      finishRef.current = false;
+      setFinishing(false);
+    }
+  };
+  const next = () => {
+    if (finishing) return;
+    if (index + 1 < letterIds.length) setIndex(index + 1);
+    else void finish();
+  };
+  const prev = () => {
+    if (!finishing) setIndex(Math.max(0, index - 1));
+  };
 
   const counted = useRef(new Set<number>()); // 편지마다 한 번 (사진 주소 새로고침 재조회로 다시 세지 않게)
   useEffect(() => {
@@ -40,15 +66,14 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
     track("letter_open");
   }, [letter.isSuccess, letterId]);
 
-  const next = () => (index + 1 < letterIds.length ? setIndex(index + 1) : onDone());
-  const prev = () => setIndex(Math.max(0, index - 1));
-
   useEffect(() => {
     if (failure === "session") onSessionLost();
   }, [failure, onSessionLost]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return onClose(); // 누르고 있어도 닫기는 한 번이면 돼요
+      if (e.repeat) return;
       if (e.key === "ArrowRight") next();
       if (e.key === "ArrowLeft") prev();
     };
@@ -56,13 +81,28 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const drag = useRef<HTMLDivElement>(null);
+  // 밀고 있는 동안 편지가 손가락을 따라가요. 동작 줄이기 설정이면 따라가지 않아요
+  const follow = (dx: number) => {
+    const el = drag.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    el.style.transition = dx ? "none" : "transform 200ms ease-out";
+    el.style.transform = dx ? `translateX(${dx}px)` : "";
+  };
   const onPointerDown = (e: PointerEvent) => {
     start.current = { x: e.clientX, y: e.clientY };
     swiped.current = false;
   };
+  const onPointerMove = (e: PointerEvent) => {
+    const s = start.current;
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    if (Math.abs(dx) > Math.abs(e.clientY - s.y)) follow(dx / 2);
+  };
   const onPointerUp = (e: PointerEvent) => {
     const s = start.current;
     start.current = null;
+    follow(0);
     if (!s) return;
     const dx = e.clientX - s.x;
     if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(e.clientY - s.y)) return; // 세로로 민 건 스크롤
@@ -90,17 +130,23 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
             <span>{index + 1}</span> <span className={styles.total}>/ {letterIds.length}</span>
           </p>
           <span className={styles.spacer} />
+          <div className={styles.bar} role="progressbar" aria-label="읽은 편지" aria-valuemin={1} aria-valuemax={letterIds.length} aria-valuenow={index + 1}>
+            <span style={{ width: `${((index + 1) / letterIds.length) * 100}%` }} />
+          </div>
         </div>
       }
-      cta={<p className={styles.hint}>스와이프로 넘겨보세요</p>}
+      cta={<p className={styles.hint}>{index + 1 === letterIds.length ? "마지막 편지예요. 한 번 더 넘기면 다 읽어요" : "스와이프로 넘겨보세요"}</p>}
     >
-      <div className={styles.stage} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={() => (start.current = null)}>
+      <div className={styles.stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { start.current = null; follow(0); }}>
         <button type="button" className={styles.prevZone} onClick={tap(prev)} aria-label="이전 편지" disabled={index === 0} />
-        <button type="button" className={styles.nextZone} onClick={tap(next)} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
-        <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
-          {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
+        <button type="button" className={styles.nextZone} onClick={() => tap(next)()} disabled={finishing} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
+        <div ref={drag}>
+          <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
+            {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
+          </div>
         </div>
       </div>
+      {toast}
     </ScreenLayout>
   );
 }
