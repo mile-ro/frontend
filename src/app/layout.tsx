@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
+import { PageViewTracker } from "@/analytics/PageViewTracker";
 import { Providers } from "./providers";
 import "./globals.css";
 import "@/seasons/christmas/theme.css";
@@ -18,11 +20,13 @@ export const viewport: Viewport = {
 };
 
 // MVP는 크리스마스만 있어서 data-season을 고정한다. 화면 테마(지도 · 밤하늘)는 각 화면 루트의 data-theme로 고른다
-// TODO(GA 이슈): AnalyticsProvider 를 여기서 감싼다
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" data-season="christmas">
       <body>
+        <Suspense>
+          <PageViewTracker />
+        </Suspense>
         <Providers>{children}</Providers>
       </body>
     </html>
