@@ -1,12 +1,15 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
+import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
-import type { PhotoLayout } from "@/entities/letter/model";
+import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
+import { createLetterRecovery } from "@/features/map-letter/api/letter-recovery";
 import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
@@ -25,6 +28,8 @@ import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
+import { letterErrorKind } from "@/shared/api/letter-errors";
+import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
 type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
@@ -34,6 +39,9 @@ type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
  * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
+ *   쓰던 중에 0시가 지나도(타이머 · 어느 단계의 409 든) 「받는 시간이 끝났어요」 토스트 뒤 C01 로 가요
+ * - 쿠키를 잃었으면(NO_SESSION · NOT_LETTER_OWNER) 새 세션 · 새 초안으로 이어 가요. 화면의 본문 · 오브제 · 지역을 옮겨 담고 닉네임이 바뀐 걸 알려요 (fail)
+ * - 이미 봉인된 편지(ALREADY_SEALED)는 C04 로. 모든 단계가 같은 fail 로 처리해요
  * - 없는 마일맵(404) → not-found
  */
 export function WriteFlow() {
@@ -52,6 +60,7 @@ export function WriteFlow() {
   const seal = useSealLetter(mapId);
   const sealing = useRef(false); // 봉인은 딱 한 번: 빠른 두 번 누름도 막아요
   const { toast, show } = useToast();
+  const qc = useQueryClient();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
   const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
@@ -61,13 +70,73 @@ export function WriteFlow() {
   const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
   const photoUrl = letter?.photo?.url ?? null;
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
-  const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null });
+  const failRef = useRef<(e: unknown, fallback: string) => void>(() => {});
+  const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null }, (e) => failRef.current(e, ""));
   const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
   const saved = letter?.envelopeDesign;
   const choice: EnvelopeChoice =
     picked ?? (saved === PHOTO_DESIGN && letter?.envelopeImageUrl ? PHOTO_DESIGN : findObject(saved)?.code ?? DEFAULT_OBJECT);
   const [region, setRegion] = useState<string | null>(null); // 고르기 전에는 저장된 출발 지역
   const regionCode = region ?? letter?.departureSigunguCode ?? null;
+
+  // 에러 처리: 어느 단계든 fail 하나로 (shared/api/letter-errors.ts)
+  const snap = useRef({ content, envelopeDesign: null as string | null, sigunguCode: regionCode }); // 복구가 읽는 최신 화면 값
+  useEffect(() => {
+    snap.current = {
+      content,
+      envelopeDesign: choice === PHOTO_DESIGN ? null : picked ?? (saved ? choice : null), // 스티커 파일은 못 옮겨요
+      sigunguCode: regionCode,
+    };
+  });
+  const recoverRef = useRef<ReturnType<typeof createLetterRecovery>>(null);
+  const untilOpen = useUntilOpen(); // 쓰는 중에 12/25 0시가 되면 닫힘 안내 (이미 보낸 사람은 C04 그대로)
+  const [failedClosed, setFailedClosed] = useState(false); // 어느 단계의 409 MAILBOX_CLOSED
+  const closedNow = failedClosed || (untilOpen === 0 && letter?.status !== "SEALED");
+  const endClosed = () => setFailedClosed(true);
+  useEffect(() => {
+    if (!closedNow) return;
+    show("받는 시간이 끝났어요");
+    const t = setTimeout(() => router.replace(`/c/${encodeURIComponent(mapId)}`), 1200); // 토스트를 읽을 시간
+    return () => clearTimeout(t);
+  }, [closedNow, mapId, router, show]);
+  /**
+   * retry: 복구한 새 초안으로 같은 동작을 한 번 다시 해요. "again" 은 되돌릴 수 없는 동작(봉인)이라 사용자가 다시 누르게 해요
+   * fallback 이 빈 문자열이면 알리지 않아요(백그라운드 자동 저장)
+   */
+  const fail = (e: unknown, fallback: string, retry?: ((letterId: number) => void) | "again", usedId?: number) => {
+    if (isApiError(e, "MAILBOX_OWNER_CANNOT_WRITE")) return router.replace("/map");
+    const kind = letterErrorKind(e);
+    if (kind === "closed") return endClosed();
+    if (kind === "sealed") {
+      qc.setQueryData<Letter>(queryKeys.letterDraft(mapId), (old) => old && { ...old, status: "SEALED" });
+      void qc.invalidateQueries({ queryKey: queryKeys.milemap(mapId) });
+      setStep("sent"); // C04
+      return;
+    }
+    if (kind !== "lost") return fallback ? show(fallback) : undefined;
+    // 실패한 요청이 이전 초안(이미 복구돼 바뀜)으로 보낸 거면, 또 복구해서 새 초안을 버리지 않아요
+    const cur = qc.getQueryData<Letter>(queryKeys.letterDraft(mapId))?.letterId;
+    if (usedId !== undefined && cur !== undefined && usedId !== cur) return;
+    const hadPhoto = Boolean(qc.getQueryData<Letter>(queryKeys.letterDraft(mapId))?.photo);
+    recoverRef.current ??= createLetterRecovery(qc, mapId, () => snap.current);
+    recoverRef.current().then(
+      (fresh) => {
+        setPicked((p) => (p === PHOTO_DESIGN ? null : p)); // 새 초안에는 스티커가 없어요
+        setMovedLayout(null);
+        const photoNote = hadPhoto ? " 사진은 다시 붙여 주세요" : "";
+        show(`이어 쓸 수 있게 다시 연결했어요. 이름이 ${fresh.senderNickname}(으)로 바뀌었어요.${photoNote}${retry === "again" ? " 한 번 더 눌러 주세요" : ""}`);
+        if (typeof retry === "function") retry(fresh.letterId);
+      },
+      (e2) => fail2(e2, fallback),
+    );
+  };
+  // 복구 도중 실패: 닫힘 · 주인은 그대로 처리하고, 그 밖에는 안내만 해요(다시 복구하지 않아요 = 무한 반복 없음)
+  const fail2 = (e: unknown, fallback: string) => {
+    if (isApiError(e, "MAILBOX_OWNER_CANNOT_WRITE")) return router.replace("/map");
+    if (letterErrorKind(e) === "closed") return endClosed();
+    if (fallback) show(fallback);
+  };
+  useEffect(() => { failRef.current = fail; });
 
   // A03-b 내 사진 스티커: 고르면 바로 만들기 시작(S02). 다 만들면 S03, 주인공이 없으면 S03-f
   const saveSticker = useSaveSticker(mapId);
@@ -137,9 +206,10 @@ export function WriteFlow() {
       />
     );
   }
+  if (closedNow) return <ScreenLayout top={<TopBar onBack={back} />} cta={toast} />;
   if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
 
-  if (step === "location") {
+  if (step === "location" && letter.status !== "SEALED") {
     return (
       <LetterLocationStep
         code={regionCode}
@@ -149,15 +219,19 @@ export function WriteFlow() {
         onNext={() => {
           if (saveLocation.isPending) return;
           if (!regionCode) return show("지역을 골라 주세요");
-          saveLocation.mutate(
-            { letterId: letter.letterId, code: regionCode },
+          const save = (letterId: number, retry: boolean) => saveLocation.mutate(
+            { letterId, code: regionCode },
             {
               onSuccess: () => setStep("seal"),
-              onError: (e) => show(
+              onError: (e) => fail(
+                e,
                 isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
+                retry ? (id) => save(id, false) : undefined,
+                letterId,
               ),
             },
           );
+          save(letter.letterId, true);
         }}
         saving={saveLocation.isPending}
         toast={toast}
@@ -165,7 +239,7 @@ export function WriteFlow() {
     );
   }
 
-  if (step === "seal") {
+  if (step === "seal" && letter.status !== "SEALED") {
     return (
       <SealStep
         onBack={() => { if (!seal.isPending) setStep("location"); }}
@@ -174,10 +248,7 @@ export function WriteFlow() {
           sealing.current = true;
           seal.mutate(letter.letterId, {
             onSuccess: () => setStep("sent"),
-            onError: (e) => {
-              if (isApiError(e, "MAILBOX_CLOSED")) return router.replace(`/c/${encodeURIComponent(mapId)}`);
-              show(sealErrorMessage(e));
-            },
+            onError: (e) => fail(e, sealErrorMessage(e), "again", letter.letterId), // 봉인은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
             onSettled: () => { sealing.current = false; },
           });
         }}
@@ -220,13 +291,20 @@ export function WriteFlow() {
         onRepick={(file) => { if (!saving) startSticker(file); }}
         onSave={() => {
           if (sticker.kind !== "done" || saveSticker.isPending || !stickerBlob.current) return;
-          saveSticker.mutate(
-            { letterId: letter.letterId, sticker: stickerBlob.current },
+          const blob = stickerBlob.current;
+          const save = (letterId: number, retry: boolean) => saveSticker.mutate(
+            { letterId, sticker: blob },
             {
               onSuccess: () => { setPicked(PHOTO_DESIGN); setStep("location"); },
-              onError: (e) => show(isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요"),
+              onError: (e) => fail(
+                e,
+                isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요",
+                retry ? (id) => save(id, false) : undefined,
+                letterId,
+              ),
             },
           );
+          save(letter.letterId, true);
         }}
         onUseDefault={() => { cancelSticker(); setPicked(DEFAULT_OBJECT); }}
         saving={saving}
@@ -246,10 +324,14 @@ export function WriteFlow() {
         onBack={() => setStep("compose")}
         onDone={() => {
           if (saveObject.isPending) return;
-          saveObject.mutate(
-            { letterId: letter.letterId, code: choice },
-            { onSuccess: () => setStep("location"), onError: () => show("저장하지 못했어요. 다시 눌러 주세요") },
+          const save = (letterId: number, retry: boolean) => saveObject.mutate(
+            { letterId, code: choice },
+            {
+              onSuccess: () => setStep("location"),
+              onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
+            },
           );
+          save(letter.letterId, true);
         }}
         saving={saveObject.isPending}
         toast={toast}
@@ -265,8 +347,8 @@ export function WriteFlow() {
     try {
       await autosave.flush(); // 마지막 글자까지 저장한 뒤 넘어가요
       setStep("object");
-    } catch {
-      show("저장하지 못했어요. 다시 눌러 주세요");
+    } catch (e) {
+      fail(e, "저장하지 못했어요. 다시 눌러 주세요", () => setStep("object"), letter.letterId); // 복구하면 본문도 새 초안에 옮겨 담아서 바로 넘어가요
     } finally {
       busy.current = false;
     }
@@ -279,8 +361,8 @@ export function WriteFlow() {
       content={content}
       onContentChange={setEdited}
       onReroll={() => {
-        if (reroll.isPending) return;
-        reroll.mutate(letter.letterId, { onError: () => show("이름을 바꾸지 못했어요. 다시 눌러 주세요") });
+        if (reroll.isPending || sealing.current) return; // 봉인 중 · 봉인 뒤에는 서버가 막지 않아서 여기서 막아요
+        reroll.mutate(letter.letterId, { onError: (e) => fail(e, "이름을 바꾸지 못했어요. 다시 눌러 주세요", undefined, letter.letterId) });
       }}
       rerolling={reroll.isPending}
       photo={
@@ -291,16 +373,20 @@ export function WriteFlow() {
           onExpired={() => void refreshDraftImages()}
           onPick={(file) => {
             if (photo.attach.isPending) return;
-            photo.attach.mutate(
-              { letterId: letter.letterId, file },
-              { onSuccess: () => setMovedLayout(null), onError: (e) => show(letterPhotoErrorMessage(e)) },
+            const attach = (letterId: number, retry: boolean) => photo.attach.mutate(
+              { letterId, file },
+              {
+                onSuccess: () => setMovedLayout(null),
+                onError: (e) => fail(e, letterPhotoErrorMessage(e), retry ? (id) => attach(id, false) : undefined, letterId),
+              },
             );
+            attach(letter.letterId, true);
           }}
           onRemove={() => {
             if (photo.remove.isPending) return;
             photo.remove.mutate(letter.letterId, {
               onSuccess: () => setMovedLayout(null),
-              onError: () => show("사진을 빼지 못했어요. 다시 눌러 주세요"),
+              onError: (e) => fail(e, "사진을 빼지 못했어요. 다시 눌러 주세요", undefined, letter.letterId), // 복구한 새 초안에는 사진이 없어서 다시 지우지 않아요
             });
           }}
           uploading={photo.attach.isPending}
