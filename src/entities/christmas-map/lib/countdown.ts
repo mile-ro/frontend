@@ -1,6 +1,8 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { queryKeys } from "@/shared/query/keys";
 import { serverNow } from "@/shared/lib/server-clock";
 
 /**
@@ -29,4 +31,31 @@ export function useUntilOpen(target = OPENS_AT): number | null {
     return () => clearInterval(id);
   }, [target]);
   return left;
+}
+
+const RETRY_MS = 1500;
+const MAX_RETRY = 40;
+const JITTER_MS = 2000;
+
+/**
+ * 카운트다운이 0 이 되면 마일맵을 다시 받아요. 서버가 상태를 요청 시점에 계산해서 재조회만 하면 바로 넘어가요.
+ * 모두가 0시 정각에 몰리지 않게 첫 요청은 0~2초 흩뜨리고, 아직 COLLECTING 이거나 실패하면 1.5초 간격으로 약 1분까지 다시 받아요.
+ */
+export function useRefetchAtOpen(milemapId: string | null, status: string | undefined, untilOpen: number | null) {
+  const qc = useQueryClient();
+  const waiting = untilOpen === 0 && status === "COLLECTING" && Boolean(milemapId);
+  useEffect(() => {
+    if (!waiting || !milemapId) return;
+    const refetch = () => void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) });
+    let retries = 0;
+    let id: ReturnType<typeof setInterval> | undefined;
+    const first = setTimeout(() => {
+      refetch();
+      id = setInterval(() => (retries++ < MAX_RETRY ? refetch() : clearInterval(id)), RETRY_MS);
+    }, Math.random() * JITTER_MS);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [waiting, milemapId, qc]);
 }
