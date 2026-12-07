@@ -1,11 +1,19 @@
 "use client";
 
-/** 공통 에러 화면 (화면 디자인은 이슈에서) */
-export default function Error({ reset }: { error: Error; reset: () => void }) {
+import { useEffect } from "react";
+import { reloadOnceIfChunkError } from "@/shared/lib/chunk-reload";
+import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
+
+/** 공통 에러 화면 */
+export default function Error({ error, retry }: { error: unknown; retry: () => void }) {
+  useEffect(() => {
+    reloadOnceIfChunkError(error);
+  }, [error]);
+
   return (
-    <main>
-      <p>문제가 생겼어요.</p>
-      <button onClick={reset}>다시 시도</button>
-    </main>
+    <ScreenLayout
+      title={<ScreenTitle sub={"잠시 후 다시 시도해 주세요.\n계속되면 앱을 닫고 다시 열어 보세요."}>{"문제가 생겼어요"}</ScreenTitle>}
+      cta={<Button onClick={() => retry()}>다시 시도</Button>}
+    />
   );
 }

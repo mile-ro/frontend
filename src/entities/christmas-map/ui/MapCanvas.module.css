@@ -47,3 +47,16 @@ button.marker { pointer-events: auto; }
 .canvas :global(.maplibregl-ctrl-attrib a) { color: var(--on-dark-sub); }
 .canvas :global(.maplibregl-ctrl-attrib-button) { filter: invert(1); opacity: 0.5; }
 .canvas :global(.maplibregl-ctrl-bottom-left), .canvas :global(.maplibregl-ctrl-bottom-right) { bottom: var(--map-attrib-bottom, 0); }
+
+/* 지도를 못 그릴 때: 편지 수 · 시작 편지를 고정 위치에 */
+.fallback {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px;
+  padding: 0 var(--gutter); text-align: center;
+}
+.fallbackHome { position: relative; margin-bottom: 8px; }
+.fallbackCount { font-size: 20px; font-weight: 600; line-height: 28px; color: var(--snow); }
+.fallbackText { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
+.retry {
+  height: 44px; padding: 0 20px; border-radius: var(--r-button); color: var(--on-dark);
+  background: var(--night-glass); border: 1px solid var(--night-line); font-size: 14px; font-weight: 600;
+}
