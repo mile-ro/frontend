@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { copyText } from "@/shared/lib/copy-text";
 import { canShareFile, drawStoryCard } from "@/shared/lib/story-card";
 import { BottomSheet, Button, LinkBox, SheetActions, SheetHead } from "@/shared/ui";
@@ -38,10 +39,11 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
   const copy = async () => {
     const ok = await copyText(shareUrl);
     setCopied(ok);
+    if (ok) track("share_link_share", { method: "copy" });
     if (ok) setTimeout(() => setCopied(null), 2000);
   };
   const saveImage = () => {
-    if (card) navigator.share({ files: [card.file] }).catch(() => {}); // 사용자가 공유창을 닫아도 그대로
+    if (card) navigator.share({ files: [card.file] }).then(() => track("share_link_share", { method: "story_card" })).catch(() => {}); // 사용자가 공유창을 닫아도 그대로
   };
 
   return (

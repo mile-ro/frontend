@@ -2,6 +2,7 @@
 
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
@@ -35,6 +36,13 @@ export function VisitorMapPage() {
   useEffect(() => {
     if (isOwner) router.replace("/map");
   }, [isOwner, router]);
+
+  const visited = useRef(false);
+  useEffect(() => {
+    if (!map.data || visited.current) return;
+    visited.current = true;
+    track("visit_map", { is_owner: map.data.isOwner });
+  }, [map.data]);
 
   if (map.error && isApiError(map.error) && map.error.status === 404) notFound();
 

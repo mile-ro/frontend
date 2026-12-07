@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { farthestFrom } from "@/entities/sigungu/lib/distance";
 import { sidoShortLabel } from "@/entities/sigungu/lib/regions";
@@ -51,6 +52,14 @@ export function OpenPage() {
     if (noMap || status === "COLLECTING" || status === "CLOSED") router.replace("/map");
   }, [noMap, status, router]);
 
+  const viewed = useRef(false);
+  const arrivedCount = map.data?.letterCount;
+  useEffect(() => {
+    if (viewed.current || status !== "READY_TO_OPEN" || arrivedCount === undefined) return;
+    viewed.current = true;
+    track("open_view", { letter_count: arrivedCount });
+  }, [status, arrivedCount]);
+
   useEffect(() => { // C10: 관리 링크로 열고 /map 을 거쳐 넘어왔어요. 한 번만 알리고 주소에서 지워요
     if (!recovered || !map.data || recoveredShown.current) return;
     recoveredShown.current = true;
@@ -98,7 +107,10 @@ export function OpenPage() {
     };
     const closeRenewed = (saved?: ManageLinkSaved) => {
       setRenewedUrl(null);
-      if (saved === "copied") show("관리 링크 복사 완료", { done: true });
+      if (saved === "copied") {
+        track("manage_link_copy", { method: "copy" });
+        show("관리 링크 복사 완료", { done: true });
+      }
     };
     return (
       <AllReadScreen count={letterCount} onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)}>
@@ -125,6 +137,7 @@ export function OpenPage() {
           // 다 넘겼으면 마일맵을 다시 받아 OPENED → C07 로 가요.
           // 다 받은 뒤에 닫아야 그 사이 C05(아직 READY_TO_OPEN)가 잠깐 보이지 않아요
           await qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) });
+          track("open_all_read");
           setReading(false);
         }}
       />
@@ -134,7 +147,10 @@ export function OpenPage() {
   if (shareOpen) {
     const copyLink = async () => {
       // 스토리를 본 사람은 마일로 메인으로 와요 (Figma C06-s: ?from=story). 12/25 이후라 친구 공유 링크는 넣지 않아요
-      if (await copyText(`${window.location.origin}/?from=story`)) show("링크 복사 완료", { done: true });
+      if (await copyText(`${window.location.origin}/?from=story`)) {
+        track("story_share", { method: "copy" });
+        show("링크 복사 완료", { done: true });
+      }
       else show("복사하지 못했어요. 다시 눌러 주세요");
     };
     return (
