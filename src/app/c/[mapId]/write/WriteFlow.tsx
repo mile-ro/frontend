@@ -2,12 +2,12 @@
 
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { useMileMap } from "@/entities/christmas-map/api";
+import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
 import type { PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
-import { letterDraftErrorMessage, useLetterDraft, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
+import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
@@ -43,6 +43,8 @@ export function WriteFlow() {
   const me = useMe(); // C04 「나도 받아 보기」: 이미 내 마일맵이 있는지
   const isOwner = Boolean(map.data?.isOwner);
   const draft = useLetterDraft(mapId);
+  const refreshDraftImages = useRefreshDraftImages(mapId); // 사진 · 스티커 주소(5분 유효)가 깨지면
+  const refreshMaps = useRefreshMileMaps();
   const reroll = useRerollNickname(mapId);
   const photo = useLetterPhoto(mapId);
   const saveObject = useSaveObject(mapId);
@@ -196,6 +198,7 @@ export function WriteFlow() {
         mapName={map.data.name}
         mine={{ name: letter.senderNickname, imageUrl: envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl) }}
         others={others.map((p) => ({ name: p.senderNickname, imageUrl: envelopeArt(p.envelopeDesign, p.envelopeImageUrl) }))}
+        onImageExpired={() => { refreshMaps(); void refreshDraftImages(); }}
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
         onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
         onOneOnOne={() => setOneOnOneOpen(true)}
@@ -238,6 +241,7 @@ export function WriteFlow() {
         selected={choice}
         onSelect={setPicked}
         sticker={letter.envelopeImageUrl}
+        onStickerExpired={() => void refreshDraftImages()}
         onPhoto={startSticker}
         onBack={() => setStep("compose")}
         onDone={() => {
@@ -284,6 +288,7 @@ export function WriteFlow() {
           url={photoUrl}
           layout={layout}
           onLayoutChange={setMovedLayout}
+          onExpired={() => void refreshDraftImages()}
           onPick={(file) => {
             if (photo.attach.isPending) return;
             photo.attach.mutate(

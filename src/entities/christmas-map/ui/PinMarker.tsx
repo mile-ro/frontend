@@ -1,5 +1,7 @@
 import type { CSSProperties } from "react";
 import { envelopeArt } from "@/seasons/christmas/objects";
+import { RemoteImage } from "@/shared/ui";
+import { useRefreshMileMaps } from "../api";
 import type { MapPin } from "../model";
 import styles from "./MapCanvas.module.css";
 
@@ -9,12 +11,12 @@ import styles from "./MapCanvas.module.css";
  * 오픈 전이라 편지 내용은 없고 오브제 그림만 보여요(사진 스티커를 고른 편지는 스티커). 개봉 뒤 주인 지도에서는 낱개 핀도 눌러 편지를 봐요
  */
 export function PinMarker({ pin, more, style, onClick }: { pin: MapPin; more: number; style: CSSProperties; onClick?: () => void }) {
+  const refresh = useRefreshMileMaps();
   const name = more > 0 ? `${pin.senderNickname} 외` : pin.senderNickname;
   const sticker = (
     <span className={styles.sticker}>
-      {/* 스티커는 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={envelopeArt(pin.envelopeDesign, pin.envelopeImageUrl)} alt="" draggable={false} />
+      {/* 사진 스티커는 5분 유효한 S3 주소라, 깨지면 마일맵을 다시 받아요 */}
+      <RemoteImage src={envelopeArt(pin.envelopeDesign, pin.envelopeImageUrl)} alt="" draggable={false} onExpired={refresh} />
     </span>
   );
   const body = (

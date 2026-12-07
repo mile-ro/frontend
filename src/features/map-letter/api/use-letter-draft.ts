@@ -34,6 +34,31 @@ export function useLetterDraft(milemapId: string) {
   });
 }
 
+/**
+ * 사진 · 스티커 주소(5분 유효)가 만료되면 편지를 다시 받아 그 두 주소만 바꿔요.
+ * 본문 · 사진 위치는 화면 상태가 최신이라 건드리지 않아요. 방금 고른 사진 · 스티커(blob:)는 만료가 없어서 그대로 둬요
+ */
+export function useRefreshDraftImages(milemapId: string) {
+  const qc = useQueryClient();
+  return async () => {
+    const key = queryKeys.letterDraft(milemapId);
+    const letterId = qc.getQueryData<Letter>(key)?.letterId;
+    if (letterId === undefined) return;
+    let fresh: Letter;
+    try {
+      fresh = await api.get(endpoints.letter(letterId), letterSchema);
+    } catch {
+      return; // 못 받으면 깨진 채로 둬요. 다시 들어오면 새 주소예요
+    }
+    const isLocal = (url: string | null | undefined) => url?.startsWith("blob:");
+    qc.setQueryData<Letter>(key, (old) => old && {
+      ...old,
+      photo: old.photo && fresh.photo && !isLocal(old.photo.url) ? { ...old.photo, url: fresh.photo.url } : old.photo,
+      envelopeImageUrl: old.envelopeImageUrl && !isLocal(old.envelopeImageUrl) ? fresh.envelopeImageUrl : old.envelopeImageUrl,
+    });
+  };
+}
+
 /** 「다시 뽑기」: 지금과 다른 이름을 받아요. 서버에 바로 저장돼요 */
 export function useRerollNickname(milemapId: string) {
   const qc = useQueryClient();

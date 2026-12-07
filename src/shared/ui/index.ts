@@ -7,4 +7,5 @@ export { Toast, useToast, type ToastTheme } from "./Toast";
 export { LinkBox } from "./LinkBox";
 export { ScreenLayout, TopBar, ScreenTitle, Countdown, type ScreenTheme } from "./Screen";
 export { Icon, type IconName } from "./Icon";
+export { RemoteImage } from "./RemoteImage";
 export { cx } from "./cx";

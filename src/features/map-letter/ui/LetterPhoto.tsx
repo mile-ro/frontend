@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { moveLayout, photoStyle } from "@/entities/letter/lib/photo-layout";
 import type { PhotoLayout } from "@/entities/letter/model";
-import { Icon } from "@/shared/ui";
+import { Icon, RemoteImage } from "@/shared/ui";
 import styles from "./LetterPhoto.module.css";
 
 const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
@@ -20,12 +20,13 @@ type Gesture = { start: PhotoLayout; center: Point; dist: number };
  *   오른쪽 위 X 로 빼요
  * Figma 에는 빈 칸만 있어서, 붙인 뒤 모양은 같은 틀 안에서 최소로 만들었어요
  */
-export function LetterPhoto({ url, layout, onLayoutChange, onPick, onRemove, uploading, removing }: {
+export function LetterPhoto({ url, layout, onLayoutChange, onPick, onRemove, onExpired, uploading, removing }: {
   url: string | null;
   layout: PhotoLayout;
   onLayoutChange: (layout: PhotoLayout) => void;
   onPick: (file: File) => void;
   onRemove: () => void;
+  onExpired?: () => void; // 서버 사진 주소(5분 유효)가 깨졌을 때 새 주소 받기
   uploading: boolean;
   removing: boolean;
 }) {
@@ -142,13 +143,13 @@ export function LetterPhoto({ url, layout, onLayoutChange, onPick, onRemove, upl
         aria-busy={removing || undefined}
       >
         {/* 브라우저 안 주소(blob:) · 짧게 유효한 S3 주소라 next/image 를 거치지 않아요 */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
+        <RemoteImage
           src={url}
           alt="편지에 붙인 사진"
           draggable={false}
           style={photoStyle(layout)}
           onLoad={(e) => setNatural({ width: e.currentTarget.naturalWidth, height: e.currentTarget.naturalHeight })}
+          onExpired={onExpired}
         />
         <button type="button" className={styles.remove} onClick={() => !removing && onRemove()} aria-label="사진 빼기">
           <Icon name="close" size={16} />

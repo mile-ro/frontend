@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
@@ -13,4 +13,10 @@ export function useMileMap(milemapId: string | null) {
     queryFn: ({ signal }) => api.get(endpoints.milemap(milemapId ?? ""), mileMapSchema, { signal }),
     enabled: Boolean(milemapId),
   });
+}
+
+/** 핀 스티커 주소(5분 유효)가 만료되면 보고 있는 마일맵을 다시 받아 새 주소로 바꿔요 */
+export function useRefreshMileMaps() {
+  const qc = useQueryClient();
+  return () => void qc.invalidateQueries({ queryKey: queryKeys.milemaps });
 }

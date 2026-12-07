@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { photoStyle } from "@/entities/letter/lib/photo-layout";
 import type { OpenedLetter } from "@/entities/letter/model";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
+import { RemoteImage } from "@/shared/ui";
 import styles from "./LetterPaper.module.css";
 
 /** C06 편지지 틀 (315 · 1.5도 · 캔디 스트라이프). 여는 중 · 못 열었을 때도 이 틀 안에 보여요 */
@@ -14,8 +15,11 @@ export function PaperFrame({ children }: { children: ReactNode }) {
   );
 }
 
-/** 받은 편지 한 통 (C06 · 지도에서 다시 보기가 같이 써요) */
-export function LetterPaper({ letter }: { letter: OpenedLetter }) {
+/**
+ * 받은 편지 한 통 (C06 · 지도에서 다시 보기가 같이 써요)
+ * onPhotoExpired: 사진 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요
+ */
+export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; onPhotoExpired?: () => void }) {
   const from = letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) : "";
   return (
     <PaperFrame>
@@ -26,9 +30,7 @@ export function LetterPaper({ letter }: { letter: OpenedLetter }) {
       <p className={styles.body}>{letter.content}</p>
       {letter.photo?.url && (
         <div className={styles.photo}>
-          {/* 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={letter.photo.url} alt="편지에 붙인 사진" draggable={false} style={photoStyle(letter.photo.layout)} />
+          <RemoteImage src={letter.photo.url} alt="편지에 붙인 사진" draggable={false} style={photoStyle(letter.photo.layout)} onExpired={onPhotoExpired} />
         </div>
       )}
       <p className={styles.sender}>From. {letter.senderNickname}</p>

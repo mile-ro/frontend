@@ -36,7 +36,7 @@ export function LetterPopup({ letterIds, onClose, onSessionLost }: { letterIds: 
       <div className={styles.dim} onClick={onClose} aria-hidden />
       <section role="dialog" aria-modal aria-label="받은 편지" className={styles.popup} data-theme="light">
         <div className={styles.scroll}>
-          {letter.data ? <LetterPaper letter={letter.data} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
+          {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
         </div>
         <div className={styles.bar}>
           {many && (

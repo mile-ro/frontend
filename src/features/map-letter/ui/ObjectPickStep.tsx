@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { CHRISTMAS_OBJECTS, PHOTO_DESIGN, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
-import { Button, Icon, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
+import { Button, Icon, RemoteImage, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import { STICKER_ACCEPT } from "./StickerStep";
 import styles from "./ObjectPickStep.module.css";
 
@@ -12,10 +12,11 @@ import styles from "./ObjectPickStep.module.css";
  * - 「사진」: 스티커가 없거나 이미 고른 상태면 사진 고르기가 바로 열리고(A03-b 로), 만든 스티커가 있으면 눌러서 그 스티커를 골라요
  * - 스티커를 고르면 오브제 값이 PHOTO 예요. 지도 핀은 이 값으로 스티커 · 오브제 중 무엇을 보여 줄지 정해요
  */
-export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, onDone, saving, toast }: {
+export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, onPhoto, onBack, onDone, saving, toast }: {
   selected: EnvelopeChoice;
   onSelect: (code: EnvelopeChoice) => void;
   sticker: string | null; // 저장된 내 사진 스티커 주소
+  onStickerExpired?: () => void; // 서버 스티커 주소(5분 유효)가 깨졌을 때 새 주소 받기
   onPhoto: (file: File) => void;
   onBack: () => void;
   onDone: () => void;
@@ -36,7 +37,7 @@ export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, o
       }
     >
       <div className={styles.stage}>
-        <Art src={photo ?? object.image} className={styles.preview} />
+        <Art src={photo ?? object.image} className={styles.preview} onExpired={onStickerExpired} />
         <div className={styles.floor} aria-hidden />
         <p className={styles.name} aria-live="polite">{photo ? "내 사진 스티커" : object.name}</p>
       </div>
@@ -57,7 +58,7 @@ export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, o
         <li>
           {sticker && !photo ? (
             <button type="button" className={styles.option} aria-pressed={false} onClick={() => onSelect(PHOTO_DESIGN)}>
-              <Art src={sticker} className={styles.tile} />
+              <Art src={sticker} className={styles.tile} onExpired={onStickerExpired} />
               사진
             </button>
           ) : (
@@ -73,7 +74,7 @@ export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, o
                   if (file) onPhoto(file);
                 }}
               />
-              {photo ? <Art src={photo} className={styles.tile} /> : <span className={styles.tile}><Icon name="plus" size={20} /></span>}
+              {photo ? <Art src={photo} className={styles.tile} onExpired={onStickerExpired} /> : <span className={styles.tile}><Icon name="plus" size={20} /></span>}
               사진
             </label>
           )}
@@ -84,12 +85,10 @@ export function ObjectPickStep({ selected, onSelect, sticker, onPhoto, onBack, o
 }
 
 /** 오브제 · 스티커 그림 (Figma Slot) */
-function Art({ src, className }: { src: string; className: string }) {
+function Art({ src, className, onExpired }: { src: string; className: string; onExpired?: () => void }) {
   return (
     <span className={className}>
-      {/* 스티커는 짧게 유효한 S3 주소라 next/image 최적화(캐시)를 거치지 않아요 */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" draggable={false} />
+      <RemoteImage src={src} alt="" draggable={false} onExpired={onExpired} />
     </span>
   );
 }
