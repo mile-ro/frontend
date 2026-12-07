@@ -74,10 +74,11 @@ function initialState() {
 
 export const store = initialState();
 
-/** 목업 서버 시각 (NEXT_PUBLIC_API_MOCK_NOW 가 있으면 그 시각) */
+/** 목업 서버 시각. NEXT_PUBLIC_API_MOCK_NOW 가 있으면 그 시각에서 출발해 기기 시계대로 흘러가요 (0시를 넘기는 시나리오용) */
+const mockStart = Date.now();
 export function mockNow(): number {
-  const fixed = publicEnv.apiMockNow ? Date.parse(publicEnv.apiMockNow) : NaN;
-  return Number.isNaN(fixed) ? Date.now() : fixed;
+  const base = publicEnv.apiMockNow ? Date.parse(publicEnv.apiMockNow) : NaN;
+  return Number.isNaN(base) ? Date.now() : base + (Date.now() - mockStart);
 }
 
 /** 센 대상 편지 = 봉인된 편지 (목업에는 숨긴 편지 없음) */
