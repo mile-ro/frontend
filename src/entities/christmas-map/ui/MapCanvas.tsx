@@ -17,7 +17,7 @@ const MIN_ZOOM = 5.5; // 가장 멀리 봐도 우리나라까지
 /** 지도를 끌어도 우리나라 밖으로 안 나가요 (제주 · 울릉도 · 독도 포함) [서남, 동북] */
 const KOREA: [[number, number], [number, number]] = [[123.5, 32.5], [132.5, 39.2]];
 const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
-const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대해도 겹치면 계속 묶여 있어요 (같은 구에서 온 편지)
+const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대하면 묶음이 다 풀려요 (같은 구 편지도 흩어 둬서 MAX_ZOOM 에서 안 겹쳐요)
 const SEOUL: [number, number] = [126.978, 37.5665];
 
 type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: MapPin; more: number; clusterId?: number };
@@ -27,11 +27,11 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
  * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §6).
  * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
  * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
- * - 핀: 출발 시군구 가운데. 중심끼리 56px 보다 가까우면 묶고(클러스터), 묶음을 누르면 확대해요
+ * - 핀: 출발 시군구 가운데. 같은 구에서 온 편지는 가운데 둘레에 흩어 둬요(lib/pins).
+ *   중심끼리 56px 보다 가까우면 묶고(클러스터), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
- * - onPinClick: 주어지면 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기).
- *   같은 구에서 온 편지는 같은 자리라 확대해도 안 갈라져서, 그 자리 편지를 다 넘겨요
+ * - onPinClick: 주어지면 낱개 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기). 누른 편지 하나를 넘겨요
  */
 export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
   pins: MapPin[]; homeCode: string; homeMarker?: ReactNode; onPinClick?: (pins: MapPin[]) => void;
@@ -121,15 +121,9 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
     const source = map?.getSource<GeoJSONSource>(SOURCE);
     if (!map || !source || item.clusterId === undefined) return;
     const zoom = await source.getClusterExpansionZoom(item.clusterId);
-    if (onPinClick && zoom > CLUSTER_MAX_ZOOM) { // 확대해도 안 갈라지는 묶음 = 같은 자리 편지들
-      const leaves = await source.getClusterLeaves(item.clusterId, Infinity, 0);
-      onPinClick(leaves.map((f) => pinsRef.current[(f.properties as { idx: number }).idx]).filter((p): p is MapPin => !!p));
-      return;
-    }
     map.easeTo({ center: item.lngLat, zoom: Math.min(zoom + 1, MAX_ZOOM) }); // 갈라진 마커(72)가 겹치지 않게 한 단계 더
   };
-  // 낱개 핀: 같은 자리(같은 출발 구)에 겹친 편지까지 같이 넘겨요
-  const openPin = (pin: MapPin) => onPinClick?.(pinsRef.current.filter((p) => p.departureSigunguCode === pin.departureSigunguCode));
+  const openPin = (pin: MapPin) => onPinClick?.([pin]);
 
   return (
     <div className={styles.canvas}>

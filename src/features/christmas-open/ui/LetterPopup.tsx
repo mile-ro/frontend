@@ -8,7 +8,7 @@ import styles from "./LetterPopup.module.css";
 
 /**
  * 개봉 뒤 지도에서 핀을 누르면 그 편지를 지도 위에 띄워요 (Figma 에 없는 화면, C06 편지지 그대로).
- * - 같은 구에서 온 편지는 한 자리에 겹쳐 있어서 여러 통이 같이 와요 → 「‹ 1 / 3 ›」 으로 넘겨요
+ * - 핀 하나 = 편지 한 통이에요(같은 구 편지도 지도에서 흩어 둬요). 여러 통을 넘기면 「‹ 1 / 3 ›」 으로 넘겨요
  * - 바깥(딤) · 「닫기」 · Esc 로 닫아요. 편지는 C06 과 같은 POST …/open (다시 열어도 같은 값)
  */
 export function LetterPopup({ letterIds, onClose, onSessionLost }: { letterIds: number[]; onClose: () => void; onSessionLost: () => void }) {
