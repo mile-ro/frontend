@@ -2,7 +2,8 @@
 
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { findSigungu } from "@/entities/sigungu/lib/regions";
 import { publicEnv } from "@/shared/config/public-env";
 import { mapStyle, readMapColors } from "../lib/map-style";
@@ -28,8 +29,10 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
  * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
  * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
  * - 핀: 출발 시군구 가운데. 같은 구에서 온 편지는 가운데 둘레에 흩어 둬요(lib/pins).
- *   중심끼리 56px 보다 가까우면 묶고(클러스터), 묶음을 누르면 확대해요
+ *   중심끼리 110px 보다 가까우면 묶고(클러스터, 마커가 이름표까지 약 105px 라서 그보다 넓게), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
+ *   마커 층은 MapLibre 캔버스 칸(getCanvasContainer) 안에 넣어서, 핀 위에서 휠 · 드래그 · 두 손가락 확대를 해도 지도가 받아요
+ *   (MapLibre 기본 마커와 같은 방식). 끌다가 놓은 건 누른 걸로 치지 않아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
  * - onPinClick: 주어지면 낱개 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기). 누른 편지 하나를 넘겨요
  */
@@ -41,6 +44,8 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
   const pinsRef = useRef(pins);
   const [items, setItems] = useState<Item[]>([]);
   const [home, setHome] = useState<{ x: number; y: number } | null>(null);
+  const [layer, setLayer] = useState<HTMLElement | null>(null); // 마커 층을 넣을 MapLibre 캔버스 칸
+  const down = useRef<{ x: number; y: number } | null>(null);
   const homeLngLat = lngLatOf(homeCode) ?? SEOUL;
   const [homeLng, homeLat] = homeLngLat;
 
@@ -95,11 +100,12 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
       map.touchZoomRotate.disableRotation();
       map.setPadding({ top: 200, bottom: 120, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
       mapRef.current = map;
+      setLayer(map.getCanvasContainer());
 
       map.on("load", () => {
         if (!map) return;
         map.addSource(SOURCE, {
-          type: "geojson", data: pinFeatures(pinsRef.current, [homeLng, homeLat]), cluster: true, clusterRadius: 56, clusterMaxZoom: CLUSTER_MAX_ZOOM,
+          type: "geojson", data: pinFeatures(pinsRef.current, [homeLng, homeLat]), cluster: true, clusterRadius: 110, clusterMaxZoom: CLUSTER_MAX_ZOOM,
           clusterProperties: { first: ["min", ["get", "idx"]] }, // 묶음 대표 = 가장 앞 편지
         });
         // 소스 타일을 만들게 하려고 둔 투명 레이어. 실제 모양은 PinMarker
@@ -113,6 +119,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
       gone = true;
       map?.remove();
       mapRef.current = null;
+      setLayer(null);
     };
   }, [homeLng, homeLat]);
 
@@ -124,29 +131,42 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
     map.easeTo({ center: item.lngLat, zoom: Math.min(zoom + 1, MAX_ZOOM) }); // 갈라진 마커(72)가 겹치지 않게 한 단계 더
   };
   const openPin = (pin: MapPin) => onPinClick?.([pin]);
+  // 핀 위에서 눌러 끌면 지도가 움직이고 핀도 따라와서, 놓을 때 click 이 생겨요. 5px 넘게 움직였으면 무시해요
+  const skipDragClick = (e: MouseEvent) => {
+    const d = down.current;
+    if (d && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) e.stopPropagation();
+  };
+
+  const overlay = (
+    <div
+      className={styles.overlay}
+      onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
+      onClickCapture={skipDragClick}
+    >
+      {home && (
+        <span className={styles.region} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>
+          {findSigungu(homeCode)?.name}
+        </span>
+      )}
+      {home && homeMarker && (
+        <div className={styles.homeMarker} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>{homeMarker}</div>
+      )}
+      {items.map((it) => (
+        <PinMarker
+          key={it.key}
+          pin={it.pin}
+          more={it.more}
+          style={{ transform: `translate3d(${it.x}px, ${it.y}px, 0)` }}
+          onClick={it.clusterId !== undefined ? () => zoomInto(it) : onPinClick ? () => openPin(it.pin) : undefined}
+        />
+      ))}
+    </div>
+  );
 
   return (
     <div className={styles.canvas}>
       <div ref={box} className={styles.map} />
-      <div className={styles.overlay}>
-        {home && (
-          <span className={styles.region} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>
-            {findSigungu(homeCode)?.name}
-          </span>
-        )}
-        {home && homeMarker && (
-          <div className={styles.homeMarker} style={{ transform: `translate3d(${home.x}px, ${home.y}px, 0)` }}>{homeMarker}</div>
-        )}
-        {items.map((it) => (
-          <PinMarker
-            key={it.key}
-            pin={it.pin}
-            more={it.more}
-            style={{ transform: `translate3d(${it.x}px, ${it.y}px, 0)` }}
-            onClick={it.clusterId !== undefined ? () => zoomInto(it) : onPinClick ? () => openPin(it.pin) : undefined}
-          />
-        ))}
-      </div>
+      {layer && createPortal(overlay, layer)}
     </div>
   );
 }

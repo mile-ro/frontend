@@ -4,7 +4,9 @@ import type { MapPin } from "../model";
 type LngLat = [number, number];
 export type PinFeature = { type: "Feature"; geometry: { type: "Point"; coordinates: LngLat }; properties: { idx: number } };
 
-const SPREAD_KM = 1.7; // 가장 크게(줌 13, 1km ≈ 65px) 봤을 때 이웃 핀이 약 110px 떨어져서 마커(72×105, 이름표 포함)가 안 겹쳐요
+// MapLibre 는 줌 0 에서 세계가 512px 라서, 위도 37.5° 에서 1km ≈ 줌 12 66px · 줌 13 132px.
+// 이웃 핀이 줌 12 에서 약 56px(묶음 범위 110px 안, 묶여 있음) · 가장 크게(줌 13) 약 112px 떨어져서 마커(72×105, 이름표 포함)가 안 겹쳐요
+const SPREAD_KM = 0.85;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5)); // 약 137.5°. 해바라기 씨처럼 고르게 퍼져요
 const KM_PER_DEG = 111.32; // 위도 1도 ≈ 111km
 
@@ -26,21 +28,22 @@ export function spreadAround([lng, lat]: LngLat, k: number): LngLat {
 
 /**
  * 편지 핀 → GeoJSON. 위치는 출발 시군구 가운데(구 단위까지만). 출발 위치가 없으면 마일맵 위치에 둬요.
- * 같은 시군구 편지는 한 점에 겹쳐서, 보낸 시각 순으로 번호를 붙여 가운데 둘레에 흩어 둬요(spreadAround).
+ * 같은 자리 편지는 한 점에 겹쳐서, 보낸 시각 순으로 번호를 붙여 가운데 둘레에 흩어 둬요(spreadAround).
  * 화면에서만 나누는 자리라 실제 위치가 아니에요. 순서로 정해서 새로고침해도 같고, 새 편지는 뒤에 붙어 원래 핀은 안 움직여요.
  * idx 는 pins 배열 순서(클러스터 대표 편지를 고를 때 씀)
  */
 export function pinFeatures(pins: MapPin[], home: LngLat): { type: "FeatureCollection"; features: PinFeature[] } {
-  const groups = new Map<string, number[]>(); // 자리(시군구 코드, 모르면 home) → pins 의 idx
+  // 가운데 좌표로 묶어요. 출발 위치 없는 편지(마일맵 위치)와 주인 동네 편지도 같은 자리라 한 줄로 세워서 안 겹쳐요
+  const groups = new Map<string, { center: LngLat; idxs: number[] }>();
   pins.forEach((p, idx) => {
-    const key = lngLatOf(p.departureSigunguCode) ? p.departureSigunguCode! : "home";
+    const center = lngLatOf(p.departureSigunguCode) ?? home;
+    const key = center.join(",");
     const group = groups.get(key);
-    if (group) group.push(idx);
-    else groups.set(key, [idx]);
+    if (group) group.idxs.push(idx);
+    else groups.set(key, { center, idxs: [idx] });
   });
   const coords = new Array<LngLat>(pins.length);
-  for (const [key, idxs] of groups) {
-    const center = key === "home" ? home : lngLatOf(key)!;
+  for (const { center, idxs } of groups.values()) {
     const order = [...idxs].sort((a, b) => sentAt(pins[a]) - sentAt(pins[b]) || a - b);
     order.forEach((idx, k) => { coords[idx] = spreadAround(center, k); });
   }
