@@ -34,7 +34,8 @@ export function Landing() {
       router.push("/start");
     } catch {
       show("시작하지 못했어요. 다시 눌러 주세요");
-      busy.current = false;
+    } finally {
+      busy.current = false; // 성공해도 풀어요. 뒤로 돌아오면 (보존된 화면에서) 버튼이 다시 눌려야 해요
     }
   };
 

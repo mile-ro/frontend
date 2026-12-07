@@ -30,12 +30,12 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
  *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 C00 시트, 복사하면 C00-b 토스트
- *   원본이 없으면(새로고침 등) 시트 없이 /map 으로. 원본은 시트를 닫으면 메모리에서도 지워요
+ *   원본이 없으면(새로고침 등) 시트 없이 /map 으로 가고 「관리 링크를 새로 받아 두세요」 토스트. 원본은 시트를 닫으면 메모리에서도 지워요
  * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
  * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
  * - 유저 아이콘 → 메뉴(C03-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(C03-n) → 새 링크는 C00 시트(renewed)로
  * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요 (같은 구 편지는 같이 넘겨요)
- * - 세션 · 마일맵이 없으면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
+ * - 세션 · 마일맵이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
  */
 export function MyMapPage() {
   const router = useRouter();
@@ -64,23 +64,32 @@ export function MyMapPage() {
   useRefetchAtOpen(me.data?.milemapId ?? null, status, untilOpen);
   const [seasonEndClosed, setSeasonEndClosed] = useState(false);
   // 12/25 이후 /map/open 으로 보낼지. 편지가 있으면 다 열 때까지 C05, 0통 · 다 읽음은 한 번 본 뒤로는 지도
-  const toOpen = Boolean(map.data) && (
+  const toOpen = Boolean(map.data?.isOwner) && (
     status === "READY_TO_OPEN" ? (map.data!.letterCount > 0 || !hasSeen(seenKeys.emptyArrival(milemapId)))
       : status === "OPENED" ? !hasSeen(seenKeys.allRead(milemapId)) : false
   );
 
+  const lostOriginal = useRef(false);
   useEffect(() => {
-    if (isNew && !manageUrl) router.replace("/map");
+    if (isNew && !manageUrl) {
+      lostOriginal.current = true; // 새로고침 등으로 원본이 사라졌어요. 서버엔 해시만 있어 되돌릴 수 없어요
+      router.replace("/map");
+    }
   }, [isNew, manageUrl, router]);
+  useEffect(() => {
+    if (!lostOriginal.current || !map.data?.isOwner) return;
+    lostOriginal.current = false;
+    show("관리 링크를 새로 받아 두세요. 메뉴에서 받을 수 있어요");
+  }, [map.data, show]);
   useEffect(() => { // C10: 관리 링크로 열고 넘어왔어요. 지도가 뜬 뒤 한 번만 알려요
-    if (!recovered || !map.data || recoveredShown.current) return;
+    if (!recovered || !map.data || toOpen || recoveredShown.current) return; // toOpen 이면 /map/open 이 대신 알려요
     recoveredShown.current = true;
     show("내 마일맵을 찾았어요", { done: true });
     router.replace("/map");
-  }, [recovered, map.data, show, router]);
+  }, [recovered, map.data, toOpen, show, router]);
   useEffect(() => {
-    if (toOpen) router.replace("/map/open");
-  }, [toOpen, router]);
+    if (toOpen) router.replace(recovered ? "/map/open?recovered=1" : "/map/open");
+  }, [toOpen, recovered, router]);
 
   const closeSheet = (saved?: ManageLinkSaved) => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
@@ -89,8 +98,8 @@ export function MyMapPage() {
     if (saved === "copied") show("관리 링크 복사 완료", { done: true });
   };
 
-  // C09: 세션이 없거나(401) 마일맵이 없는 사람. 관리 링크를 붙여넣어 열어요
-  if (me.isSuccess && !me.data?.milemapId) {
+  // C09: 세션이 없거나(401) 마일맵이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
+  if ((me.isSuccess && !me.data?.milemapId) || (map.data && !map.data.isOwner)) {
     return (
       <ManageLinkEntry
         title={"이 기기엔\n마일맵이 없어요"}
@@ -118,7 +127,12 @@ export function MyMapPage() {
 
   const { name, letterCount, pins, ownerSigunguCode, shareUrl } = map.data;
   const copyShare = async () => {
-    if (await copyText(shareUrl ?? "")) {
+    if (!shareUrl) { // 빈 링크를 복사하고 「복사 완료」를 띄우지 않아요
+      setMenuOpen(false);
+      show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
+      return;
+    }
+    if (await copyText(shareUrl)) {
       setMenuOpen(false);
       show("공유 링크 복사 완료", { done: true });
     } else { // 복사가 막힌 인앱 브라우저: 링크 박스를 길게 눌러 복사하는 시트로
@@ -178,7 +192,7 @@ export function MyMapPage() {
           onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
         />
       }
-      onShare={() => setShareOpen(true)}
+      onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
       onMenu={() => setMenuOpen(true)}
     >
       {isNew && manageUrl && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
