@@ -2,6 +2,7 @@
 
 import { MonoMapBackdrop } from "@/entities/christmas-map/ui/MonoMapBackdrop";
 import { RegionPicker } from "@/entities/sigungu/ui/RegionPicker";
+import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
 /**
@@ -22,25 +23,24 @@ export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, 
     <ScreenLayout
       background={<MonoMapBackdrop />}
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle sub="상세 주소 없이 ‘구’ 단위까지만 표시돼요">{`${name}님의\n기준 위치를 정해주세요`}</ScreenTitle>}
+      title={<ScreenTitle sub={"상세 주소 없이 ‘구’ 단위까지만 표시돼요\n만든 뒤에는 바꿀 수 없어요"}>{`${name}님의\n기준 위치를 정해주세요`}</ScreenTitle>}
       cta={
         <>
           {toast}
           <Button
             aria-disabled={!code || undefined}
-            aria-busy={creating || undefined}
+            loading={creating}
             onClick={() => {
-              if (creating) return;
               if (!code) return show("지역을 골라 주세요");
-              onCreate(code, show);
+              onCreate(code, (message) => show(message, { error: true }));
             }}
           >
-            마일맵 만들기
+            {code ? `${regionLabel(code)}에서 마일맵 만들기` : "마일맵 만들기"}
           </Button>
         </>
       }
     >
-      <RegionPicker value={code} onChange={onCodeChange} onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요")} />
+      <RegionPicker value={code} onChange={onCodeChange} onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요", { error: true })} />
     </ScreenLayout>
   );
 }
