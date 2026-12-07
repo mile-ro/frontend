@@ -24,6 +24,12 @@ function myLetter(letterId: string): MockLetter | Reply {
   if (!letter.mine) return fail(403, "NOT_LETTER_OWNER", "내가 쓴 편지가 아닙니다.");
   return letter;
 }
+/** 백엔드 판정 순서: 404 → 403(myLetter) → 409 ALREADY_SEALED → 409 MAILBOX_CLOSED(12/25 0시 정각부터) → 400 */
+function notEditable(l: MockLetter): Reply | null {
+  if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+  if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일맵입니다.");
+  return null;
+}
 const isReply = (v: MockLetter | Reply): v is Reply => "status" in v && !("letterId" in v);
 
 const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
@@ -31,6 +37,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["POST", /^\/api\/sessions$/, () => {
     const created = !store.hasSession;
     store.hasSession = true;
+    if (created) store.letters.forEach((l) => { l.mine = false; }); // 새 세션 = 새 익명 사용자. 옛 초안은 남의 편지(403 NOT_LETTER_OWNER)
     return ok(undefined, created ? 201 : 200);
   }],
   ["GET", /^\/api\/me$/, () => {
@@ -131,7 +138,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["PATCH", /^\/api\/letters\/(\d+)$/, ([id], body = {}) => {
     const l = myLetter(id);
     if (isReply(l)) return l;
-    if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+    const blocked = notEditable(l);
+    if (blocked) return blocked;
     if (typeof body.content === "string") {
       if (body.content.length > 1000) return fail(400, "CONTENT_TOO_LONG", "본문은 1,000자까지입니다.");
       l.content = body.content;
@@ -164,7 +172,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["POST", /^\/api\/letters\/(\d+)\/photo\/upload-url$/, ([id], body) => {
     const l = myLetter(id);
     if (isReply(l)) return l;
-    if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+    const blocked = notEditable(l);
+    if (blocked) return blocked;
     const purpose = body?.purpose;
     if (purpose !== "LETTER_PHOTO" && purpose !== "ENVELOPE_IMAGE") return fail(400, "INVALID_PURPOSE", "purpose가 잘못됐습니다.");
     const type = body?.contentType;
@@ -179,16 +188,17 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["DELETE", /^\/api\/letters\/(\d+)\/photo$/, ([id]) => {
     const l = myLetter(id);
     if (isReply(l)) return l;
-    if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+    const blocked = notEditable(l);
+    if (blocked) return blocked;
     l.photo = null;
     return ok(undefined, 204);
   }],
   ["POST", /^\/api\/letters\/(\d+)\/seal$/, ([id]) => {
     const l = myLetter(id);
     if (isReply(l)) return l;
-    if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+    const blocked = notEditable(l);
+    if (blocked) return blocked;
     if (!l.content?.trim() || !l.departureSigunguCode) return fail(400, "MISSING_FIELDS", "본문과 출발 지역이 필요합니다.");
-    if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일맵입니다.");
     l.status = "SEALED";
     l.departedAt = new Date(mockNow()).toISOString();
     return ok({ shareUrl: null });
@@ -237,5 +247,11 @@ export async function mockUpload(uploadUrl: string, file: Blob): Promise<boolean
   uploaded.add(uploadUrl.slice("mock-s3://".length));
   return true;
 }
+
+/** 쿠키 소실 재현(개발용). 브라우저 콘솔에서 mockLoseSession() → 다음 요청부터 401 NO_SESSION, 새 세션을 받으면 옛 초안은 403 NOT_LETTER_OWNER */
+export function mockLoseSession() {
+  store.hasSession = false;
+}
+(globalThis as { mockLoseSession?: () => void }).mockLoseSession = mockLoseSession;
 
 export { FRIEND_MAP_ID, OWNER_MAP_ID };
