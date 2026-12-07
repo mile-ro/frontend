@@ -90,7 +90,7 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
         <button type="button" className={styles.prevZone} onClick={tap(prev)} aria-label="이전 편지" disabled={index === 0} />
         <button type="button" className={styles.nextZone} onClick={tap(next)} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
-          {letter.data ? <LetterPaper letter={letter.data} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
+          {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
         </div>
       </div>
     </ScreenLayout>

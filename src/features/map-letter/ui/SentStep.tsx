@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { MapGroundShapes } from "@/entities/christmas-map/ui/MonoMapBackdrop";
-import { Button, Dialog, ScreenLayout, TopBar } from "@/shared/ui";
+import { Button, Dialog, RemoteImage, ScreenLayout, TopBar } from "@/shared/ui";
 import styles from "./SentStep.module.css";
 
 export type SentMark = { name: string; imageUrl: string | null };
@@ -16,10 +16,11 @@ const MINE_SPOT = [81, 129] as const;
  * - 지도 조각: 친구 마일맵에 내 편지가 다른 편지들 사이에 떴다는 걸 보여 주는 그림이에요.
  *   Figma 처럼 동네 지도 그림 위에 다른 편지 스티커(최대 2) + 내 스티커(Mine 골드 이름표)를 둬요
  */
-export function SentStep({ mapName, mine, others, onClose, onMakeMine, onOneOnOne, children }: {
+export function SentStep({ mapName, mine, others, onImageExpired, onClose, onMakeMine, onOneOnOne, children }: {
   mapName: string;
   mine: SentMark;
   others: SentMark[];
+  onImageExpired?: () => void; // 스티커 주소(5분 유효)가 깨졌을 때 새 주소 받기
   onClose: () => void; // 오른쪽 위 「닫기」
   onMakeMine: () => void; // 「나도 받아 보기」
   onOneOnOne: () => void; // 「1:1 거리편지 보내기」 → C04-b
@@ -40,9 +41,9 @@ export function SentStep({ mapName, mine, others, onClose, onMakeMine, onOneOnOn
           <MapGroundShapes ground={styles.groundFill} blocks={styles.blocks} roads={styles.roads} />
         </svg>
         {others.slice(0, OTHER_SPOTS.length).map((m, i) => (
-          <Marker key={i} mark={m} spot={OTHER_SPOTS[i]} />
+          <Marker key={i} mark={m} spot={OTHER_SPOTS[i]} onExpired={onImageExpired} />
         ))}
-        <Marker mark={{ ...mine, name: `${mine.name} · 나` }} spot={MINE_SPOT} mine />
+        <Marker mark={{ ...mine, name: `${mine.name} · 나` }} spot={MINE_SPOT} mine onExpired={onImageExpired} />
       </div>
       <div className={styles.head}>
         <h1 className={styles.title}>{`${mapName} 마일맵에\n내 편지가 떴어요`}</h1>
@@ -62,13 +63,11 @@ export function OneOnOneDialog({ open, onClose }: { open: boolean; onClose: () =
   );
 }
 
-function Marker({ mark, spot, mine }: { mark: SentMark; spot: readonly [number, number]; mine?: boolean }) {
+function Marker({ mark, spot, mine, onExpired }: { mark: SentMark; spot: readonly [number, number]; mine?: boolean; onExpired?: () => void }) {
   return (
     <div className={styles.marker} style={{ left: spot[0], top: spot[1] }} data-mine={mine || undefined}>
       <span className={styles.sticker}>
-        {/* 짧게 유효한 S3 주소라 next/image 최적화를 거치지 않아요 */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        {mark.imageUrl && <img src={mark.imageUrl} alt="" draggable={false} />}
+        {mark.imageUrl && <RemoteImage src={mark.imageUrl} alt="" draggable={false} onExpired={onExpired} />}
       </span>
       <span className={styles.tag}>{mark.name}</span>
     </div>
