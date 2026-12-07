@@ -1,11 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
+import { nextSaveStatus, type SaveEvent, type SaveStatus } from "../lib/save-status";
 
 const DELAY_MS = 1500;
 
@@ -18,6 +19,7 @@ const layoutKey = (l: PhotoLayout | null | undefined) => (l ? `${l.x},${l.y},${l
  * - 화면을 떠날 때(다른 앱으로 가기 · 탭 닫기 · 뒤로 가기)도 저장해요. 닫히는 중에도 가도록 keepalive 로 보내요
  * - 바뀐 칸만 보내고, 바뀐 게 없으면 보내지 않아요. 저장하면 초안 캐시도 바꿔서, 나갔다 다시 들어와도 그대로 보여요
  * flush(): 「다 썼어요」에서 기다렸다가 다음 단계로 가요(실패하면 던져요)
+ * status: 저장됨 · 저장 중 · 저장 실패 표시용. retry(): 실패했을 때 「다시 시도」
  */
 export function useAutosaveLetter(milemapId: string, letter: Letter | undefined, draft: Draft, onError?: (e: unknown, letterId: number) => void) {
   const qc = useQueryClient();
@@ -35,6 +37,14 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     lastSaved.current = { content: savedContent, layout: savedLayout }; // 서버에 있는 값 (처음 받았을 때 · 사진을 붙이거나 뺐을 때)
   }, [letterId, savedContent, savedLayout]);
 
+  const [status, setStatus] = useState<SaveStatus>("idle");
+  const inflight = useRef(0);
+  const mark = useCallback((event: SaveEvent) => {
+    if (event === "start") inflight.current++;
+    else inflight.current--;
+    setStatus((prev) => nextSaveStatus(prev, event, inflight.current));
+  }, []);
+
   const save = useCallback(async (keepalive = false) => {
     const { letterId: id, content, photoLayout } = latest.current;
     if (id === undefined) return;
@@ -42,14 +52,21 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     if (content !== lastSaved.current.content) body.content = content;
     if (photoLayout && layoutKey(photoLayout) !== lastSaved.current.layout) body.photoLayout = photoLayout;
     if (Object.keys(body).length === 0) return;
-    await api.patch(endpoints.letter(id), body, undefined, { keepalive });
+    if (!keepalive) mark("start"); // 떠나는 중 저장은 화면이 없어져서 표시하지 않아요
+    try {
+      await api.patch(endpoints.letter(id), body, undefined, { keepalive });
+    } catch (e) {
+      if (!keepalive) mark("fail");
+      throw e;
+    }
+    if (!keepalive) mark("ok");
     lastSaved.current = { content, layout: photoLayout ? layoutKey(photoLayout) : lastSaved.current.layout };
     qc.setQueryData<Letter>(queryKeys.letterDraft(milemapId), (old) => old && {
       ...old,
       content,
       photo: old.photo && photoLayout ? { ...old.photo, layout: photoLayout } : old.photo,
     });
-  }, [qc, milemapId]);
+  }, [qc, milemapId, mark]);
 
   const draftKey = `${draft.content}\u0000${layoutKey(draft.photoLayout)}`;
   useEffect(() => {
@@ -73,5 +90,5 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     };
   }, [save]);
 
-  return { flush: () => save() };
+  return { flush: () => save(), retry: () => save().catch((e) => onErrorRef.current?.(e)), status };
 }
