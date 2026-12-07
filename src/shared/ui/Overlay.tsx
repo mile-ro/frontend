@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import styles from "./Overlay.module.css";
 import { cx } from "./cx";
 
@@ -28,6 +28,31 @@ function useGuardedClose(open: boolean, onClose: () => void) {
   };
 }
 
+/**
+ * 모달이 열리면 패널로 포커스를 옮기고, 패널·딤을 뺀 나머지(배경)를 inert 로 막아요. 닫히면 원래 있던 곳으로 돌려놔요.
+ * modal=false(딤 없는 시트)는 배경과 계속 상호작용하니 건드리지 않아요.
+ */
+function useModalFocus(open: boolean, modal: boolean, panel: RefObject<HTMLElement | null>, dim: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const el = panel.current;
+    if (!open || !modal || !el) return;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const blocked: HTMLElement[] = [];
+    for (let node: HTMLElement = el; node.parentElement; node = node.parentElement) {
+      for (const sib of Array.from(node.parentElement.children)) {
+        if (sib === node || sib === dim.current || !(sib instanceof HTMLElement) || sib.inert) continue;
+        sib.inert = true;
+        blocked.push(sib);
+      }
+    }
+    el.focus({ preventScroll: true });
+    return () => {
+      blocked.forEach((b) => (b.inert = false));
+      if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+    };
+  }, [open, modal, panel, dim]);
+}
+
 /** 제목 + 설명. 줄바꿈(\n)은 그대로 보여요 */
 export function SheetHead({ title, description, center }: { title: ReactNode; description?: ReactNode; center?: boolean }) {
   return (
@@ -49,11 +74,15 @@ export function SheetActions({ stack, children }: { stack?: boolean; children: R
  */
 export function BottomSheet({ open, onClose, dim = true, label, children, className }: OverlayProps & { dim?: boolean; label: string }) {
   useEscape(open, onClose);
+  const closeFromDim = useGuardedClose(open, onClose);
+  const panel = useRef<HTMLElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  useModalFocus(open, dim, panel, dimRef);
   if (!open) return null;
   return (
     <>
-      {dim && <div className={styles.dim} onClick={onClose} aria-hidden />}
-      <section role="dialog" aria-modal={dim} aria-label={label} data-theme="light" className={cx(styles.strong, styles.sheet, className)}>
+      {dim && <div ref={dimRef} className={styles.dim} onClick={closeFromDim} aria-hidden />}
+      <section ref={panel} tabIndex={-1} role="dialog" aria-modal={dim} aria-label={label} data-theme="light" className={cx(styles.strong, styles.sheet, className)}>
         <div className={styles.handle} aria-hidden />
         {children}
       </section>
@@ -66,11 +95,14 @@ export function Dialog({ open, onClose, title, description, children, className 
   useEscape(open, onClose);
   const id = useId();
   const closeFromDim = useGuardedClose(open, onClose);
+  const panel = useRef<HTMLElement>(null);
+  const dimRef = useRef<HTMLDivElement>(null);
+  useModalFocus(open, true, panel, dimRef);
   if (!open) return null;
   return (
     <>
-      <div className={styles.dim} onClick={closeFromDim} aria-hidden />
-      <section role="alertdialog" aria-modal aria-labelledby={id} data-theme="light" className={cx(styles.strong, styles.dialog, className)}>
+      <div ref={dimRef} className={styles.dim} onClick={closeFromDim} aria-hidden />
+      <section ref={panel} tabIndex={-1} role="alertdialog" aria-modal aria-labelledby={id} data-theme="light" className={cx(styles.strong, styles.dialog, className)}>
         <div className={styles.head}>
           <h2 id={id} className={styles.title}>{title}</h2>
           {description && <p className={styles.desc}>{description}</p>}
