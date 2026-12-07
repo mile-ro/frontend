@@ -6,7 +6,7 @@
 # .env.local
 NEXT_PUBLIC_API_MOCK=1
 NEXT_PUBLIC_API_MOCK_SCENARIO=default           # default · new-user · no-session · empty
-NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00   # 비우면 지금 시각. 12/25 이후 화면을 볼 때
+NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00   # 비우면 지금 시각. 이 시각에서 출발해 기기 시계대로 흘러가요 (2026-12-24T23:59:55+09:00 → 0시 전환 확인)
 ```
 
 `NEXT_PUBLIC_*`는 빌드할 때 값이 들어가요. 바꾼 뒤에는 `npm run dev`를 다시 켜 주세요.
