@@ -1,6 +1,7 @@
 "use client";
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { canShareFile, drawArrivalCard } from "@/shared/lib/story-card";
 import { Button, ScreenLayout, TopBar } from "@/shared/ui";
 import styles from "./StoryShareScreen.module.css";
@@ -42,11 +43,12 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
   const save = () => {
     if (!card) return;
     if (canShareFile(card.file)) {
-      navigator.share({ files: [card.file] }).catch(() => {}); // 공유창을 닫아도 그대로
+      navigator.share({ files: [card.file] }).then(() => track("story_share", { method: "story_card" })).catch(() => {}); // 공유창을 닫아도 그대로
       return;
     }
     const a = Object.assign(document.createElement("a"), { href: card.url, download: card.file.name });
     a.click();
+    track("story_share", { method: "story_card" });
   };
 
   return (

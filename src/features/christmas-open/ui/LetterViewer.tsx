@@ -1,6 +1,7 @@
 "use client";
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { Icon, ScreenLayout } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
 import { LetterPaper, PaperState } from "./LetterPaper";
@@ -31,6 +32,13 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
   const swiped = useRef(false);
   const lastTap = useRef(0);
   const failure = letter.isError ? openFailure(letter.error) : null;
+
+  const counted = useRef(new Set<number>()); // 편지마다 한 번 (사진 주소 새로고침 재조회로 다시 세지 않게)
+  useEffect(() => {
+    if (!letter.isSuccess || letterId === null || counted.current.has(letterId)) return;
+    counted.current.add(letterId);
+    track("letter_open");
+  }, [letter.isSuccess, letterId]);
 
   const next = () => (index + 1 < letterIds.length ? setIndex(index + 1) : onDone());
   const prev = () => setIndex(Math.max(0, index - 1));

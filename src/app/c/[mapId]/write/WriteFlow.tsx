@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
 import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
@@ -66,6 +67,13 @@ export function WriteFlow() {
   const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
   const letter = draft.data;
+  const started = useRef(false);
+  const hasDraft = draft.data?.status === "DRAFT";
+  useEffect(() => {
+    if (!hasDraft || started.current) return;
+    started.current = true;
+    track("letter_start"); // 초안이 열린 때 한 번 (복구로 초안이 바뀌어도 다시 세지 않아요)
+  }, [hasDraft]);
   const content = edited ?? letter?.content ?? "";
   const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
   const photoUrl = letter?.photo?.url ?? null;
@@ -251,7 +259,10 @@ export function WriteFlow() {
           if (sealing.current) return;
           sealing.current = true;
           seal.mutate(letter.letterId, {
-            onSuccess: () => setStep("sent"),
+            onSuccess: () => {
+              track("letter_sent", { sticker_count: letter.envelopeImageUrl ? 1 : 0, has_photo: Boolean(letter.photo) });
+              setStep("sent");
+            },
             onError: (e) => fail(e, sealErrorMessage(e), "again", letter.letterId), // 봉인은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
             onSettled: () => { sealing.current = false; },
           });

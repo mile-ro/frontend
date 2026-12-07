@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
@@ -95,7 +96,10 @@ export function MyMapPage() {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
     setManageUrl(null);
     router.replace("/map"); // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요
-    if (saved === "copied") show("관리 링크 복사 완료", { done: true });
+    if (saved === "copied") {
+      track("manage_link_copy", { method: "copy" });
+      show("관리 링크 복사 완료", { done: true });
+    }
   };
 
   // C09: 세션이 없거나(401) 마일맵이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
@@ -105,7 +109,13 @@ export function MyMapPage() {
         title={"이 기기엔\n마일맵이 없어요"}
         sub="관리 링크로 열어 주세요"
         hint="카톡 나와의 채팅을 찾아봐요"
-        onOpen={(token) => open.mutate(token, { onSuccess: () => router.replace("/map?recovered=1") })}
+        onOpen={(token) => open.mutate(token, {
+          onSuccess: () => {
+            track("manage_recover", { ok: true });
+            router.replace("/map?recovered=1");
+          },
+          onError: () => track("manage_recover", { ok: false }),
+        })}
         opening={open.isPending}
         error={open.isError ? (isUnusableLink(open.error) ? "열 수 없는 링크예요. 가장 최근에 받은 링크인지 확인해 주세요" : "열지 못했어요. 다시 눌러 주세요") : null}
         secondaryLabel="새로 만들기"
@@ -133,6 +143,7 @@ export function MyMapPage() {
       return;
     }
     if (await copyText(shareUrl)) {
+      track("share_link_share", { method: "copy" });
       setMenuOpen(false);
       show("공유 링크 복사 완료", { done: true });
     } else { // 복사가 막힌 인앱 브라우저: 링크 박스를 길게 눌러 복사하는 시트로
@@ -162,7 +173,10 @@ export function MyMapPage() {
   };
   const closeRenewed = (saved?: ManageLinkSaved) => {
     setRenewedUrl(null);
-    if (saved === "copied") show("관리 링크 복사 완료", { done: true });
+    if (saved === "copied") {
+      track("manage_link_copy", { method: "copy" });
+      show("관리 링크 복사 완료", { done: true });
+    }
   };
   const seasonEndOpen = status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
   const closeSeasonEnd = () => {

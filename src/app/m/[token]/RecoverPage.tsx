@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
 import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
@@ -26,8 +27,14 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
   const run = useCallback((t: string) => {
     lastToken.current = t;
     mutate(t, {
-      onSuccess: () => router.replace("/map?recovered=1"),
-      onError: (e) => setView(isUnusableLink(e) ? "unusable" : "failed"),
+      onSuccess: () => {
+        track("manage_recover", { ok: true });
+        router.replace("/map?recovered=1");
+      },
+      onError: (e) => {
+        track("manage_recover", { ok: false });
+        setView(isUnusableLink(e) ? "unusable" : "failed");
+      },
     });
   }, [mutate, router]);
 

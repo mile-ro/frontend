@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
+import { sidoOf } from "@/analytics/events";
 import { saveRecent } from "@/entities/sigungu/lib/recent";
 import { useMe } from "@/entities/user/api";
 import { createMapErrorMessage, useCreateMap } from "@/features/onboarding/api/use-create-map";
@@ -44,6 +46,7 @@ export function StartFlow() {
           try {
             await create.mutateAsync({ name, sigunguCode });
             saveRecent(sigunguCode);
+            track("map_create_done", { sido: sidoOf(sigunguCode) });
             router.replace("/map?new=1");
           } catch (e) {
             busy.current = false;
@@ -61,6 +64,7 @@ export function StartFlow() {
       onNameChange={setName}
       onNext={(value) => {
         setName(value);
+        track("map_create_start");
         setStep("location");
       }}
       onBack={() => (window.history.length > 1 ? router.back() : router.replace("/"))}
