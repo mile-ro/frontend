@@ -20,7 +20,7 @@ const eslintConfig = defineConfig([
   { files: ["src/seasons/**", "src/analytics/**"], rules: restrict(["@/features/*", "@/app/*"]) },
   // feature 끼리는 서로 import 금지 (같은 feature 내부는 상대경로). 공유가 필요하면 shared/entities 로 내린다
   { files: ["src/features/**"], rules: restrict(["@/app/*", "@/features/*"]) },
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
 ]);
 
 export default eslintConfig;

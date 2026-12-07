@@ -13,6 +13,9 @@ const nextConfig: NextConfig = {
   // blue → green 전환 직후 옛 버전 탭이 새 서버에 붙으면 하드 리로드로 자산 불일치를 막는다
   deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
   poweredByHeader: false,
+  // e2e 전용: 시나리오별 dev 서버를 한 폴더에서 동시에 띄우려고 빌드 폴더와 tsconfig(Next 가 자동 수정함)를 나눠요. playwright.config.ts 참고
+  distDir: process.env.NEXT_DIST_DIR || undefined,
+  typescript: process.env.NEXT_TSCONFIG ? { tsconfigPath: process.env.NEXT_TSCONFIG } : undefined,
   async rewrites() {
     // 로컬 개발에서만: Caddy 대신 /api/* 를 백엔드로. 운영에선 Caddy 가 먼저 가로채 여기까지 오지 않는다
     if (process.env.NODE_ENV !== "development") return [];
