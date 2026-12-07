@@ -7,7 +7,7 @@
 #   ECR_REPOSITORY           hanmadi-frontend
 #   DEV_INSTANCE_ID          개발 EC2 인스턴스 ID
 #   DEV_INFRA_DIR            개발 EC2 안 infra 레포 위치
-#   NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_KAKAO_JS_KEY (모두 공개 값, 빌드할 때 번들에 박힘)
+#   NEXT_PUBLIC_SITE_URL, NEXT_PUBLIC_GA_ID, NEXT_PUBLIC_KAKAO_JS_KEY, NEXT_PUBLIC_MAP_TILES_URL (모두 공개 값, 빌드할 때 번들에 박힘)
 name: deploy-dev
 
 on:
@@ -49,6 +49,7 @@ jobs:
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
           NEXT_PUBLIC_GA_ID: ${{ vars.NEXT_PUBLIC_GA_ID }}
           NEXT_PUBLIC_KAKAO_JS_KEY: ${{ vars.NEXT_PUBLIC_KAKAO_JS_KEY }}
+          NEXT_PUBLIC_MAP_TILES_URL: ${{ vars.NEXT_PUBLIC_MAP_TILES_URL }}
         run: |
           TAG=${GITHUB_SHA::7}
           # ECR은 태그를 덮어쓸 수 없다(IMMUTABLE). 같은 커밋으로 다시 돌리면(Re-run, workflow_dispatch)
@@ -65,6 +66,7 @@ jobs:
               --build-arg NEXT_PUBLIC_SITE_URL \
               --build-arg NEXT_PUBLIC_GA_ID \
               --build-arg NEXT_PUBLIC_KAKAO_JS_KEY \
+              --build-arg NEXT_PUBLIC_MAP_TILES_URL \
               .
             docker push "$REGISTRY/$REPOSITORY:$TAG"
           fi
