@@ -19,15 +19,17 @@ const layoutKey = (l: PhotoLayout | null | undefined) => (l ? `${l.x},${l.y},${l
  * - 바뀐 칸만 보내고, 바뀐 게 없으면 보내지 않아요. 저장하면 초안 캐시도 바꿔서, 나갔다 다시 들어와도 그대로 보여요
  * flush(): 「다 썼어요」에서 기다렸다가 다음 단계로 가요(실패하면 던져요)
  */
-export function useAutosaveLetter(milemapId: string, letter: Letter | undefined, draft: Draft) {
+export function useAutosaveLetter(milemapId: string, letter: Letter | undefined, draft: Draft, onError?: (e: unknown) => void) {
   const qc = useQueryClient();
   const letterId = letter?.letterId;
   const savedContent = letter ? letter.content ?? "" : undefined;
   const savedLayout = layoutKey(letter?.photo?.layout);
   const latest = useRef({ letterId, ...draft });
+  const onErrorRef = useRef(onError); // 입력 중 저장이 실패하면 알려 줘요(쿠키 소실 · 닫힘 · 봉인)
   const lastSaved = useRef({ content: savedContent, layout: savedLayout });
   useEffect(() => {
     latest.current = { letterId, ...draft };
+    onErrorRef.current = onError;
   });
   useEffect(() => {
     lastSaved.current = { content: savedContent, layout: savedLayout }; // 서버에 있는 값 (처음 받았을 때 · 사진을 붙이거나 뺐을 때)
@@ -55,7 +57,7 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     const changed = content !== lastSaved.current.content
       || (photoLayout !== null && layoutKey(photoLayout) !== lastSaved.current.layout);
     if (letterId === undefined || !changed) return;
-    const timer = setTimeout(() => save().catch(() => {}), DELAY_MS); // 실패하면 다음 입력이나 떠날 때 다시 보내요
+    const timer = setTimeout(() => save().catch((e) => onErrorRef.current?.(e)), DELAY_MS); // 그 밖의 실패는 다음 입력이나 떠날 때 다시 보내요
     return () => clearTimeout(timer);
   }, [letterId, draftKey, save]);
 
