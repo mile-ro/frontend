@@ -3,13 +3,15 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { canShareFile, drawArrivalCard } from "@/shared/lib/story-card";
-import { Button, ScreenLayout, TopBar } from "@/shared/ui";
+import { Button, CaptureView, ScreenLayout, TopBar } from "@/shared/ui";
 import styles from "./StoryShareScreen.module.css";
 
 /**
  * C06-s 스토리에 자랑하기 (Figma v3.3 3293:51364). 「편지 N통」 카드만 넣고 편지 내용은 넣지 않아요.
- * - 카드는 <img> 로 띄워서 길게 눌러 저장이 늘 돼요 (인앱 브라우저는 다운로드가 막혀요)
- * - 「이미지 저장」: 파일 공유가 되면 공유창(사진 저장 · 인스타), 안 되면 내려받기
+ * C03-s 스토리에 올리기와 같은 방식이에요 (features/share-link)
+ * - 파일 공유가 되는 브라우저: 「인스타 스토리에 올리기」 한 번에 링크 복사 + 카드 공유창
+ * - 안 되는 브라우저(안드로이드 인스타 인앱): 공유창 · 내려받기 · 길게 눌러 저장이 모두 안 돼서(12/7 갤럭시)
+ *   「크게 보기」로 카드를 화면 가득 띄우고 캡처하게 해요. 열 때 링크도 복사해 둬요
  * - 「링크 복사」: 복사 · 토스트는 화면(app)이 정해요
  */
 export function StoryShareScreen({ name, count, onClose, onCopyLink, children }: {
@@ -40,15 +42,18 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
     };
   }, [name, count]);
 
-  const save = () => {
+  const [full, setFull] = useState(false); // 캡처용 크게 보기
+  const canShare = !!card && canShareFile(card.file);
+  // 링크를 먼저 복사해 두고 카드 공유창을 연다. 스토리에 카드를 깔고 링크 스티커에 붙여 넣기만 하면 돼요
+  const shareToStory = () => {
     if (!card) return;
-    if (canShareFile(card.file)) {
-      navigator.share({ files: [card.file] }).then(() => track("story_share", { method: "story_card" })).catch(() => {}); // 공유창을 닫아도 그대로
-      return;
-    }
-    const a = Object.assign(document.createElement("a"), { href: card.url, download: card.file.name });
-    a.click();
-    track("story_share", { method: "story_card" });
+    onCopyLink();
+    navigator.share({ files: [card.file] }).then(() => track("story_share", { method: "story_card" })).catch(() => {}); // 공유창을 닫아도 그대로
+  };
+  const showFull = () => {
+    onCopyLink();
+    setFull(true);
+    track("story_share", { method: "story_capture" });
   };
 
   return (
@@ -57,18 +62,28 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
       title={<h1 className={styles.title}>스토리에 자랑하기</h1>}
       cta={
         <>
-          <p className={styles.hint}>길게 눌러도 저장돼요</p>
-          <Button onClick={save} disabled={!card}>이미지 저장</Button>
+          <p className={styles.hint}>{canShare ? "링크가 복사되고 공유창이 열려요" : "카드를 크게 띄워 캡처해 스토리에 올려요"}</p>
+          {canShare
+            ? <Button onClick={shareToStory}>인스타 스토리에 올리기</Button>
+            : <Button onClick={showFull} disabled={!card}>크게 보기</Button>}
           <Button variant="text" onClick={onCopyLink}>링크 복사</Button>
         </>
       }
     >
       <div ref={box} className={styles.card}>
-        {/* blob 주소라 next/image 최적화를 거치지 않아요. 길게 눌러 저장할 수 있게 <img> 그대로 */}
+        {/* blob 주소라 next/image 최적화를 거치지 않아요 */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card && <img src={card.url} alt={`편지 ${count}통, ${name}의 마일맵에 도착했어요`} />}
       </div>
       {children}
+      {full && card && (
+        <CaptureView
+          src={card.url}
+          alt={`편지 ${count}통, ${name}의 마일맵에 도착했어요`}
+          hint="링크 복사 완료 · 화면을 캡처해 주세요 · 누르면 닫혀요"
+          onClose={() => setFull(false)}
+        />
+      )}
     </ScreenLayout>
   );
 }
