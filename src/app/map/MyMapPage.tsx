@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
-import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import type { MapPin } from "@/entities/christmas-map/model";
 import { useMe } from "@/entities/user/api";
@@ -61,6 +61,7 @@ export function MyMapPage() {
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
+  useRefetchAtOpen(me.data?.milemapId ?? null, status, untilOpen);
   const [seasonEndClosed, setSeasonEndClosed] = useState(false);
   // 12/25 이후 /map/open 으로 보낼지. 편지가 있으면 다 열 때까지 C05, 0통 · 다 읽음은 한 번 본 뒤로는 지도
   const toOpen = Boolean(map.data) && (

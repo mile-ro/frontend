@@ -3,7 +3,7 @@
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
-import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { useMe } from "@/entities/user/api";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
@@ -26,6 +26,7 @@ export function VisitorMapPage() {
   const me = useMe();
   const start = useStartSession();
   const untilOpen = useUntilOpen();
+  useRefetchAtOpen(mapId, map.data?.status, untilOpen);
   const { toast, show } = useToast("night"); // 밤 지도 위라 어두운 토스트 (light 는 글자가 흰색이 돼 안 보여요)
   const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
   const [writing, setWriting] = useState(false);
