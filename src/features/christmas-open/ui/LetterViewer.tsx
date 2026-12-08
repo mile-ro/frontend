@@ -122,6 +122,8 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
   };
 
   return (
+    // 밀기는 편지 위뿐 아니라 화면 어디서든 받아요(편지가 작아도 쉽게 넘기도록). 넘기기 탭 자리는 편지 쪽에만 둬요
+    <div className={styles.area} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { start.current = null; follow(0); }}>
     <ScreenLayout
       top={
         <div className={styles.top}>
@@ -137,7 +139,7 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
       }
       cta={<p className={styles.hint}>{index + 1 === letterIds.length ? "마지막 편지예요. 한 번 더 넘기면 다 읽어요" : "스와이프로 넘겨보세요"}</p>}
     >
-      <div className={styles.stage} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { start.current = null; follow(0); }}>
+      <div className={styles.stage}>
         <button type="button" className={styles.prevZone} onClick={tap(prev)} aria-label="이전 편지" disabled={index === 0} />
         <button type="button" className={styles.nextZone} onClick={() => tap(next)()} disabled={finishing} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div ref={drag}>
@@ -148,6 +150,7 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
       </div>
       {toast}
     </ScreenLayout>
+    </div>
   );
 }
 

@@ -7,8 +7,11 @@
 .count { font-size: 16px; font-weight: 500; line-height: 24px; letter-spacing: -0.005em; color: var(--text); font-variant-numeric: tabular-nums; }
 .total { color: var(--text-faint); }
 
+/* 밀기를 받는 화면 전체. 가로 밀기는 우리가 받고 세로 스크롤만 브라우저에 맡겨요 */
+.area { min-height: 100dvh; touch-action: pan-y; }
+
 /* 편지 자리: 위 바(32) + body 여백(28) 아래 71 → 상태 바 아래 131 (Figma 179 - 48) */
-.stage { position: relative; margin-top: 71px; touch-action: pan-y; } /* 가로 밀기는 우리가 받고 세로 스크롤만 브라우저에 맡겨요 */
+.stage { position: relative; margin-top: 71px; }
 .prevZone, .nextZone { position: absolute; top: 0; bottom: 0; z-index: 1; width: 50%; background: none; }
 .prevZone { left: 0; }
 .nextZone { right: 0; }
