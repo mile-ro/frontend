@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LETTER_MAX_LENGTH } from "@/entities/letter/model";
 import { Button, Icon, ScreenLayout, TopBar } from "@/shared/ui";
+import type { SaveStatus } from "../lib/save-status";
 import styles from "./LetterComposeStep.module.css";
 
 /**
@@ -12,7 +13,7 @@ import styles from "./LetterComposeStep.module.css";
  * - 사진 칸은 photo 슬롯으로 받아요 (LetterPhoto)
  */
 export function LetterComposeStep({
-  to, nickname, content, onContentChange, onReroll, rerolling, photo, notice, onBack, onDone, doneBlocked, toast,
+  to, nickname, content, onContentChange, onReroll, rerolling, photo, notice, onBack, onDone, doneBlocked, saveStatus, onRetrySave, toast,
 }: {
   to: string;
   nickname: string;
@@ -25,6 +26,8 @@ export function LetterComposeStep({
   onBack: () => void;
   onDone: () => void;
   doneBlocked: boolean; // 본문이 비었으면 누를 때 토스트로 이유를 알려요
+  saveStatus: SaveStatus; // 임시저장 표시: 저장됨 · 저장 중 · 저장 실패(다시 시도)
+  onRetrySave: () => void;
   toast: ReactNode;
 }) {
   const area = useRef<HTMLTextAreaElement>(null);
@@ -75,6 +78,15 @@ export function LetterComposeStep({
       </article>
       <div className={styles.meta}>
         <p className={styles.count} aria-live="polite">{content.length} / {LETTER_MAX_LENGTH}</p>
+        <p className={styles.save} data-status={saveStatus} role="status">
+          {saveStatus === "saving" && "저장 중…"}
+          {saveStatus === "saved" && "저장됨"}
+          {saveStatus === "error" && (
+            <>
+              저장하지 못했어요 <button type="button" onClick={onRetrySave}>다시 시도</button>
+            </>
+          )}
+        </p>
         {notice && <p className={styles.notice}>{notice}</p>}
       </div>
     </ScreenLayout>

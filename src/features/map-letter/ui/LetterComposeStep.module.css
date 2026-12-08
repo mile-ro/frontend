@@ -34,3 +34,8 @@
 .meta { display: flex; flex-direction: column; gap: 4px; margin-top: 24px; font-size: 12px; line-height: 17px; color: var(--text-faint); }
 .count { font-variant-numeric: tabular-nums; }
 .notice { color: var(--text-sub); }
+
+/* 임시저장 표시: 비어 있을 때도 자리는 유지해서 줄이 출렁이지 않게 */
+.save { min-height: 17px; }
+.save[data-status="error"] { color: var(--text); font-weight: 600; }
+.save button { margin-left: 4px; text-decoration: underline; color: inherit; font-weight: 600; }

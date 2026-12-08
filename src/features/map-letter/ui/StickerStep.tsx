@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import styles from "./StickerStep.module.css";
 
@@ -40,22 +40,7 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
   );
   const repick = () => input.current?.click();
 
-  if (state.kind === "making") {
-    return (
-      <ScreenLayout
-        top={<TopBar onBack={onBack} />}
-        title={<ScreenTitle center sub="보통 2~3초면 끝나요">배경을 지우고 있어요</ScreenTitle>}
-        cta={<Button variant="text" onClick={onBack}>취소</Button>}
-      >
-        <div className={styles.scanBox} role="status" aria-label="배경을 지우는 중">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={state.photoUrl} alt="" draggable={false} />
-          <span className={styles.scan} aria-hidden />
-        </div>
-        <div className={styles.dots} aria-hidden><i /><i /><i /></div>
-      </ScreenLayout>
-    );
-  }
+  if (state.kind === "making") return <Making photoUrl={state.photoUrl} onBack={onBack} onUseDefault={onUseDefault} toast={toast} />;
 
   if (state.kind === "failed") {
     return (
@@ -101,6 +86,36 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className={styles.sticker} src={state.stickerUrl} alt="내 사진 스티커" draggable={false} />
+    </ScreenLayout>
+  );
+}
+
+const SLOW_MS = 8000; // 보통 2~3초. 이보다 걸리면 기다리지 말고 기본 스티커로 갈 수 있게 해요
+
+function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; onBack: () => void; onUseDefault: () => void; toast: ReactNode }) {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(t);
+  }, []);
+  return (
+    <ScreenLayout
+      top={<TopBar onBack={onBack} />}
+      title={<ScreenTitle center sub={slow ? "오래 걸리면 기본 스티커로 해도 괜찮아요" : "보통 2~3초면 끝나요"}>배경을 지우고 있어요</ScreenTitle>}
+      cta={
+        <>
+          {toast}
+          {slow && <Button variant="secondary" onClick={onUseDefault}>기본 스티커로 할게요</Button>}
+          <Button variant="text" onClick={onBack}>취소</Button>
+        </>
+      }
+    >
+      <div className={styles.scanBox} role="status" aria-label="배경을 지우는 중">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photoUrl} alt="" draggable={false} />
+        <span className={styles.scan} aria-hidden />
+      </div>
+      <div className={styles.dots} aria-hidden><i /><i /><i /></div>
     </ScreenLayout>
   );
 }

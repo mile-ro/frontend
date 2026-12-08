@@ -75,3 +75,10 @@ export async function segmentSubject(image: HTMLCanvasElement): Promise<{ data: 
     result.close();
   }
 }
+
+/** A03 에 들어오면 미리 받아 둬요(엔진 + 모델 약 6MB). 데이터 절약 모드 · 실패는 조용히 넘기고, 진짜 만들 때 다시 시도해요 */
+export function preloadSegmenter() {
+  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+  if (conn?.saveData) return;
+  getSegmenter().catch(() => {});
+}

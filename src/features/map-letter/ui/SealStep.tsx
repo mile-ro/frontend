@@ -1,15 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
+import { envelopeArt } from "@/seasons/christmas/objects";
+import { Button, RemoteImage, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import styles from "./SealStep.module.css";
 
 /**
  * A08 봉인 확인 (Figma v3.3 3293:50960). 화면만 그려요. 봉인 요청은 app/c/[mapId]/write 에서 해요.
- * - 편지가 봉투에 들어가기 직전 장면. 3D 봉투 그림이 아직 없어서 Figma 처럼 빈 자리(점선, 300×180)로 둬요
+ * - 편지가 봉투에 들어가기 직전 장면. 고른 오브제 그림(사진 스티커면 스티커)을 300×180 자리에 보여 줘요(envelopeArt)
  * - 봉인 = 전송이고 12/25 0시 전까지 아무도 못 열어요
  */
-export function SealStep({ onBack, onSeal, sealing, toast }: {
+export function SealStep({ design, stickerUrl, onStickerExpired, onBack, onSeal, sealing, toast }: {
+  design?: string | null; // 고른 오브제 값(envelopeDesign). 없으면 기본 봉투
+  stickerUrl?: string | null; // 사진 스티커 주소(envelopeImageUrl). design 이 PHOTO 일 때만 써요
+  onStickerExpired?: () => void; // 서버 스티커 주소(5분 유효)가 깨졌을 때 새 주소 받기
   onBack: () => void; // 뒤로 · 「다시 볼게요」 → A07
   onSeal: () => void;
   sealing: boolean;
@@ -29,8 +33,10 @@ export function SealStep({ onBack, onSeal, sealing, toast }: {
         </>
       }
     >
-      <div className={styles.scene} aria-hidden>
-        <span className={styles.envelope} />
+      <div className={styles.scene} data-sealing={sealing || undefined} aria-hidden>
+        <span className={styles.envelope}>
+          <RemoteImage src={envelopeArt(design, stickerUrl)} alt="" draggable={false} onExpired={onStickerExpired} />
+        </span>
       </div>
     </ScreenLayout>
   );
