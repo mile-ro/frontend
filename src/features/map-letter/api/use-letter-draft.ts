@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { letterDraftSchema, letterSchema, nicknameSchema, type Letter } from "@/entities/letter/model";
-import { api, isApiError } from "@/shared/api/http";
+import { api, ApiError, isApiError } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
 
@@ -59,11 +59,16 @@ export function useRefreshDraftImages(milemapId: string) {
   };
 }
 
-/** 「다시 뽑기」: 지금과 다른 이름을 받아요. 서버에 바로 저장돼요 */
+/** 「다시 뽑기」: 지금과 다른 이름을 받아요. 서버에 바로 저장돼요. 봉인한 뒤에는 서버가 막지 않아서 여기서 막아요 */
 export function useRerollNickname(milemapId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (letterId: number) => api.post(endpoints.letterNickname(letterId), undefined, nicknameSchema),
+    mutationFn: async (letterId: number) => {
+      if (qc.getQueryData<Letter>(queryKeys.letterDraft(milemapId))?.status === "SEALED") {
+        throw new ApiError(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
+      }
+      return api.post(endpoints.letterNickname(letterId), undefined, nicknameSchema);
+    },
     onSuccess: ({ senderNickname }) =>
       qc.setQueryData<Letter>(queryKeys.letterDraft(milemapId), (old) => old && { ...old, senderNickname }),
   });
