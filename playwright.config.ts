@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { servers } from "./e2e/servers";
 
 /**
- * 실행: npm run e2e            (dev 서버 7개를 포트 3201~3207 에 띄우고 끝나면 내려요)
+ * 실행: npm run e2e            (dev 서버 8개를 포트 3201~3208 에 띄우고 끝나면 내려요)
  *       E2E_REUSE=1 npm run e2e  (이미 떠 있는 서버를 재사용: 반복 실행이 빨라요)
  * 서버 · 시나리오 env 는 e2e/servers.ts. 브라우저는 처음 한 번 npx playwright install chromium
  */
@@ -50,7 +50,7 @@ export default defineConfig({
     command: `npx next dev -p ${port}`,
     url: `http://localhost:${port}`,
     reuseExistingServer: Boolean(process.env.E2E_REUSE),
-    timeout: 420_000, // 서버 7개를 한 번에 띄우면 느린 머신에서 3분을 넘겨요
+    timeout: 420_000, // 서버 8개를 한 번에 띄우면 느린 머신에서 3분을 넘겨요
     gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
     env: {
       NEXT_PUBLIC_API_MOCK: "1",

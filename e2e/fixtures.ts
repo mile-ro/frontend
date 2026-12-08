@@ -90,8 +90,13 @@ export const test = base.extend({
 });
 export { expect };
 
+/** 호출 횟수. 목업의 http://mock.local 이 바뀌면 기록이 늘 비어서 toBe(0) 검사가 헛통과하니, 기록이 하나도 없으면 던져요 */
 export const calls = (page: Page, re: RegExp) =>
-  page.evaluate((src) => (window as unknown as Hooks).__calls.filter((p) => new RegExp(src).test(p)).length, re.source);
+  page.evaluate((src) => {
+    const all = (window as unknown as Hooks).__calls;
+    if (all.length === 0) throw new Error("목업 호출 기록이 비었어요. src/shared/api/mock/index.ts 의 mock.local 이 바뀌었는지 확인하세요");
+    return all.filter((p) => new RegExp(src).test(p)).length;
+  }, re.source);
 
 export const failNext = (page: Page, re: RegExp, n = 1) =>
   page.evaluate(([src, count]) => { (window as unknown as Hooks).__fail.push({ re: src as string, n: count as number }); }, [re.source, n]);

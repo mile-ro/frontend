@@ -23,22 +23,24 @@ test.describe("오픈 직전(NOW=12/24 23:59:55)", () => {
   });
 });
 
-test.describe("쓰는 중에 오픈(NOW=12/24 23:59:50)", () => {
+test.describe("쓰는 중에 오픈(NOW=12/24 23:59:30)", () => {
   test.use({ baseURL: url("nearOpenWriting") });
 
   test("3. 쓰던 중 0시가 지나면 토스트 뒤 C01 로 돌아가요", async ({ page }) => {
+    test.setTimeout(90_000); // 30초 전에서 시작해요
     const body = await startWriting(page);
     await body.fill("쓰는 중에 열려 버렸어요");
-    await expect(page.getByText("받는 시간이 끝났어요")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("받는 시간이 끝났어요")).toBeVisible({ timeout: 45_000 });
     await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
     await expect(page.getByText("편지를 받는 시간이")).toBeVisible();
   });
 
   test("3b. 이미 봉인한 사람(C04)은 오픈이 지나도 그대로 남아요", async ({ page }) => {
+    test.setTimeout(90_000);
     await writeToSealStep(page);
     await page.getByRole("button", { name: "봉인하기" }).click();
     await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
-    await page.waitForTimeout(16_000); // 시작한 지 15초 안에 봉인했으니 이제 0시가 지났어요
+    await page.waitForTimeout(31_000); // 시작한 지 30초 안에 봉인했으니 이제 0시가 지났어요
     await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
     await expect(page.getByText("받는 시간이 끝났어요")).toBeHidden();
     await expect(page).toHaveURL(/\/write$/);

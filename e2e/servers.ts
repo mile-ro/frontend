@@ -15,8 +15,8 @@ export const servers = {
   nearOpen: { port: 3204, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-24T23:59:55+09:00" } },
   /** 오픈 이후(12/25 09:00) */
   afterOpen: { port: 3205, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-25T09:00:00+09:00" } },
-  /** 오픈 15초 전: 쓰던 중에 넘어가는 시나리오 (작성 화면 진입 + 입력 + 봉인까지 갈 시간) */
-  nearOpenWriting: { port: 3206, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-24T23:59:45+09:00" } },
+  /** 오픈 30초 전: 쓰던 중에 넘어가는 시나리오 (작성 화면 진입 + 입력 + 봉인까지 갈 시간. 느린 환경에서도 봉인이 0시 전에 끝나게 넉넉히 둬요) */
+  nearOpenWriting: { port: 3206, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-24T23:59:30+09:00" } },
   /** GA 켜짐(가짜 id). e2e/analytics.spec.ts 에서 gtag 호출 인자를 검사해요 */
   analytics: { port: 3208, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_GA_ID: "G-E2ETEST01" } },
   newUser: { port: 3207, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "new-user" } },
