@@ -35,7 +35,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
  * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
  * - 유저 아이콘 → 메뉴(C03-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(C03-n) → 새 링크는 C00 시트(renewed)로
- * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요 (같은 구 편지는 같이 넘겨요)
+ * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요
  * - 세션 · 마일맵이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
  */
 export function MyMapPage() {

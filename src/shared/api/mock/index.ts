@@ -243,6 +243,11 @@ export async function mockFetch(method: string, path: string, body: unknown): Pr
 /** 사진 올리기 2단계 목업. mock-s3:// 주소만 받아요. 성공하면 true */
 export async function mockUpload(uploadUrl: string, file: Blob): Promise<boolean> {
   await new Promise((r) => setTimeout(r, DELAY_MS));
+  const failLeft = (globalThis as { __mockUploadFail?: number }).__mockUploadFail; // e2e 개발용: 남은 횟수만큼 403(UPLOAD_FAILED)
+  if (typeof failLeft === "number" && failLeft > 0) {
+    (globalThis as { __mockUploadFail?: number }).__mockUploadFail = failLeft - 1;
+    return false;
+  }
   if (!uploadUrl.startsWith("mock-s3://") || file.size === 0) return false;
   uploaded.add(uploadUrl.slice("mock-s3://".length));
   return true;

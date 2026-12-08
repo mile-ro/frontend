@@ -56,7 +56,9 @@ export function searchSigungu(query: string, limit = 20): Sigungu[] {
   return SIGUNGU.filter((s) => words.every((w) => haystack.get(s.code)!.includes(w))).slice(0, limit);
 }
 
-/** 기기 안에서 가장 가까운 시군구. 좌표는 서버로 보내지 않아요 */
+const NEAREST_MAX_KM = 100; // 해외 접속이면 엉뚱한 시군구가 골라지지 않게 이보다 멀면 실패예요
+
+/** 기기 안에서 가장 가까운 시군구. 좌표는 서버로 보내지 않아요. NEAREST_MAX_KM 밖이면 던져요(위치 실패와 같은 처리) */
 export function nearestSigungu(latitude: number, longitude: number): Sigungu {
   const rad = Math.PI / 180;
   const cos = Math.cos(latitude * rad);
@@ -68,5 +70,6 @@ export function nearestSigungu(latitude: number, longitude: number): Sigungu {
     const d = dx * dx + dy * dy;
     if (d < bestD) [best, bestD] = [s, d];
   }
+  if (Math.sqrt(bestD) * 111.32 > NEAREST_MAX_KM) throw new Error("OUT_OF_RANGE"); // 위도 1° ≈ 111km
   return best;
 }

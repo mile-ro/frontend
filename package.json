@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
-    "sync:sigungu": "node scripts/sync-sigungu.mjs"
+    "sync:sigungu": "node scripts/sync-sigungu.mjs",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "1.3.0",
@@ -21,6 +22,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

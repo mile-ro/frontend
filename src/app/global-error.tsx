@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { reloadOnceIfChunkError } from "@/shared/lib/chunk-reload";
+import { reloadOnceIfChunkError, retryOrReload } from "@/shared/lib/chunk-reload";
 
 /**
  * 루트 layout 이 실패했을 때 layout 을 대신해요. 전역 CSS(globals.css · 토큰)가 안 실려서 자체 html/body 와 인라인 스타일을 써요.
@@ -20,7 +20,7 @@ export default function GlobalError({ error, retry }: { error: unknown; retry: (
           <p style={{ margin: 0, color: "#5e6964" }}>잠시 후 다시 시도해 주세요.</p>
           <button
             type="button"
-            onClick={() => retry()}
+            onClick={() => retryOrReload(error, retry)}
             style={{ height: 54, border: 0, borderRadius: 999, background: "#1f4a3a", color: "#fff", fontSize: 16, fontWeight: 600 }}
           >
             다시 시도

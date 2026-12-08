@@ -23,6 +23,7 @@ export function StartFlow() {
   const me = useMe();
   const create = useCreateMap();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
+  const started = useRef(false); // 뒤로 갔다 다시 「다음」을 눌러도 시작은 한 번만 세요
   const [step, setStep] = useState<Step>("name");
   const [name, setName] = useState("");
   const [code, setCode] = useState<string | null>(null);
@@ -32,6 +33,13 @@ export function StartFlow() {
     if (hasMap && !create.isSuccess) router.replace("/map");
   }, [hasMap, create.isSuccess, router]);
 
+  // 단계마다 history 한 칸: 안드로이드 뒤로 키가 A07 에서 A02 로 돌아오게 해요
+  useEffect(() => {
+    const sync = () => setStep(window.history.state?.startStep === "location" ? "location" : "name");
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
   if (step === "location") {
     return (
       <MapLocationStep
@@ -39,7 +47,7 @@ export function StartFlow() {
         code={code}
         onCodeChange={setCode}
         creating={create.isPending}
-        onBack={() => setStep("name")}
+        onBack={() => window.history.back()}
         onCreate={async (sigunguCode, showError) => {
           if (busy.current) return;
           busy.current = true;
@@ -64,7 +72,9 @@ export function StartFlow() {
       onNameChange={setName}
       onNext={(value) => {
         setName(value);
-        track("map_create_start");
+        if (!started.current) track("map_create_start");
+        started.current = true;
+        window.history.pushState({ startStep: "location" }, "");
         setStep("location");
       }}
       onBack={() => (window.history.length > 1 ? router.back() : router.replace("/"))}

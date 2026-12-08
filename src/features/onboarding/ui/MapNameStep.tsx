@@ -1,6 +1,7 @@
 "use client";
 
 import { useId } from "react";
+import Link from "next/link";
 import { MonoMapBackdrop } from "@/entities/christmas-map/ui/MonoMapBackdrop";
 import { Button, ScreenLayout, ScreenTitle, TextField, TopBar, useToast } from "@/shared/ui";
 import { checkMapName, MAP_NAME_MAX, mapNameMessage } from "../lib/map-name";
@@ -49,9 +50,11 @@ export function MapNameStep({ name, onNameChange, onNext, onBack }: {
           onChange={(e) => onNameChange(e.target.value)}
           placeholder="산타"
           maxLength={MAP_NAME_MAX}
+          hint={`${name.length}/${MAP_NAME_MAX}`}
           autoComplete="nickname"
           enterKeyHint="next"
         />
+        <Link href="/map" className={styles.exists}>이미 마일맵이 있어요</Link>
       </form>
     </ScreenLayout>
   );

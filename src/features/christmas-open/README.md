@@ -9,7 +9,7 @@
 - **C06** (`ui/LetterViewer`): 「3 / 12」, 편지지에 To. 주인 이름 · 「부산 해운대구에서」(Figma 대로 거리 없음) · 본문 · 사진 16:9 · From. 닉네임. 오른쪽 탭/왼쪽 스와이프 = 다음, 마지막에서 다음 → 마일맵을 다시 받아 C07. 「X」 → C05. 늘 첫 편지부터 보여요(핀에 열었는지 표시가 없어요). 편지지 모양은 C02 와 같지만 feature 끼리 import 못 해서 CSS 를 따로 둬요
 - **C06-s** (`ui/StoryShareScreen`): 「편지 N통 · ○○의 마일맵에 도착했어요 · milero.kr」 카드(1080×1920, `shared/lib/story-card` 의 `drawArrivalCard`). 편지 내용은 넣지 않아요. 파일 공유가 되면 「인스타 스토리에 올리기」(링크 복사 + 카드 공유창), 안 되면(안드로이드 인스타 인앱, 12/7 확인) 「크게 보기」로 화면 가득 띄워 캡처(`shared/ui/CaptureView`, C03-s와 같이 씀). 「링크 복사」는 마일로 메인 `/?from=story`(12/25 이후라 친구 공유 링크가 아니에요). 선물 3D 그림이 없어서 카드 가운데는 편지 오브제로 채워요
 - **C07**: "관리 링크 새로 받기"(→ manage-link C03-n → C00) / "내 마일맵으로". 이메일 입력 없음. 한 번만 보여요
-- **지도에서 다시 보기** (`ui/LetterPopup`, Figma 에 없음): 개봉 뒤(OPENED · CLOSED) `/map` 에서 핀을 누르면 그 편지를 지도 위 팝업으로. 같은 구에서 온 편지는 한 자리에 겹쳐서 「‹ 1 / N ›」 으로 같이 넘겨요. 편지지는 C06 과 같은 `ui/LetterPaper`
+- **지도에서 다시 보기** (`ui/LetterPopup`, Figma 에 없음): 개봉 뒤(OPENED · CLOSED) `/map` 에서 핀을 누르면 그 편지를 지도 위 팝업으로. 같은 구에서 온 편지도 지도에서 흩어 둬서(entities/christmas-map/lib/pins) 핀 하나에 편지 한 통이에요. 편지지는 C06 과 같은 `ui/LetterPaper`
 - **한 번만 보는 화면**: 0통 C05 · C07 · C08 은 본 기록을 localStorage(`shared/lib/seen-once`)에 남겨요. 다른 기기에서는 다시 떠요
 - **규칙**: 오픈 여부는 `serverNow()`로 판단, 본문 차단은 서버가 한다.
 - **폴더**: `api/` 개봉 편지, `ui/` 화면
