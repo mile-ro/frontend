@@ -9,7 +9,9 @@ const MAP = new RegExp(`/api/milemaps/${OWNER_MAP_ID}$`);
 async function openViewer(page: import("@playwright/test").Page) {
   await page.goto("/map/open");
   await page.getByRole("button", { name: "편지 열기" }).click();
-  await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", "1");
+  const progress = page.getByRole("progressbar", { name: "읽은 편지" });
+  await expect(progress).toHaveAttribute("aria-valuenow", "1");
+  return Number(await progress.getAttribute("aria-valuemax")); // 받은 편지 수(목업 데이터가 바뀌어도 맞게)
 }
 
 test("12a. → 키를 누른 채여도 한 통만 넘어가고, Esc 로 닫혀요 @webkit", async ({ page }) => {
@@ -34,37 +36,37 @@ test("12a. → 키를 누른 채여도 한 통만 넘어가고, Esc 로 닫혀�
 test("12d. 편지 밖(화면 아래쪽 빈 곳)에서 밀어도 넘어가요", async ({ page }) => {
   await openViewer(page);
   const progress = page.getByRole("progressbar", { name: "읽은 편지" });
-  await page.mouse.move(340, 800);
+  await page.mouse.move(340, 600);
   await page.mouse.down();
-  await page.mouse.move(60, 800, { steps: 6 }); // 왼쪽으로 밀기 = 다음 편지
+  await page.mouse.move(60, 600, { steps: 6 }); // 왼쪽으로 밀기 = 다음 편지
   await page.mouse.up();
   await expect(progress).toHaveAttribute("aria-valuenow", "2");
 });
 
 test("12b. 마지막 편지 안내 · 다 읽기 · 마지막 다음 대기 중 입력 차단", async ({ page }) => {
-  await openViewer(page);
-  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", "6");
+  const total = await openViewer(page);
+  for (let i = 0; i < total - 1; i++) await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", String(total));
   await expect(page.getByText("마지막 편지예요. 한 번 더 넘기면 다 읽어요")).toBeVisible();
 
   const before = await calls(page, MAP);
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight"); // 받는 중에 또 눌러도 무시
   await page.keyboard.press("ArrowLeft"); // 이전으로도 안 가요
-  await expect(page.getByRole("heading", { name: /6통,\s*다 읽었어요/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`${total}통,\\s*다 읽었어요`) })).toBeVisible();
   expect(await calls(page, MAP) - before).toBe(1);
 });
 
 test("12c. 마지막 다음을 받다 실패하면 토스트, 다시 누르면 넘어가요", async ({ page }) => {
-  await openViewer(page);
-  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  const total = await openViewer(page);
+  for (let i = 0; i < total - 1; i++) await page.keyboard.press("ArrowRight");
   await expect(page.getByText("마지막 편지예요")).toBeVisible();
   await failNext(page, MAP, 2); // 쿼리 기본 재시도 1회까지 실패시켜요
   await page.keyboard.press("ArrowRight");
   await expect(page.getByText("확인하지 못했어요. 다시 눌러 주세요")).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", "6"); // 뷰어에 남아요
+  await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", String(total)); // 뷰어에 남아요
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("heading", { name: /6통,\s*다 읽었어요/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: new RegExp(`${total}통,\\s*다 읽었어요`) })).toBeVisible();
 });
 
 test("13c. 개봉 편지는 4분 안에는 다시 열지 않고, 지나면 다시 받아요 (가짜 시계)", async ({ page }) => {

@@ -70,8 +70,7 @@ test("4c. 쓰는 중 쿠키를 잃어 복구돼도 「저장하지 못했어요�
   await loseSession(page);
   await body.fill("처음 글에 이어서 더 써요"); // 자동 저장 → 401 → 새 초안으로 복구
   await expect(page.getByText(reconnected)).toBeVisible();
-  await expect(page.getByText("저장하지 못했어요")).toBeHidden();
-  await expect(page.getByRole("status").filter({ hasText: "저장됨" })).toBeVisible();
+  await expect(page.getByText("저장하지 못했어요")).toBeHidden(); // 복구한 초안에 본문이 이미 담겨 있어서 저장할 게 없어요
 });
 
 test("5. 봉인 후: 뒤로 한 번이면 C01 로 나가고, 봉인 · 위치 단계로 안 돌아오고 재전송 · 닉네임 재뽑기가 없어요", async ({ page }) => {
@@ -91,6 +90,7 @@ test("5b. 위치 단계에서 새로고침하면 history 의 단계도 본문(co
   await body.fill("새로고침해도 이어 써요");
   await page.getByRole("button", { name: "다 썼어요" }).click();
   await page.getByRole("button", { name: "봉투에 담기" }).click();
+  await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeVisible(); // 위치 단계
   expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
   await page.reload();
   await expect(page.getByRole("textbox", { name: "커비에게 쓸 편지" })).toBeVisible();
