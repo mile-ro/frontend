@@ -70,8 +70,8 @@ export function WriteFlow() {
   const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
   const photoUrl = letter?.photo?.url ?? null;
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
-  const failRef = useRef<(e: unknown, fallback: string) => void>(() => {});
-  const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null }, (e) => failRef.current(e, ""));
+  const failRef = useRef<(e: unknown, fallback: string, retry?: undefined, usedId?: number) => void>(() => {});
+  const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null }, (e, usedId) => failRef.current(e, "", undefined, usedId));
   const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
   const saved = letter?.envelopeDesign;
   const choice: EnvelopeChoice =
@@ -116,14 +116,18 @@ export function WriteFlow() {
     if (kind !== "lost") return fallback ? show(fallback) : undefined;
     // 실패한 요청이 이전 초안(이미 복구돼 바뀜)으로 보낸 거면, 또 복구해서 새 초안을 버리지 않아요
     const cur = qc.getQueryData<Letter>(queryKeys.letterDraft(mapId))?.letterId;
-    if (usedId !== undefined && cur !== undefined && usedId !== cur) return;
-    const hadPhoto = Boolean(qc.getQueryData<Letter>(queryKeys.letterDraft(mapId))?.photo);
+    if (usedId !== undefined && cur !== undefined && usedId !== cur) {
+      if (typeof retry === "function") retry(cur); // 이미 새 초안이에요. 사용자가 다시 안 눌러도 같은 동작을 이어 해요
+      return;
+    }
+    const before = qc.getQueryData<Letter>(queryKeys.letterDraft(mapId));
+    const lost = [before?.photo && "사진", before?.envelopeDesign === PHOTO_DESIGN && "사진 스티커"].filter(Boolean);
     recoverRef.current ??= createLetterRecovery(qc, mapId, () => snap.current);
     recoverRef.current().then(
       (fresh) => {
         setPicked((p) => (p === PHOTO_DESIGN ? null : p)); // 새 초안에는 스티커가 없어요
         setMovedLayout(null);
-        const photoNote = hadPhoto ? " 사진은 다시 붙여 주세요" : "";
+        const photoNote = lost.length ? ` ${lost.join("과 ")}${lost.at(-1) === "사진" ? "은" : "는"} 다시 붙여 주세요` : "";
         show(`이어 쓸 수 있게 다시 연결했어요. 이름이 ${fresh.senderNickname}(으)로 바뀌었어요.${photoNote}${retry === "again" ? " 한 번 더 눌러 주세요" : ""}`);
         if (typeof retry === "function") retry(fresh.letterId);
       },
