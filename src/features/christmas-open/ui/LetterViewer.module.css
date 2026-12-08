@@ -1,11 +1,14 @@
 /* Figma v3.3 C06 (3293:51285). 375 기준, 상태 바(48) 아래부터 잰 값. 읽는 화면이라 눈은 없어요 */
 
 /* 위: 상태 바 아래 8 에 닫기(X) · 「3 / 12」 · 빈 자리 24 */
-.top { display: flex; align-items: center; justify-content: space-between; padding: 8px var(--gutter) 0; }
+.top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 8px var(--gutter) 0; }
 .close { display: grid; place-items: center; width: 24px; height: 24px; color: var(--text); }
 .spacer { width: 24px; }
 .count { font-size: 16px; font-weight: 500; line-height: 24px; letter-spacing: -0.005em; color: var(--text); font-variant-numeric: tabular-nums; }
 .total { color: var(--text-faint); }
+
+/* 밀기를 받는 화면 전체. 가로 밀기는 우리가 받고 세로 스크롤만 브라우저에 맡겨요 */
+.area { min-height: 100dvh; touch-action: pan-y; }
 
 /* 편지 자리: 위 바(32) + body 여백(28) 아래 71 → 상태 바 아래 131 (Figma 179 - 48) */
 .stage { position: relative; margin-top: 71px; }
@@ -24,3 +27,7 @@
 
 /* 아래 안내 (Figma Text 버튼 모양, 누르는 곳은 아니에요) */
 .hint { display: grid; place-items: center; height: 44px; font-size: 14px; line-height: 21px; letter-spacing: -0.003em; color: var(--text-sub); }
+
+/* 진행 막대: 위 바 맨 아래 2px */
+.bar { position: absolute; left: var(--gutter); right: var(--gutter); bottom: -8px; height: 2px; border-radius: 1px; background: var(--fill); }
+.bar > span { display: block; height: 100%; border-radius: 1px; background: var(--primary); transition: width 240ms ease-out; }

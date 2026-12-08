@@ -1,9 +1,16 @@
 /* Figma v3.3 A08 (3293:50960): 봉투 300×180 자리, 아래 버튼 두 개 나란히 */
 .scene { display: grid; place-items: center; margin-top: 96px; }
-.envelope {
-  width: 300px; max-width: 100%; height: 180px; border-radius: var(--r-card);
-  background: var(--slot); border: 1px dashed var(--slot-line);
-}
+.envelope { display: block; width: 300px; max-width: 100%; height: 180px; }
+.envelope img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
 
 .actions { display: flex; gap: 8px; width: 100%; }
 .actions > * { flex: 1; }
+
+/* 봉인 연출 (450ms): 봉투가 살짝 눌렸다 위로 날아가요. 모션 줄이기 설정이면 없음 */
+@media (prefers-reduced-motion: no-preference) {
+  .scene[data-sealing] .envelope { animation: seal 450ms ease-in forwards; }
+}
+@keyframes seal {
+  35% { transform: scale(0.94); }
+  100% { transform: translateY(-48px) scale(1.04); opacity: 0.2; }
+}

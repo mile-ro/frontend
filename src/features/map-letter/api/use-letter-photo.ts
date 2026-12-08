@@ -7,6 +7,7 @@ import { endpoints } from "@/shared/api/endpoints";
 import { api, isApiError, uploadToPresignedUrl } from "@/shared/api/http";
 import { queryKeys } from "@/shared/query/keys";
 import { ImageReadError, resizeImage } from "../lib/resize-image";
+import { retryOnce } from "../lib/retry-once";
 
 /**
  * C02 편지 사진 (1장, 선택). 서버 순서 3단계:
@@ -26,12 +27,16 @@ export function useLetterPhoto(milemapId: string) {
   const attach = useMutation({
     mutationFn: async ({ letterId, file }: { letterId: number; file: File }) => {
       const blob = await resizeImage(file);
-      const { uploadUrl, key } = await api.post(
-        endpoints.letterPhotoUploadUrl(letterId),
-        { purpose: "LETTER_PHOTO", contentType: blob.type, contentLength: blob.size },
-        photoUploadUrlSchema,
-      );
-      await uploadToPresignedUrl(uploadUrl, blob);
+      // PUT 이 403 이면 주소가 만료됐을 수 있어서(60초) 새 주소를 받아 한 번만 다시 올려요
+      const key = await retryOnce(async () => {
+        const { uploadUrl, key } = await api.post(
+          endpoints.letterPhotoUploadUrl(letterId),
+          { purpose: "LETTER_PHOTO", contentType: blob.type, contentLength: blob.size },
+          photoUploadUrlSchema,
+        );
+        await uploadToPresignedUrl(uploadUrl, blob);
+        return key;
+      }, (e) => isApiError(e, "UPLOAD_FAILED") && e.status === 403);
       await api.patch(endpoints.letter(letterId), { photoKey: key, photoLayout: DEFAULT_PHOTO_LAYOUT });
       return URL.createObjectURL(blob);
     },
@@ -49,5 +54,10 @@ export function useLetterPhoto(milemapId: string) {
 export function letterPhotoErrorMessage(e: unknown) {
   if (e instanceof ImageReadError) return "이 사진은 열 수 없어요. 다른 사진을 골라 주세요";
   if (isApiError(e, "NETWORK_ERROR")) return "인터넷 연결을 확인해 주세요";
+  if (isApiError(e, "PHOTO_TOO_LARGE")) return "사진이 너무 커요. 5MB 이하 사진을 골라 주세요";
+  if (isApiError(e, "UNSUPPORTED_CONTENT_TYPE")) return "이 사진 형식은 올릴 수 없어요. JPG · PNG · WebP 사진을 골라 주세요";
+  if (isApiError(e, "INVALID_CONTENT_LENGTH")) return "사진 크기를 확인하지 못했어요. 다른 사진을 골라 주세요";
+  if (isApiError(e, "PHOTO_NOT_UPLOADED")) return "사진이 올라가지 않았어요. 다시 골라 주세요";
+  if (isApiError(e, "PHOTO_MISMATCH")) return "올린 사진을 확인하지 못했어요. 다시 골라 주세요";
   return "사진을 붙이지 못했어요. 다시 골라 주세요";
 }

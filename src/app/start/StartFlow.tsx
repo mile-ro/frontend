@@ -33,6 +33,13 @@ export function StartFlow() {
     if (hasMap && !create.isSuccess) router.replace("/map");
   }, [hasMap, create.isSuccess, router]);
 
+  // 단계마다 history 한 칸: 안드로이드 뒤로 키가 A07 에서 A02 로 돌아오게 해요
+  useEffect(() => {
+    const sync = () => setStep(window.history.state?.startStep === "location" ? "location" : "name");
+    window.addEventListener("popstate", sync);
+    return () => window.removeEventListener("popstate", sync);
+  }, []);
+
   if (step === "location") {
     return (
       <MapLocationStep
@@ -40,7 +47,7 @@ export function StartFlow() {
         code={code}
         onCodeChange={setCode}
         creating={create.isPending}
-        onBack={() => setStep("name")}
+        onBack={() => window.history.back()}
         onCreate={async (sigunguCode, showError) => {
           if (busy.current) return;
           busy.current = true;
@@ -67,6 +74,7 @@ export function StartFlow() {
         setName(value);
         if (!started.current) track("map_create_start");
         started.current = true;
+        window.history.pushState({ startStep: "location" }, "");
         setStep("location");
       }}
       onBack={() => (window.history.length > 1 ? router.back() : router.replace("/"))}

@@ -25,3 +25,10 @@
 .option:has(.file:focus-visible) .tile { outline: 2px solid var(--primary); outline-offset: 2px; }
 .option[aria-pressed="true"], .option[data-selected] { color: var(--text); font-weight: 600; }
 .option[aria-pressed="true"] .tile, .option[data-selected] .tile { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* 고를 때마다 미리보기가 톡 튀어 올라요 (모션 줄이기 설정이면 없음) */
+.pop { display: grid; place-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .pop { animation: pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1); }
+}
+@keyframes pop { from { opacity: 0.4; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }

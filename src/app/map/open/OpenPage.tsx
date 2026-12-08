@@ -67,7 +67,7 @@ export function OpenPage() {
     router.replace("/map/open");
   }, [recovered, map.data, show, router]);
 
-  // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일맵이 있으면 재조회가 실패해도 읽던 화면을 지켜요
+  // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일맵이 있으면 재조회가 실패해도 읽던 화면을 지키고, 알림은 뷰어가 띄워요
   if (me.error || (map.error && !map.data)) {
     const retry = () => (me.error ? me.refetch() : map.refetch());
     return (
@@ -136,7 +136,7 @@ export function OpenPage() {
         onDone={async () => {
           // 다 넘겼으면 마일맵을 다시 받아 OPENED → C07 로 가요.
           // 다 받은 뒤에 닫아야 그 사이 C05(아직 READY_TO_OPEN)가 잠깐 보이지 않아요
-          await qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) });
+          await qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) }, { throwOnError: true }); // 실패하면 뷰어가 토스트를 띄워요
           track("open_all_read");
           setReading(false);
         }}

@@ -1,0 +1,124 @@
+import { expect, test } from "./fixtures";
+import { createMap } from "./flows";
+import { FRIEND_MAP_ID, url } from "./servers";
+
+const OPEN_ERR = "열 수 없는 링크예요. 가장 최근에 받은 링크인지 확인해 주세요";
+const TOKEN = "mock-manage-token"; // no-session 서버의 유효한 토큰
+const bad43 = "A".repeat(43);
+
+test.describe("8. 관리 링크 붙여넣기 파서 (C09)", () => {
+  test.use({ baseURL: url("noSession") });
+
+  const paste = async (page: import("@playwright/test").Page, text: string) => {
+    await page.goto("/map");
+    await page.getByRole("textbox", { name: "관리 링크" }).fill(text);
+    await page.getByRole("button", { name: "열기" }).click();
+  };
+
+  for (const [label, text] of [
+    ["전체 링크", `https://milero.kr/m/${TOKEN}`],
+    ["끝에 마침표", `https://milero.kr/m/${TOKEN}.`],
+    ["한글이 붙은 문장", `관리 링크는 https://milero.kr/m/${TOKEN}입니다. 감사합니다`],
+    ["토큰만", TOKEN],
+  ] as const) {
+    test(`8. ${label} → 열려요`, async ({ page }) => {
+      await paste(page, text);
+      await expect(page.getByText("내 마일맵을 찾았어요")).toBeVisible();
+      await expect(page).toHaveURL(/\/map$/);
+    });
+  }
+
+  test("8. 43자 형식이지만 틀린 토큰 → 서버 거절 안내", async ({ page }) => {
+    await paste(page, `https://milero.kr/m/${bad43}`);
+    await expect(page.locator("#manage-link-form").getByRole("alert")).toHaveText(OPEN_ERR);
+  });
+
+  test("8. 공유 링크(/c/…) → 전용 안내", async ({ page }) => {
+    await paste(page, `https://milero.kr/c/${FRIEND_MAP_ID}`);
+    await expect(page.locator("#manage-link-form").getByRole("alert")).toHaveText(/친구에게 보내는 공유 링크예요/);
+  });
+
+  test("8. 잘못된 % 입력 → 예외 없이 형식 안내", async ({ page }) => {
+    const errors: Error[] = [];
+    page.on("pageerror", (e) => errors.push(e));
+    await paste(page, "https://milero.kr/m/%E0%A4%A");
+    await expect(page.locator("#manage-link-form").getByRole("alert")).toHaveText(/관리 링크가 아닌 것 같아요/);
+    await page.getByRole("textbox", { name: "관리 링크" }).fill("%");
+    await page.getByRole("button", { name: "열기" }).click();
+    await expect(page.locator("#manage-link-form").getByRole("alert")).toHaveText(/관리 링크가 아닌 것 같아요/);
+    expect(errors).toEqual([]);
+  });
+
+  test("8. 빈 값 → 안내", async ({ page }) => {
+    await paste(page, "  ");
+    await expect(page.locator("#manage-link-form").getByRole("alert")).toHaveText("관리 링크를 붙여넣어 주세요");
+  });
+});
+
+test.describe("9. 관리 링크 시트 (C00)", () => {
+  test.use({ baseURL: url("newUser") });
+
+  test("복사 전에는 Esc · 딤으로 안 닫히고 안내가 떠요 @inapp", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await createMap(page);
+    const sheet = page.getByRole("dialog", { name: "관리 링크 저장" });
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("button", { name: "닫기" })).toBeHidden();
+
+    await page.waitForTimeout(400); // 연 직후 300ms 는 딤 클릭을 무시해서
+    await page.keyboard.press("Escape");
+    await expect(sheet.getByRole("alert")).toHaveText(/먼저 링크를 저장해 주세요/);
+    await page.mouse.click(195, 40); // 시트 밖(딤)
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("alert")).toBeVisible();
+  });
+
+  test("카톡을 못 열면 링크를 복사하고 시트는 그대로 둬요 @inapp", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await createMap(page);
+    const sheet = page.getByRole("dialog", { name: "관리 링크 저장" });
+    await sheet.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
+    await expect(sheet.getByRole("status")).toHaveText(/카톡을 열지 못해 링크를 복사했어요/);
+    await expect(sheet).toBeVisible();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
+    await sheet.getByRole("button", { name: "닫기" }).click(); // 이제 닫을 수 있어요
+    await expect(sheet).toBeHidden();
+  });
+
+  test("「링크만 복사」하면 시트가 닫히고 완료 토스트가 떠요", async ({ page, context }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await createMap(page);
+    await page.getByRole("button", { name: "링크만 복사" }).click();
+    await expect(page.getByRole("dialog", { name: "관리 링크 저장" })).toBeHidden();
+    await expect(page.getByText("관리 링크 복사 완료")).toBeVisible();
+  });
+});
+
+test.describe("10. ?new=1 원본 유실", () => {
+  test.use({ baseURL: url("default") });
+
+  test("원본이 없으면 /map 으로 가고 「새로 받아 두세요」 토스트 1회", async ({ page }) => {
+    await page.goto("/map?new=1");
+    await expect(page).toHaveURL(/\/map$/);
+    const toast = page.getByText("관리 링크를 새로 받아 두세요. 메뉴에서 받을 수 있어요");
+    await expect(toast).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "관리 링크 저장" })).toBeHidden();
+    await expect(toast).toBeHidden({ timeout: 6_000 }); // 사라진 뒤 다시 안 떠요
+    await page.waitForTimeout(1_000);
+    await expect(toast).toBeHidden();
+  });
+});
+
+test.describe("11. 복구 토스트 (12/25 이후)", () => {
+  test.use({ baseURL: url("afterOpen") });
+
+  test("/m/<token> → /map/open?recovered=1 → 토스트 뒤 ?recovered 제거", async ({ page }) => {
+    const seen: string[] = [];
+    page.on("framenavigated", (f) => f === page.mainFrame() && seen.push(f.url()));
+    await page.goto(`/m/${TOKEN}`);
+    await expect(page.getByText("내 마일맵을 찾았어요")).toBeVisible();
+    await expect(page).toHaveURL(/\/map\/open$/);
+    expect(seen.some((u) => u.includes("/map/open?recovered=1"))).toBe(true);
+    await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible();
+  });
+});

@@ -1,4 +1,4 @@
-/* 스토리 카드 미리보기 (9:16). 길게 눌러 저장할 수 있게 그대로 둬요 */
+/* 스토리 카드 미리보기 (9:16) */
 .preview {
   align-self: center; width: 133px; aspect-ratio: 9 / 16; overflow: hidden; border-radius: 14px;
   background: var(--night-ground); box-shadow: var(--shadow-glass-strong);

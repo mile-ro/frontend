@@ -17,7 +17,7 @@ import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
-import { makeSticker, NoSubjectError } from "@/features/map-letter/lib/make-sticker";
+import { makeStickerWithin, NoSubjectError, StickerTimeoutError } from "@/features/map-letter/lib/make-sticker";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
 import { SegmenterLoadError } from "@/features/map-letter/lib/segment-subject";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
@@ -31,7 +31,7 @@ import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, type EnvelopeCho
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
-import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
+import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
 
 type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
 
@@ -64,16 +64,34 @@ export function WriteFlow() {
   const qc = useQueryClient();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
   const [step, setStep] = useState<Step>("compose");
-  const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
-  const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
-  const letter = draft.data;
+  /**
+   * 단계마다 history 한 칸 (안드로이드 뒤로 키가 C02 → C01 로 나가지 않고 이전 단계로).
+   * go: 앞으로 가기(push). replace 는 되돌아오면 안 되는 곳(봉인 뒤 · 스티커 저장 뒤)에서 써요
+   * 앞 단계로 가는 「뒤로」 버튼은 history.back() 이고, 실제 단계 바꿈은 popstate 에서 해요
+   */
+  const alive = useRef(true);
+  const sealedRef = useRef(false);
+  const go = (next: Step, replace = false) => {
+    if (!alive.current) return;
+    // writeDepth: 이 화면이 쌓은 history 칸 수. 봉인 뒤 뒤로 가기에서 한 번에 C01 로 나갈 때 써요
+    const depth = (window.history.state?.writeDepth ?? 0) + (replace ? 0 : 1);
+    const state = { ...window.history.state, writeStep: next, writeDepth: depth };
+    if (replace) window.history.replaceState(state, "");
+    else window.history.pushState(state, "");
+    setStep(next);
+  };
   const started = useRef(false);
   const hasDraft = draft.data?.status === "DRAFT";
+  useEffect(() => { sealedRef.current = draft.data?.status === "SEALED"; }, [draft.data?.status]);
   useEffect(() => {
     if (!hasDraft || started.current) return;
     started.current = true;
     track("letter_start"); // 초안이 열린 때 한 번 (복구로 초안이 바뀌어도 다시 세지 않아요)
   }, [hasDraft]);
+  const [leaveOpen, setLeaveOpen] = useState(false); // 저장 전 글이 있을 때 나갈지 묻는 Dialog
+  const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
+  const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
+  const letter = draft.data;
   const content = edited ?? letter?.content ?? "";
   const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
   const photoUrl = letter?.photo?.url ?? null;
@@ -118,7 +136,7 @@ export function WriteFlow() {
     if (kind === "sealed") {
       qc.setQueryData<Letter>(queryKeys.letterDraft(mapId), (old) => old && { ...old, status: "SEALED" });
       void qc.invalidateQueries({ queryKey: queryKeys.milemap(mapId) });
-      setStep("sent"); // C04
+      go("sent", true); // C04
       return;
     }
     if (kind !== "lost") return fallback ? show(fallback) : undefined;
@@ -171,8 +189,8 @@ export function WriteFlow() {
     releaseUrls();
     stickerBlob.current = null;
     setSticker({ kind: "making", photoUrl: showUrl(file) });
-    setStep("sticker");
-    makeSticker(file).then(
+    go("sticker");
+    makeStickerWithin(file, 30_000).then(
       (blob) => {
         if (run !== stickerRun.current) return;
         stickerBlob.current = blob;
@@ -185,6 +203,7 @@ export function WriteFlow() {
         show(
           e instanceof SegmenterLoadError ? "인터넷 연결을 확인하고 다시 골라 주세요"
             : e instanceof ImageReadError ? "이 사진은 열 수 없어요. 다른 사진을 골라 주세요"
+              : e instanceof StickerTimeoutError ? "너무 오래 걸려요. 다른 사진을 고르거나 기본 스티커를 써 주세요"
               : "스티커를 만들지 못했어요. 다른 사진을 골라 주세요",
         );
       },
@@ -194,8 +213,34 @@ export function WriteFlow() {
     stickerRun.current++;
     stickerBlob.current = null;
     setSticker(null);
-    setStep("object");
+    if (window.history.state?.writeStep === "sticker") stepBack(); // 단계 이동은 popstate 에서
+    else setStep("object");
   };
+
+  // 뒤로 · 앞으로 키: history 에 적어 둔 단계로 (없으면 C02). 다른 화면으로 가는 거면 Next 가 처리해요
+  useEffect(() => {
+    alive.current = true;
+    const path = window.location.pathname;
+    // 새로고침하면 화면은 C02 인데 history 에는 이전 단계가 남아 있어요. 맞춰 둬요
+    const here = window.history.state;
+    if (here?.writeStep && here.writeStep !== "compose") window.history.replaceState({ ...here, writeStep: "compose" }, "");
+    const onPop = (e: PopStateEvent) => {
+      if (window.location.pathname !== path) return;
+      const next: Step = e.state?.writeStep ?? "compose";
+      if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 C01 로 (이 화면의 칸 + 1)
+        window.history.go(-((e.state?.writeDepth ?? 0) + 1));
+        return;
+      }
+      if (next === "object") { stickerRun.current++; setSticker(null); } // 스티커 만들기에서 뒤로 = 취소
+      setStep(next);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => {
+      alive.current = false;
+      window.removeEventListener("popstate", onPop);
+    };
+  }, []);
+  const stepBack = () => window.history.back();
 
   const error = draft.error ?? map.error;
   const closed = isApiError(error, "MAILBOX_CLOSED");
@@ -226,7 +271,7 @@ export function WriteFlow() {
       <LetterLocationStep
         code={regionCode}
         onCodeChange={setRegion}
-        onBack={() => { if (!saveLocation.isPending) setStep("object"); }} // 저장 중에는 막아요. 끝나면 봉인 단계로 넘어가서 화면이 튀어요
+        onBack={() => { if (!saveLocation.isPending) stepBack(); }} // 저장 중에는 막아요. 끝나면 봉인 단계로 넘어가서 화면이 튀어요
         onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요")}
         onNext={() => {
           if (saveLocation.isPending) return;
@@ -234,7 +279,7 @@ export function WriteFlow() {
           const save = (letterId: number, retry: boolean) => saveLocation.mutate(
             { letterId, code: regionCode },
             {
-              onSuccess: () => setStep("seal"),
+              onSuccess: () => go("seal"),
               onError: (e) => fail(
                 e,
                 isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
@@ -254,14 +299,18 @@ export function WriteFlow() {
   if (step === "seal" && letter.status !== "SEALED") {
     return (
       <SealStep
-        onBack={() => { if (!seal.isPending) setStep("location"); }}
+        design={letter.envelopeDesign}
+        stickerUrl={letter.envelopeImageUrl}
+        onStickerExpired={() => void refreshDraftImages()}
+        onBack={() => { if (!seal.isPending) stepBack(); }}
         onSeal={() => {
           if (sealing.current) return;
           sealing.current = true;
           seal.mutate(letter.letterId, {
             onSuccess: () => {
+              navigator.vibrate?.(30); // 지원하는 기기만 (iOS 는 없어요)
               track("letter_sent", { sticker_count: letter.envelopeImageUrl ? 1 : 0, has_photo: Boolean(letter.photo) });
-              setStep("sent");
+              go("sent", true); // C04. replace 라서 뒤로 가도 봉인 · 위치 단계로 돌아오지 않아요
             },
             onError: (e) => fail(e, sealErrorMessage(e), "again", letter.letterId), // 봉인은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
             onSettled: () => { sealing.current = false; },
@@ -310,7 +359,7 @@ export function WriteFlow() {
           const save = (letterId: number, retry: boolean) => saveSticker.mutate(
             { letterId, sticker: blob },
             {
-              onSuccess: () => { setPicked(PHOTO_DESIGN); setStep("location"); },
+              onSuccess: () => { setPicked(PHOTO_DESIGN); go("location", true); }, // 스티커 단계로는 되돌아오지 않아요
               onError: (e) => fail(
                 e,
                 isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요",
@@ -336,13 +385,13 @@ export function WriteFlow() {
         sticker={letter.envelopeImageUrl}
         onStickerExpired={() => void refreshDraftImages()}
         onPhoto={startSticker}
-        onBack={() => setStep("compose")}
+        onBack={stepBack}
         onDone={() => {
           if (saveObject.isPending) return;
           const save = (letterId: number, retry: boolean) => saveObject.mutate(
             { letterId, code: choice },
             {
-              onSuccess: () => setStep("location"),
+              onSuccess: () => go("location"),
               onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
             },
           );
@@ -361,15 +410,16 @@ export function WriteFlow() {
     busy.current = true;
     try {
       await autosave.flush(); // 마지막 글자까지 저장한 뒤 넘어가요
-      setStep("object");
+      go("object");
     } catch (e) {
-      fail(e, "저장하지 못했어요. 다시 눌러 주세요", () => setStep("object"), letter.letterId); // 복구하면 본문도 새 초안에 옮겨 담아서 바로 넘어가요
+      fail(e, "저장하지 못했어요. 다시 눌러 주세요", () => go("object"), letter.letterId); // 복구하면 본문도 새 초안에 옮겨 담아서 바로 넘어가요
     } finally {
       busy.current = false;
     }
   };
 
   return (
+    <>
     <LetterComposeStep
       to={map.data.name}
       nickname={letter.senderNickname}
@@ -409,10 +459,24 @@ export function WriteFlow() {
         />
       }
       notice={`편지는 암호화해서 보관하고, 12월 25일에 ${map.data.name}만 열어 볼 수 있어요`}
-      onBack={back}
+      onBack={() => {
+        // 본문이 저장 전이거나 저장에 실패했으면 나가기 전에 물어요(나가도 마지막으로 한 번 더 보내 봐요)
+        const unsaved = autosave.status === "error" || content !== (letter.content ?? "");
+        if (unsaved) setLeaveOpen(true);
+        else back();
+      }}
       onDone={onDone}
       doneBlocked={!content.trim()}
+      saveStatus={autosave.status}
+      onRetrySave={() => void autosave.retry()}
       toast={toast}
     />
+    <Dialog open={leaveOpen} onClose={() => setLeaveOpen(false)} title="작성 중인 글이 저장되지 않았어요" description="나갈까요?">
+      <SheetActions>
+        <Button variant="neutral" onClick={() => setLeaveOpen(false)}>계속 쓸게요</Button>
+        <Button onClick={() => { setLeaveOpen(false); back(); }}>나갈게요</Button>
+      </SheetActions>
+    </Dialog>
+    </>
   );
 }
