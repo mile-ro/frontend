@@ -1,6 +1,6 @@
 import { calls, expect, loseSession, test } from "./fixtures";
 import { pickRegion, startWriting, writeToSealStep } from "./flows";
-import { url } from "./servers";
+import { FRIEND_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("default") });
 
@@ -63,15 +63,36 @@ test("4c. 봉인 단계에서 쿠키 소실: 자동 재전송 없이 「한 번 
   await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
 });
 
-test("5. 봉인 후: 뒤로 가도 봉인 · 위치 단계로 안 돌아오고 재전송 · 닉네임 재뽑기가 없어요", async ({ page }) => {
+test("4c. 쓰는 중 쿠키를 잃어 복구돼도 「저장하지 못했어요」가 남지 않아요", async ({ page }) => {
+  const body = await startWriting(page);
+  await body.fill("처음 글");
+  await expect(page.getByRole("status").filter({ hasText: "저장됨" })).toBeVisible();
+  await loseSession(page);
+  await body.fill("처음 글에 이어서 더 써요"); // 자동 저장 → 401 → 새 초안으로 복구
+  await expect(page.getByText(reconnected)).toBeVisible();
+  await expect(page.getByText("저장하지 못했어요")).toBeHidden();
+  await expect(page.getByRole("status").filter({ hasText: "저장됨" })).toBeVisible();
+});
+
+test("5. 봉인 후: 뒤로 한 번이면 C01 로 나가고, 봉인 · 위치 단계로 안 돌아오고 재전송 · 닉네임 재뽑기가 없어요", async ({ page }) => {
   await writeToSealStep(page);
   await page.getByRole("button", { name: "봉인하기" }).click();
   await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
-  for (let i = 0; i < 3; i++) {
-    await page.goBack();
-    await expect(page.getByRole("button", { name: "봉인하기" })).toBeHidden();
-    await expect(page.getByRole("button", { name: "다시 뽑기" })).toBeHidden();
-  }
+  await page.goBack(); // 쓰던 단계 칸(본문 · 오브제 · 위치)을 건너뛰고 한 번에
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+  await expect(page.getByRole("button", { name: "봉인하기" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "다시 뽑기" })).toBeHidden();
   expect(await calls(page, /\/api\/letters\/\d+\/seal/)).toBe(1);
   expect(await calls(page, /\/api\/letters\/\d+\/nickname/)).toBe(0);
+});
+
+test("5b. 위치 단계에서 새로고침하면 history 의 단계도 본문(compose)으로 맞춰져요", async ({ page }) => {
+  const body = await startWriting(page);
+  await body.fill("새로고침해도 이어 써요");
+  await page.getByRole("button", { name: "다 썼어요" }).click();
+  await page.getByRole("button", { name: "봉투에 담기" }).click();
+  expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "커비에게 쓸 편지" })).toBeVisible();
+  expect(await page.evaluate(() => history.state?.writeStep)).toBe("compose");
 });

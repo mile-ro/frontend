@@ -31,6 +31,16 @@ test("12a. → 키를 누른 채여도 한 통만 넘어가고, Esc 로 닫혀�
   await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible(); // C05
 });
 
+test("12d. 편지 밖(화면 아래쪽 빈 곳)에서 밀어도 넘어가요", async ({ page }) => {
+  await openViewer(page);
+  const progress = page.getByRole("progressbar", { name: "읽은 편지" });
+  await page.mouse.move(340, 800);
+  await page.mouse.down();
+  await page.mouse.move(60, 800, { steps: 6 }); // 왼쪽으로 밀기 = 다음 편지
+  await page.mouse.up();
+  await expect(progress).toHaveAttribute("aria-valuenow", "2");
+});
+
 test("12b. 마지막 편지 안내 · 다 읽기 · 마지막 다음 대기 중 입력 차단", async ({ page }) => {
   await openViewer(page);
   for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
