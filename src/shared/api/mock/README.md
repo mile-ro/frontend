@@ -23,6 +23,7 @@ NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00   # 비우면 지금 시각. 
 - 친구 마일맵 `/c/8d1b2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e`에서 편지 쓰기 → 봉인까지 하면 그 마일맵 핀에 바로 떠요.
 - 상태(`COLLECTING` · `READY_TO_OPEN` · `OPENED` · `CLOSED`)는 계약서 규칙대로 목업 시각으로 계산해요.
 - 응답마다 250ms 늦게 오고, `Date` 헤더가 목업 시각이라 `serverNow()`도 따라가요.
+- 개발용 훅: 콘솔에서 `__mockUploadFail = 2` 로 두면 다음 사진 올리기 2번이 403(`UPLOAD_FAILED`)으로 실패해요 (업로드 재시도 확인용).
 - 메모리에만 저장해서 새로고침하면 처음으로 돌아가요.
 - 사진은 실제로 올리지 않아요. `uploadToPresignedUrl`이 `mock-s3://` 주소를 받아 처리하고, 그림 주소는 회색 자리 그림이에요.
 
