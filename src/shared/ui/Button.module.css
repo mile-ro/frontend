@@ -26,3 +26,6 @@
   display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 20px 0 18px; border-radius: var(--r-button);
   background: var(--primary); color: var(--on-primary); font-size: 16px; font-weight: 600; box-shadow: var(--shadow-primary);
 }
+
+.spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin 700ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
