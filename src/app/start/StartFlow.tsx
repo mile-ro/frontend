@@ -23,6 +23,7 @@ export function StartFlow() {
   const me = useMe();
   const create = useCreateMap();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
+  const started = useRef(false); // 뒤로 갔다 다시 「다음」을 눌러도 시작은 한 번만 세요
   const [step, setStep] = useState<Step>("name");
   const [name, setName] = useState("");
   const [code, setCode] = useState<string | null>(null);
@@ -64,7 +65,8 @@ export function StartFlow() {
       onNameChange={setName}
       onNext={(value) => {
         setName(value);
-        track("map_create_start");
+        if (!started.current) track("map_create_start");
+        started.current = true;
         setStep("location");
       }}
       onBack={() => (window.history.length > 1 ? router.back() : router.replace("/"))}
