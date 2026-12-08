@@ -16,7 +16,10 @@ export function useOpenWithToken() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (token: string) => api.post(endpoints.milemapSessions, { token }, sessionSchema),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.me }),
+    onSuccess: () => Promise.all([
+      qc.invalidateQueries({ queryKey: queryKeys.me }),
+      qc.invalidateQueries({ queryKey: ["milemap"] }), // 쿠키 없이 받아 둔 isOwner=false 지도를 버려요
+    ]),
   });
 }
 

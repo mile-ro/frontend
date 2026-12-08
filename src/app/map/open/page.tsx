@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { OpenPage } from "./OpenPage";
 
 /**
@@ -8,5 +9,10 @@ import { OpenPage } from "./OpenPage";
  * 조합: features/christmas-open + manage-link
  */
 export default function Page() {
-  return <OpenPage />;
+  // useSearchParams 는 요청마다 달라서 Suspense 안에서 읽어요
+  return (
+    <Suspense>
+      <OpenPage />
+    </Suspense>
+  );
 }

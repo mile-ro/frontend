@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { farthestFrom } from "@/entities/sigungu/lib/distance";
@@ -37,6 +37,8 @@ export function OpenPage() {
   const map = useMileMap(milemapId);
   const status = map.data?.status;
   const { toast, show } = useToast();
+  const recovered = useSearchParams().get("recovered") === "1";
+  const recoveredShown = useRef(false);
   const [reading, setReading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [renewOpen, setRenewOpen] = useState(false);
@@ -48,6 +50,13 @@ export function OpenPage() {
   useEffect(() => {
     if (noMap || status === "COLLECTING" || status === "CLOSED") router.replace("/map");
   }, [noMap, status, router]);
+
+  useEffect(() => { // C10: 관리 링크로 열고 /map 을 거쳐 넘어왔어요. 한 번만 알리고 주소에서 지워요
+    if (!recovered || !map.data || recoveredShown.current) return;
+    recoveredShown.current = true;
+    show("내 마일맵을 찾았어요", { done: true });
+    router.replace("/map/open");
+  }, [recovered, map.data, show, router]);
 
   // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일맵이 있으면 재조회가 실패해도 읽던 화면을 지켜요
   if (me.error || (map.error && !map.data)) {
@@ -143,6 +152,8 @@ export function OpenPage() {
       onOpen={() => setReading(true)}
       onShare={() => setShareOpen(true)}
       onToMap={() => toMap(seenKeys.emptyArrival(milemapId))}
-    />
+    >
+      {toast}
+    </ArrivedScreen>
   );
 }

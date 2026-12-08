@@ -11,6 +11,12 @@ import styles from "./ManageLinkEntry.module.css";
  * - C10-b: /m/토큰 이 쓸 수 없는 링크 → 「만료된 링크예요」. 가장 최근 링크로 열어 달라고 해요
  * 링크 전체를 붙여넣어도 토큰만 꺼내 써요. 열기에 실패하면 이유를 입력 아래에 보여 줘요(사과 없이, 다음 행동과 함께).
  */
+const problemText = {
+  empty: "관리 링크를 붙여넣어 주세요",
+  "share-link": "친구에게 보내는 공유 링크예요. 카톡 나와의 채팅에 저장한 관리 링크를 붙여넣어 주세요",
+  invalid: "관리 링크가 아닌 것 같아요. 카톡 나와의 채팅에서 /m/ 이 들어간 링크를 찾아 붙여넣어 주세요",
+};
+
 export function ManageLinkEntry({ title, sub, hint, onOpen, opening, error, secondaryLabel, onSecondary }: {
   title: string;
   sub: string;
@@ -22,17 +28,17 @@ export function ManageLinkEntry({ title, sub, hint, onOpen, opening, error, seco
   onSecondary: () => void;
 }) {
   const [value, setValue] = useState("");
-  const [emptyHint, setEmptyHint] = useState(false);
+  const [problem, setProblem] = useState<"empty" | "share-link" | "invalid" | null>(null);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (opening) return;
-    const token = extractManageToken(value);
-    setEmptyHint(!token);
-    if (token) onOpen(token);
+    const r = extractManageToken(value);
+    setProblem(r.ok ? null : r.reason);
+    if (r.ok) onOpen(r.token);
   };
 
-  const message = emptyHint ? "관리 링크를 붙여넣어 주세요" : error;
+  const message = problem ? problemText[problem] : error;
 
   return (
     <ScreenLayout
@@ -51,7 +57,7 @@ export function ManageLinkEntry({ title, sub, hint, onOpen, opening, error, seco
           label="관리 링크"
           placeholder="milero.kr/m/..."
           value={value}
-          onChange={(e) => { setValue(e.target.value); setEmptyHint(false); }}
+          onChange={(e) => { setValue(e.target.value); setProblem(null); }}
           autoComplete="off"
           autoCapitalize="none"
           autoCorrect="off"
