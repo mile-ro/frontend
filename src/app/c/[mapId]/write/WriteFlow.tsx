@@ -70,15 +70,19 @@ export function WriteFlow() {
    * 앞 단계로 가는 「뒤로」 버튼은 history.back() 이고, 실제 단계 바꿈은 popstate 에서 해요
    */
   const alive = useRef(true);
+  const sealedRef = useRef(false);
   const go = (next: Step, replace = false) => {
     if (!alive.current) return;
-    const state = { ...window.history.state, writeStep: next };
+    // writeDepth: 이 화면이 쌓은 history 칸 수. 봉인 뒤 뒤로 가기에서 한 번에 C01 로 나갈 때 써요
+    const depth = (window.history.state?.writeDepth ?? 0) + (replace ? 0 : 1);
+    const state = { ...window.history.state, writeStep: next, writeDepth: depth };
     if (replace) window.history.replaceState(state, "");
     else window.history.pushState(state, "");
     setStep(next);
   };
   const started = useRef(false);
   const hasDraft = draft.data?.status === "DRAFT";
+  useEffect(() => { sealedRef.current = draft.data?.status === "SEALED"; }, [draft.data?.status]);
   useEffect(() => {
     if (!hasDraft || started.current) return;
     started.current = true;
@@ -217,9 +221,16 @@ export function WriteFlow() {
   useEffect(() => {
     alive.current = true;
     const path = window.location.pathname;
+    // 새로고침하면 화면은 C02 인데 history 에는 이전 단계가 남아 있어요. 맞춰 둬요
+    const here = window.history.state;
+    if (here?.writeStep && here.writeStep !== "compose") window.history.replaceState({ ...here, writeStep: "compose" }, "");
     const onPop = (e: PopStateEvent) => {
       if (window.location.pathname !== path) return;
       const next: Step = e.state?.writeStep ?? "compose";
+      if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 C01 로 (이 화면의 칸 + 1)
+        window.history.go(-((e.state?.writeDepth ?? 0) + 1));
+        return;
+      }
       if (next === "object") { stickerRun.current++; setSticker(null); } // 스티커 만들기에서 뒤로 = 취소
       setStep(next);
     };

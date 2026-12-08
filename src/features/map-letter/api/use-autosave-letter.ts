@@ -37,12 +37,16 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     lastSaved.current = { content: savedContent, layout: savedLayout }; // 서버에 있는 값 (처음 받았을 때 · 사진을 붙이거나 뺐을 때)
   }, [letterId, savedContent, savedLayout]);
 
-  const [status, setStatus] = useState<SaveStatus>("idle");
-  const inflight = useRef(0);
-  const mark = useCallback((event: SaveEvent) => {
-    if (event === "start") inflight.current++;
-    else inflight.current--;
-    setStatus((prev) => nextSaveStatus(prev, event, inflight.current));
+  // 상태는 어느 초안의 것인지 같이 들고 있어요. 초안이 바뀌면(쿠키 소실 복구) 저장 상태는 새로 시작하고, 옛 초안의 저장 결과는 반영하지 않아요
+  const [saved, setSaved] = useState<{ id: number | undefined; status: SaveStatus }>({ id: undefined, status: "idle" });
+  const status: SaveStatus = saved.id === letterId ? saved.status : "idle";
+  const inflight = useRef({ id: undefined as number | undefined, n: 0 });
+  const mark = useCallback((event: SaveEvent, id: number) => {
+    if (id !== latest.current.letterId) return; // 이미 바뀐 초안의 저장
+    if (inflight.current.id !== id) inflight.current = { id, n: 0 };
+    inflight.current.n += event === "start" ? 1 : -1;
+    const n = inflight.current.n;
+    setSaved((prev) => ({ id, status: nextSaveStatus(prev.id === id ? prev.status : "idle", event, n) }));
   }, []);
 
   const save = useCallback(async (keepalive = false) => {
@@ -51,15 +55,19 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     const body: { content?: string; photoLayout?: PhotoLayout } = {};
     if (content !== lastSaved.current.content) body.content = content;
     if (photoLayout && layoutKey(photoLayout) !== lastSaved.current.layout) body.photoLayout = photoLayout;
-    if (Object.keys(body).length === 0) return;
-    if (!keepalive) mark("start"); // 떠나는 중 저장은 화면이 없어져서 표시하지 않아요
+    if (Object.keys(body).length === 0) {
+      if (!keepalive) setSaved((prev) => (prev.id === id && prev.status === "error" ? { id, status: "saved" } : prev)); // 저장할 게 없으면 실패 표시도 걷어요(복구한 새 초안 등)
+      return;
+    }
+    const at = id;
+    if (!keepalive) mark("start", at); // 떠나는 중 저장은 화면이 없어져서 표시하지 않아요
     try {
       await api.patch(endpoints.letter(id), body, undefined, { keepalive });
     } catch (e) {
-      if (!keepalive) mark("fail");
+      if (!keepalive) mark("fail", at);
       throw e;
     }
-    if (!keepalive) mark("ok");
+    if (!keepalive) mark("ok", at);
     lastSaved.current = { content, layout: photoLayout ? layoutKey(photoLayout) : lastSaved.current.layout };
     qc.setQueryData<Letter>(queryKeys.letterDraft(milemapId), (old) => old && {
       ...old,
@@ -90,5 +98,8 @@ export function useAutosaveLetter(milemapId: string, letter: Letter | undefined,
     };
   }, [save]);
 
-  return { flush: () => save(), retry: () => save().catch((e) => onErrorRef.current?.(e)), status };
+  return { flush: () => save(), retry: () => {
+    const id = latest.current.letterId;
+    return save().catch((e) => id !== undefined && onErrorRef.current?.(e, id));
+  }, status };
 }
