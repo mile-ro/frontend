@@ -1,5 +1,5 @@
 import { cleanSpecks, guidedFilter } from "./refine-edge";
-import { ImageReadError, loadImage, PHOTO_MAX_BYTES } from "./resize-image";
+import { ImageReadError, loadImage, PHOTO_MAX_BYTES, releaseImage } from "./resize-image";
 import { segmentSubject } from "./segment-subject";
 
 /**
@@ -146,6 +146,7 @@ export async function makeSticker(file: File): Promise<Blob> {
   const ratio = Math.min(1, WORK_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
   const [photo, pctx] = canvas(Math.max(1, Math.round(img.naturalWidth * ratio)), Math.max(1, Math.round(img.naturalHeight * ratio)));
   pctx.drawImage(img.source, 0, 0, photo.width, photo.height);
+  releaseImage(img);
   const pixels = pctx.getImageData(0, 0, photo.width, photo.height).data;
 
   const mask = await subjectMask(photo, pixels);

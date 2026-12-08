@@ -39,7 +39,7 @@ export async function loadImage(file: Blob, maxEdge?: number): Promise<DecodedIm
       try {
         const rw = Math.max(1, Math.round(w * ratio));
         const rh = Math.max(1, Math.round(h * ratio));
-        const bitmap = await createImageBitmap(file, { resizeWidth: rw, resizeHeight: rh, resizeQuality: "medium" });
+        const bitmap = await createImageBitmap(file, { resizeWidth: rw, resizeHeight: rh, resizeQuality: "medium", imageOrientation: "from-image" });
         return { source: bitmap, naturalWidth: bitmap.width, naturalHeight: bitmap.height };
       } catch {
         // 못 줄이면 아래에서 통째로 열어요
@@ -53,6 +53,11 @@ export async function loadImage(file: Blob, maxEdge?: number): Promise<DecodedIm
     URL.revokeObjectURL(url);
   }
 }
+
+/** 다 그린 뒤 비트맵 메모리를 바로 놓아줘요(img 요소는 가비지 컬렉션에 맡겨요) */
+export const releaseImage = (img: DecodedImage) => {
+  if (img.source instanceof ImageBitmap) img.source.close();
+};
 
 const toBlob = (canvas: HTMLCanvasElement, quality: number) =>
   new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
@@ -69,6 +74,7 @@ export async function resizeImage(file: File): Promise<Blob> {
   ctx.fillStyle = "#fff";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img.source, 0, 0, canvas.width, canvas.height);
+  releaseImage(img);
 
   for (const q of QUALITIES) {
     const blob = await toBlob(canvas, q);

@@ -24,7 +24,12 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
   saving: boolean;
   toast: ReactNode;
 }) {
-  useEffect(() => preloadSegmenter(), []); // 「사진」을 누르기 전에 누끼 엔진 · 모델을 미리 받아 둬요
+  useEffect(() => { // 「사진」을 누르기 전에 누끼 엔진 · 모델(약 6MB)을 받아 두되, 오브제 고르기와 다투지 않게 한가할 때 받아요
+    const idle = window.requestIdleCallback ?? ((fn: () => void) => window.setTimeout(fn, 1500));
+    const cancel = window.cancelIdleCallback ?? window.clearTimeout;
+    const id = idle(() => preloadSegmenter(), { timeout: 5000 });
+    return () => cancel(id);
+  }, []);
   const photo = selected === PHOTO_DESIGN && sticker ? sticker : null;
   const object = findObject(selected) ?? CHRISTMAS_OBJECTS[0];
   return (
