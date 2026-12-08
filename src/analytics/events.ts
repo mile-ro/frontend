@@ -9,7 +9,8 @@
 export type SidoCode = string & { readonly __brand: "SidoCode" };
 export const sidoOf = (sigunguCode: string) => sigunguCode.slice(0, 2) as SidoCode;
 
-type Method = "kakao" | "copy" | "story_card";
+// story_card: 카드 공유창 · 내려받기, story_capture: 크게 보기로 캡처(공유가 안 되는 인앱)
+type Method = "kakao" | "copy" | "story_card" | "story_capture";
 type Param = boolean | number | SidoCode | Method;
 
 export interface AnalyticsEvents {

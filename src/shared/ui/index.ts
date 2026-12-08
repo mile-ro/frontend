@@ -8,4 +8,5 @@ export { LinkBox } from "./LinkBox";
 export { ScreenLayout, TopBar, ScreenTitle, Countdown, type ScreenTheme } from "./Screen";
 export { Icon, type IconName } from "./Icon";
 export { RemoteImage } from "./RemoteImage";
+export { CaptureView } from "./CaptureView";
 export { cx } from "./cx";
