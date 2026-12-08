@@ -10,8 +10,17 @@ import { readFile, writeFile } from "node:fs/promises";
 const SOURCE = "https://raw.githubusercontent.com/pr-obably-fine/backend/dev/src/main/resources/sigungu.csv";
 const OUT = new URL("../src/entities/sigungu/sigungu.json", import.meta.url);
 
+const MIN_ROWS = 200; // 지금 256개. 404 본문이나 빈 파일이면 여기서 걸러요
+
 const arg = process.argv[2];
-const csv = arg ? await readFile(arg, "utf8") : await (await fetch(SOURCE)).text();
+let csv;
+if (arg) {
+  csv = await readFile(arg, "utf8");
+} else {
+  const res = await fetch(SOURCE, { signal: AbortSignal.timeout(15_000) });
+  if (!res.ok) throw new Error(`sigungu.csv 를 받지 못했어요: HTTP ${res.status}`);
+  csv = await res.text();
+}
 
 const rows = csv
   .trim()
@@ -20,9 +29,16 @@ const rows = csv
   .filter(Boolean)
   .map((line) => {
     const [code, name, latitude, longitude] = line.split(",");
-    if (!/^\d{5}$/.test(code)) throw new Error(`잘못된 시군구 코드: ${line}`);
-    return { code, name, latitude: Number(latitude), longitude: Number(longitude) };
+    const lat = Number(latitude);
+    const lng = Number(longitude);
+    if (!/^\d{5}$/.test(code) || !name || !Number.isFinite(lat) || !Number.isFinite(lng) || latitude === "" || longitude === "") {
+      throw new Error(`잘못된 시군구 줄: ${line}`);
+    }
+    return { code, name, latitude: lat, longitude: lng };
   });
+
+if (rows.length < MIN_ROWS) throw new Error(`시군구가 ${rows.length}개뿐이에요(최소 ${MIN_ROWS}). sigungu.json 은 그대로 둬요`);
+if (new Set(rows.map((r) => r.code)).size !== rows.length) throw new Error("시군구 코드가 겹쳐요");
 
 await writeFile(OUT, JSON.stringify(rows) + "\n");
 console.log(`sigungu.json: ${rows.length}개`);

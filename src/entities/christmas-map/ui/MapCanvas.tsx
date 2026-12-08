@@ -25,7 +25,7 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
 
 /**
  * 크리스마스 밤 지도 (MapLibre GL). 주인 C03 · 친구 C01 이 같이 써요.
- * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §6).
+ * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §5-6).
  * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
  * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
  * - 핀: 출발 시군구 가운데. 같은 구에서 온 편지는 가운데 둘레에 흩어 둬요(lib/pins).
@@ -46,6 +46,9 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
   const [home, setHome] = useState<{ x: number; y: number } | null>(null);
   const [layer, setLayer] = useState<HTMLElement | null>(null); // 마커 층을 넣을 MapLibre 캔버스 칸
   const down = useRef<{ x: number; y: number } | null>(null);
+  // 지도를 못 그릴 때: webgl = 이 브라우저는 못 그림, load = 코드(청크) · 타일을 못 받음. attempt 를 올리면 다시 시도해요
+  const [failed, setFailed] = useState<"webgl" | "load" | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const homeLngLat = lngLatOf(homeCode) ?? SEOUL;
   const [homeLng, homeLat] = homeLngLat;
 
@@ -60,6 +63,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
     if (!el) return;
     let map: MapLibreMap | null = null;
     let gone = false;
+    setFailed(null);
 
     // 보이는 핀 · 묶음을 지도에서 읽어 화면 좌표로 바꿔요. 지도가 움직일 때마다 불러요
     const sync = () => {
@@ -95,7 +99,8 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
           touchPitch: false,
         });
       } catch {
-        return; // WebGL 을 못 쓰는 브라우저: 지도 바탕색만 보여요
+        setFailed("webgl"); // WebGL 을 못 쓰는 브라우저
+        return;
       }
       map.touchZoomRotate.disableRotation();
       map.setPadding({ top: 200, bottom: 120, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
@@ -113,6 +118,16 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
         el.querySelector(".maplibregl-compact-show")?.classList.remove("maplibregl-compact-show"); // 출처는 (i) 로 접어 둬요
       });
       map.on("render", sync);
+      // 타일 서버 장애: 타일이 하나도 안 왔는데 에러가 나면 안내해요
+      let tiles = false;
+      map.on("data", (e) => {
+        if (e.dataType !== "source" || !("tile" in e)) return;
+        tiles = true;
+        if (!gone) setFailed(null); // 에러 뒤에 타일이 정상으로 오면 안내를 걷어요
+      });
+      map.on("error", () => { if (!tiles && !gone) setFailed("load"); });
+    }).catch(() => { // 코드(청크)를 못 받음: 오프라인 · 배포 전환
+      if (!gone) setFailed("load");
     });
 
     return () => {
@@ -121,7 +136,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
       mapRef.current = null;
       setLayer(null);
     };
-  }, [homeLng, homeLat]);
+  }, [homeLng, homeLat, attempt]);
 
   const zoomInto = async (item: Item) => {
     const map = mapRef.current;
@@ -140,6 +155,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
   const overlay = (
     <div
       className={styles.overlay}
+      hidden={!!failed}
       onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; }}
       onClickCapture={skipDragClick}
     >
@@ -166,6 +182,16 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
   return (
     <div className={styles.canvas}>
       <div ref={box} className={styles.map} />
+      {failed && (
+        <div className={styles.fallback} role="alert">
+          {homeMarker && <div className={styles.fallbackHome}>{homeMarker}</div>}
+          <p className={styles.fallbackCount}>받은 편지 {pins.length}통</p>
+          <p className={styles.fallbackText}>
+            {failed === "webgl" ? "이 브라우저에서는 지도를 그리지 못해요" : "지도를 불러오지 못했어요"}
+          </p>
+          <button type="button" className={styles.retry} onClick={() => setAttempt((n) => n + 1)}>다시 시도</button>
+        </div>
+      )}
       {layer && createPortal(overlay, layer)}
     </div>
   );
