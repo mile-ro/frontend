@@ -1,4 +1,4 @@
-/* Figma v3.3 C05 (3293:51258) · C07 (3293:51403). 375 기준, 상태 바(48) 아래부터 잰 값 */
+/* Figma v3.3 C05 (3293:51258) · C3 다 읽음 (Figma C). 375 기준, 상태 바(48) 아래부터 잰 값 */
 
 /* C05: 상태 바 아래 56 에 「12월 25일 0시」, 8 아래 메리 크리스마스 (Hero 34) */
 .skyHead { display: flex; flex-direction: column; gap: 8px; padding: 56px var(--gutter) 0; text-align: center; }
@@ -6,7 +6,7 @@
 .hero { font-size: 34px; font-weight: 600; line-height: 44px; letter-spacing: -0.025em; white-space: pre-line; color: var(--on-dark); }
 
 /* 선물 더미 자리 228×224 (모서리 130), 제목 아래 23 */
-.gifts, .tree {
+.gifts {
   display: grid; place-items: center; margin: 0 auto;
   border: 1px dashed var(--slot-line); background: var(--slot);
   font-size: 12px; line-height: 17px; color: var(--text-faint);
@@ -19,9 +19,12 @@
 .countTitle b { font-weight: 600; color: var(--gold-muted); } /* Figma 노트: 금색 숫자 하나로 도착을 알려요 (gold-muted · C05 편지 수 숫자) */
 .countSub { font-size: 14px; line-height: 21px; letter-spacing: -0.003em; color: var(--on-dark-sub); }
 
-/* C07: 상단 바(52) 아래 36 에 트리 190×228 (모서리 24), 32 아래 제목 */
-.tree { width: 190px; height: 228px; margin-top: 8px; border-radius: 24px; } /* body 위 여백 28 + 8 = 36 */
-.readHead { display: flex; flex-direction: column; gap: 8px; margin-top: 32px; text-align: center; }
-.readTitle { font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; white-space: pre-line; }
-.readSub { font-size: 16px; line-height: 24px; color: var(--text-sub); }
+/* C3: 밤하늘 바탕 (버튼은 초록이라 theme 은 map, 바탕만 sky 그라데이션) */
+.skyBg { position: absolute; inset: 0; background: var(--sky-gradient); }
 
+/* 초록 봉투 78×64, 화면 가운데보다 조금 위. 그 아래 20 에 제목 */
+.readArt { display: flex; justify-content: center; margin-top: 128px; }
+.readArt img { filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35)); }
+.readHead { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; text-align: center; }
+.readTitle { font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; white-space: pre-line; color: var(--on-dark); }
+.readSub { font-size: 16px; line-height: 24px; letter-spacing: -0.005em; color: var(--on-dark-sub); }

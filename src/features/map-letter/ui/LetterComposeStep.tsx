@@ -2,8 +2,9 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LETTER_MAX_LENGTH } from "@/entities/letter/model";
+import { LetterSheet, letterText } from "@/entities/letter/ui/LetterSheet";
 import type { EnvelopeChoice } from "@/seasons/christmas/objects";
-import { Button, Icon, RemoteImage, ScreenLayout, TopBar } from "@/shared/ui";
+import { Button, RemoteImage, ScreenLayout, TopBar } from "@/shared/ui";
 import type { SaveStatus } from "../lib/save-status";
 import styles from "./LetterComposeStep.module.css";
 
@@ -53,30 +54,22 @@ export function LetterComposeStep({
         </>
       }
     >
-      <article className={styles.paper} data-paper={paper}>
-        <div className={styles.sheet}>
-          <header className={styles.head}>
-            <span className={styles.art} aria-hidden>
-              <RemoteImage src={art} alt="" draggable={false} onExpired={onArtExpired} />
-            </span>
-            {region && <p className={styles.region}><Icon name="pin" size={12} />{region}</p>}
-          </header>
-          <p className={`${styles.letter} ${styles.to}`}>To. {to}</p>
-          <textarea
-            aria-label={`${to}에게 쓸 편지`}
-            ref={area}
-            className={`${styles.letter} ${styles.body}`}
-            value={content}
-            onChange={(e) => onContentChange(e.target.value)}
-            maxLength={LETTER_MAX_LENGTH}
-            rows={4}
-            placeholder={`${to}에게 하고 싶은 말을 적어 주세요`}
-          />
-          <p className={styles.count} aria-live="polite">{content.length} / {LETTER_MAX_LENGTH}</p>
-          {photo}
-          <p className={`${styles.letter} ${styles.from}`}>From. {nickname}</p>
-        </div>
-      </article>
+      <LetterSheet paper={paper} region={region} art={<RemoteImage src={art} alt="" draggable={false} onExpired={onArtExpired} />}>
+        <p className={`${letterText.letter} ${letterText.to}`}>To. {to}</p>
+        <textarea
+          aria-label={`${to}에게 쓸 편지`}
+          ref={area}
+          className={`${letterText.letter} ${styles.body}`}
+          value={content}
+          onChange={(e) => onContentChange(e.target.value)}
+          maxLength={LETTER_MAX_LENGTH}
+          rows={4}
+          placeholder={`${to}에게 하고 싶은 말을 적어 주세요`}
+        />
+        <p className={styles.count} aria-live="polite">{content.length} / {LETTER_MAX_LENGTH}</p>
+        {photo}
+        <p className={`${letterText.letter} ${letterText.from}`}>From. {nickname}</p>
+      </LetterSheet>
       <div className={styles.meta}>
         <p className={styles.save} data-status={saveStatus} role="status">
           {saveStatus === "saving" && "저장 중…"}

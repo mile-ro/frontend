@@ -2,16 +2,19 @@
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
+import { Snowfall } from "@/seasons/ui/Snowfall";
 import { Icon, ScreenLayout, useToast } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
-import { LetterPaper, PaperState } from "./LetterPaper";
+import { envelopeArt } from "@/seasons/christmas/objects";
+import { LetterPaper, type LetterPreview, PaperState } from "./LetterPaper";
 import styles from "./LetterViewer.module.css";
 
 const SWIPE_PX = 40; // 이만큼 가로로 밀면 넘겨요
 const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가지 않게
 
 /**
- * C06 편지 보기 (Figma v3.3 3293:51285). 받은 편지를 한 통씩 넘겨 봐요.
+ * C2 편지 보기 (Figma C: 12/25 0시 오픈). 밤하늘 위에서 받은 편지를 한 통씩 넘겨 봐요.
+ * 편지는 쓴 사람이 고른 오브제의 편지지-v2 로 보여요 (LetterPaper)
  * - 오른쪽을 누르거나 왼쪽으로 밀면 다음, 왼쪽을 누르거나 오른쪽으로 밀면 이전. 키보드 ← → 도 돼요
  * - 보이는 편지만 POST …/open 으로 열어요. 미리 열면 안 본 편지도 서버에서 읽음이 돼서 미리 열지 않아요
  * - 너무 빨리 넘기지 않게 넘긴 뒤 TAP_GAP_MS 동안은 탭을 받지 않아요 (스와이프 · 키보드는 그대로)
@@ -19,14 +22,17 @@ const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가
  * - 마지막 편지에서 다음 → onDone (C07). 받는 동안은 더 안 눌리고, 실패하면 토스트. 「X」 → onClose (C05)
  * - 키를 누르고 있어도(e.repeat) 한 통만 넘어가요. Esc 는 닫기(C05). 위 진행 막대, 마지막 편지엔 안내 문구, 밀 때는 편지가 손가락을 따라가요
  * - 편지가 솟아오르는 움직임(480ms)만 넣었어요. 선물 상자 그림은 아직 없어요
+ * - 여는 동안에도 핀 정보로 그 편지의 편지지 · 그림 · 지역 · From. 을 먼저 그리고, 다음 편지 그림은 미리 받아 둬요.
+ *   본문은 미리 열지 않아요(여는 순간 서버가 읽음으로 쳐요)
  */
-export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
-  letterIds: number[];
+export function LetterViewer({ letters, onClose, onDone, onSessionLost }: {
+  letters: (LetterPreview & { letterId: number })[]; // 지도 핀 (주인이라 letterId 가 있어요)
   onClose: () => void;
   onDone: () => Promise<void>; // 마일맵을 다시 받아 와요. 실패하면 던져요
   onSessionLost: () => void; // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
 }) {
   const [index, setIndex] = useState(0);
+  const letterIds = letters.map((l) => l.letterId);
   const letterId = letterIds[index] ?? null;
   const letter = useOpenLetter(letterId);
   const start = useRef<{ x: number; y: number } | null>(null);
@@ -65,6 +71,14 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
     counted.current.add(letterId);
     track("letter_open");
   }, [letter.isSuccess, letterId]);
+
+  // 다음 편지 그림(오브제 · 스티커)을 미리 받아 둬서 넘기자마자 편지지가 바로 보여요
+  const nextArt = letters[index + 1] ? envelopeArt(letters[index + 1].envelopeDesign, letters[index + 1].envelopeImageUrl) : null;
+  useEffect(() => {
+    if (!nextArt) return;
+    const img = new Image();
+    img.src = nextArt;
+  }, [nextArt]);
 
   useEffect(() => {
     if (failure === "session") onSessionLost();
@@ -125,6 +139,8 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
     // 밀기는 편지 위뿐 아니라 화면 어디서든 받아요(편지가 작아도 쉽게 넘기도록). 넘기기 탭 자리는 편지 쪽에만 둬요
     <div className={styles.area} onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { start.current = null; follow(0); }}>
     <ScreenLayout
+      theme="sky"
+      background={<Snowfall />}
       top={
         <div className={styles.top}>
           <button type="button" className={styles.close} onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
@@ -144,7 +160,7 @@ export function LetterViewer({ letterIds, onClose, onDone, onSessionLost }: {
         <button type="button" className={styles.nextZone} onClick={() => tap(next)()} disabled={finishing} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div ref={drag}>
           <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
-            {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} />}
+            {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={letters[index]} />}
           </div>
         </div>
       </div>

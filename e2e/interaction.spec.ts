@@ -253,7 +253,8 @@ test.describe("20. 에러 경계", () => {
   test("없는 mapId → not-found 화면, 「내 마일맵 만들기」 · 「관리 링크로 열기」", async ({ page }) => {
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "찾을 수 없는 페이지예요" })).toBeVisible();
-    await page.getByRole("button", { name: "관리 링크로 열기" }).click();
+    // 왼쪽 아래 글자 버튼은 개발 서버의 Next.js 배지에 가려서 클릭 대신 키보드로 눌러요 (운영에는 배지가 없어요)
+    await page.getByRole("button", { name: "관리 링크로 열기" }).press("Enter");
     await expect(page).toHaveURL(/\/map$/);
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
     await page.getByRole("button", { name: "내 마일맵 만들기" }).click();
