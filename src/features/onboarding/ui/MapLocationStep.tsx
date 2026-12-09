@@ -1,12 +1,11 @@
 "use client";
 
-import { MonoMapBackdrop } from "@/entities/christmas-map/ui/MonoMapBackdrop";
 import { RegionPicker } from "@/entities/sigungu/ui/RegionPicker";
-import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui";
 
 /**
- * A07 내 위치 등록 (주인) · A07-f 위치 실패. 내 동네는 만든 뒤 바꿀 수 없어요.
+ * A3 내 위치 등록 (주인) · A3-f 위치 실패 (Figma 3293:49483 · 3293:49563, A2 와 같은 배경 paper-dots). 내 동네는 만든 뒤 바꿀 수 없어요.
+ * 지역을 고르기 전에는 버튼이 비활성이에요(누르면 「지역을 골라 주세요」).
  * 고른 지역은 부모(app/start)가 들고 있고, 「마일맵 만들기」를 누르면 onCreate 로 넘겨요.
  */
 export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, onBack }: {
@@ -21,9 +20,9 @@ export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, 
 
   return (
     <ScreenLayout
-      background={<MonoMapBackdrop />}
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle sub={"상세 주소 없이 ‘구’ 단위까지만 표시돼요\n만든 뒤에는 바꿀 수 없어요"}>{`${name}님의\n기준 위치를 정해주세요`}</ScreenTitle>}
+      title={<ScreenTitle sub="상세 주소 없이 ‘구’ 단위까지만 표시돼요">{`${name}님의\n기준 위치를 어디로 할까요?`}</ScreenTitle>}
       cta={
         <>
           {toast}
@@ -35,7 +34,7 @@ export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, 
               onCreate(code, (message) => show(message, { error: true }));
             }}
           >
-            {code ? `${regionLabel(code)}에서 마일맵 만들기` : "마일맵 만들기"}
+            마일맵 만들기
           </Button>
         </>
       }

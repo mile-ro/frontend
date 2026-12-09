@@ -1,3 +1,6 @@
-/* Figma v3.3 A02 (3293:49444): 제목 묶음 아래 32 에 입력 (본문 기본 여백 28 + 4) */
+/* Figma A2 (3293:49444): 제목 묶음 아래 32 에 입력 (본문 기본 여백 28 + 4). 「이미 마일맵이 있으신가요?」는 다음 버튼 위 17 */
 .form { margin-top: 4px; }
-.exists { display: block; margin-top: 16px; text-align: center; font-size: 14px; color: var(--text-sub); text-decoration: underline; }
+.exists {
+  display: inline-flex; align-self: center; align-items: center; gap: 8px; margin-bottom: 13px;
+  font-size: 14px; line-height: 21px; color: var(--text-sub);
+}

@@ -3,6 +3,7 @@
  * 화면 루트에 data-theme 를 달아 고른다. 없으면 라이트(globals.css).
  *   data-theme="map" : 크리스마스 밤 지도 (C00 · C01 · C03 · C08 · C10)
  *   data-theme="sky" : 눈 내리는 밤하늘 (A01 · C05)
+ * 배경 사진은 ScreenLayout backdrop → [data-backdrop="이름"] 토큰 (아래 「배경 사진」)
  * 지도 위 바텀시트 · 모달은 라이트 유리 그대로라 data-theme="light" 로 되돌린다.
  */
 [data-season="christmas"] {
@@ -58,4 +59,18 @@
   --slot: rgba(23, 36, 30, 0.03);
   --slot-line: rgba(23, 36, 30, 0.16);
   color: var(--text);
+}
+
+/*
+ * 배경 사진 (ScreenLayout backdrop). 화면마다 이름 하나로 골라요.
+ * --backdrop-image · size · repeat · position · color(사진 전 바탕) · fade(위쪽 흐림)
+ */
+/* A2 이름 정하기 (Figma 3468:30714 「image 33」). 점무늬 한 칸(173×175.4)을 반복하고, 제목 · 입력 뒤는 바탕색으로 흐려요 */
+[data-season="christmas"] [data-backdrop="paper-dots"] {
+  --backdrop-color: #f5f5f4;
+  --backdrop-image: url("/seasons/christmas/backdrops/paper-dots.svg");
+  --backdrop-size: 173px 175.4px;
+  --backdrop-repeat: repeat;
+  --backdrop-position: 0 0;
+  --backdrop-fade: linear-gradient(180deg, #f5f5f4 0, #f5f5f4 240px, rgba(245, 245, 244, 0) 370px);
 }

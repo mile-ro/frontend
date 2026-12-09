@@ -22,6 +22,13 @@ function installHooks() {
   w.__fail = [];
   w.__brokenImages = 0;
   w.__photoPins = false;
+  // A8 편지 도착 팝업은 모든 화면 위에 떠서 다른 테스트를 막아요. 기본은 「다 봤음」으로 두고, showArrivals(page) 로 지워요
+  try {
+    const key = "milero.arrival.3f2a8c1e-7b4d-4e9a-9c1b-2d5e6f7a8b9c";
+    if (localStorage.getItem(key) === null) localStorage.setItem(key, String(Number.MAX_SAFE_INTEGER)); // 앱이 남긴 표시는 그대로 둬요
+  } catch {
+    // 저장소가 없는 페이지(about:blank)
+  }
   w.URL = new Proxy(URL, {
     construct(target, args: [string | URL, (string | URL)?], newTarget) {
       if (args[1] === "http://mock.local") {
@@ -105,6 +112,16 @@ export const photoPins = (page: Page) => page.addInitScript(() => { (window as u
 
 /** 사진 주소가 든 다음 응답 n 개의 그림 주소를 깨뜨려요(만료 흉내). 그 뒤 응답은 정상 주소. goto 전에 불러도 돼요 */
 export const breakImages = (page: Page, n = 1e9) => page.addInitScript((count) => { (window as unknown as Hooks).__brokenImages = count; }, n);
+
+/**
+ * A8 「이미 본 편지」 표시를 정해요. mark 가 없으면 「안 봄」(지금 편지가 모두 새 편지). goto 전에 불러요.
+ * 첫 페이지에서 한 번만 정해서, 그 뒤 다시 들어올 때는 앱이 남긴 표시를 그대로 봐요
+ */
+export const showArrivals = (page: Page, mark?: string) => page.addInitScript((at) => {
+  if (location.origin === "null" || sessionStorage.getItem("e2e.arrivals")) return;
+  sessionStorage.setItem("e2e.arrivals", "1");
+  localStorage.setItem("milero.arrival.3f2a8c1e-7b4d-4e9a-9c1b-2d5e6f7a8b9c", at ? String(Date.parse(at)) : "");
+}, mark ?? "");
 
 /** 쿠키 소실 (목업 콘솔 함수) */
 export const loseSession = (page: Page) => page.evaluate(() => (window as unknown as Hooks).mockLoseSession());

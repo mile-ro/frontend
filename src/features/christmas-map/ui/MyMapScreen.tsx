@@ -16,7 +16,7 @@ export function MyMapScreen({ name, letterCount, countdown, map, onShare, onMenu
   countdown: string | null; // null = 아직 계산 전 · 오픈 뒤
   map: ReactNode;
   onShare: () => void;
-  onMenu: () => void; // MY 버튼 → C03-m
+  onMenu: () => void; // 유저 아이콘 → A6-m
   children?: ReactNode; // 시트 · 토스트
 }) {
   return (

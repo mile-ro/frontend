@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
-import { useMileMap } from "@/entities/christmas-map/api";
+import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import type { MapPin } from "@/entities/christmas-map/model";
@@ -13,7 +13,9 @@ import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
-import { WelcomeDialog, WelcomeLetter } from "@/features/christmas-map/ui/Welcome";
+import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
+import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
+import { WelcomeOnboarding } from "@/features/onboarding/ui/WelcomeOnboarding";
 import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
 import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
@@ -30,11 +32,13 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * /map = 내 마일맵(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
  *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
- * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 C00 시트, 복사하면 C00-b 토스트
- *   원본이 없으면(새로고침 등) 시트 없이 /map 으로 가고 「관리 링크를 새로 받아 두세요」 토스트. 원본은 시트를 닫으면 메모리에서도 지워요
- * - 편지 0통: 마일맵 위치에 편지를 띄우고, 누르면 시작하기 팝업. 「시작하기」 → 편지를 숨기고 스토리에 올리기 시트
- * - 「편지 받기」: 스토리에 올리기 시트(C03-s)
- * - 유저 아이콘 → 메뉴(C03-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(C03-n) → 새 링크는 C00 시트(renewed)로
+ * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 A4 온보딩 → 「시작하기」 → A5 관리 링크 카드, 복사하면 A5-c 토스트
+ *   A4 는 이 원본이 있을 때만 떠요. 원본은 메모리에만 있어서 새로고침 · 관리 링크로 되찾기(?recovered=1) · 다른 기기 · 쿠키 삭제 뒤에는
+ *   다시 뜰 수 없어요. 그래서 따로 「봤음」 기록을 남기지 않아요
+ *   원본이 없으면(새로고침 등) 카드 없이 /map 으로 가고 「관리 링크를 새로 받아 두세요」 토스트. 원본은 카드를 닫으면 메모리에서도 지워요
+ * - A8: 모으는 중(COLLECTING)에 안 본 편지가 있으면 도착 팝업. 다른 카드 · 시트가 없을 때만 띄우고, 닫으면 지금 편지를 본 것으로 남겨요
+ * - 「편지 받기」: 스토리에 올리기 시트(A6-s)
+ * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
  * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요
  * - 세션 · 마일맵이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
  */
@@ -45,9 +49,9 @@ export function MyMapPage() {
   const isNew = params.get("new") === "1";
   const recovered = params.get("recovered") === "1";
   const [manageUrl, setManageUrl] = useState(() => qc.getQueryData<string>(queryKeys.pendingManageLink) ?? null);
-  const { toast, show } = useToast("night");
-  const [welcomeOpen, setWelcomeOpen] = useState(false);
-  const [welcomeDone, setWelcomeDone] = useState(false); // 「시작하기」를 누르면 이번 방문 동안 편지를 숨겨요
+  const { toast, show } = useToast();
+  const [onboarded, setOnboarded] = useState(false); // A4 「시작하기」를 눌렀어요 → A5 카드
+  const [arrivalClosed, setArrivalClosed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rereadIds, setRereadIds] = useState<number[] | null>(null); // 지도에서 다시 볼 편지들
@@ -59,6 +63,7 @@ export function MyMapPage() {
   const open = useOpenWithToken();
   const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
+  const refreshMaps = useRefreshMileMaps();
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
@@ -98,7 +103,7 @@ export function MyMapPage() {
     router.replace("/map"); // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요
     if (saved === "copied") {
       track("manage_link_copy", { method: "copy" });
-      show("관리 링크 복사 완료", { done: true });
+      show("관리용 링크를 복사했어요", { done: true });
     }
   };
 
@@ -145,7 +150,7 @@ export function MyMapPage() {
     if (await copyText(shareUrl)) {
       track("share_link_share", { method: "copy" });
       setMenuOpen(false);
-      show("공유 링크 복사 완료", { done: true });
+      show("공유 링크를 복사했어요", { done: true });
     } else { // 복사가 막힌 인앱 브라우저: 링크 박스를 길게 눌러 복사하는 시트로
       setMenuOpen(false);
       setShareOpen(true);
@@ -175,7 +180,7 @@ export function MyMapPage() {
     setRenewedUrl(null);
     if (saved === "copied") {
       track("manage_link_copy", { method: "copy" });
-      show("관리 링크 복사 완료", { done: true });
+      show("관리용 링크를 복사했어요", { done: true });
     }
   };
   const seasonEndOpen = status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
@@ -187,10 +192,13 @@ export function MyMapPage() {
     const ids = picked.flatMap((p) => (p.letterId === null ? [] : [p.letterId])); // 주인일 때만 letterId 가 와요
     if (ids.length > 0) setRereadIds(ids);
   };
-  const startSharing = () => {
-    setWelcomeOpen(false);
-    setWelcomeDone(true);
-    setShareOpen(true);
+  const creating = isNew && manageUrl !== null;
+  // A8: 다른 카드 · 시트 · 토스트를 띄울 일이 없을 때만. 팝업 하나만 보여 줘요
+  const arrival = status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
+    ? findArrival(milemapId, pins) : null;
+  const closeArrival = () => {
+    markArrivalSeen(milemapId, pins);
+    setArrivalClosed(true);
   };
 
   return (
@@ -202,14 +210,15 @@ export function MyMapPage() {
         <MapCanvas
           pins={pins}
           homeCode={ownerSigunguCode}
-          homeMarker={letterCount === 0 && !welcomeDone ? <WelcomeLetter onOpen={() => setWelcomeOpen(true)} /> : undefined}
           onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
         />
       }
       onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
       onMenu={() => setMenuOpen(true)}
     >
-      {isNew && manageUrl && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
+      {creating && !onboarded && <WelcomeOnboarding onNext={() => setOnboarded(true)} />}
+      {creating && onboarded && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
+      {arrival && <LetterArrivalPopup arrival={arrival} onClose={closeArrival} onExpired={refreshMaps} />}
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
       {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
@@ -221,7 +230,6 @@ export function MyMapPage() {
           show("새해 편지는 준비 중이에요");
         }}
       />
-      <WelcomeDialog open={welcomeOpen} onClose={() => setWelcomeOpen(false)} onStart={startSharing} />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {rereadIds && (
         <LetterPopup

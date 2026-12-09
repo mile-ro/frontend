@@ -90,8 +90,8 @@ export function BottomSheet({ open, onClose, dim = true, label, children, classN
   );
 }
 
-/** 센터 모달. 되돌릴 수 없는 확인과 안내에만 (폭 311 · 모서리 20) */
-export function Dialog({ open, onClose, title, description, children, className }: OverlayProps & { title: ReactNode; description?: ReactNode }) {
+/** 센터 모달. 되돌릴 수 없는 확인과 안내에만 (폭 311 · 모서리 20). art 는 제목 위 그림 자리(A4 · A5 · A8) */
+export function Dialog({ open, onClose, title, description, art, children, className }: OverlayProps & { title: ReactNode; description?: ReactNode; art?: ReactNode }) {
   useEscape(open, onClose);
   const id = useId();
   const closeFromDim = useGuardedClose(open, onClose);
@@ -103,6 +103,7 @@ export function Dialog({ open, onClose, title, description, children, className 
     <>
       <div ref={dimRef} className={styles.dim} onClick={closeFromDim} aria-hidden />
       <section ref={panel} tabIndex={-1} role="alertdialog" aria-modal aria-labelledby={id} data-theme="light" className={cx(styles.strong, styles.dialog, className)}>
+        {art && <div className={styles.art} aria-hidden>{art}</div>}
         <div className={styles.head}>
           <h2 id={id} className={styles.title}>{title}</h2>
           {description && <p className={styles.desc}>{description}</p>}
