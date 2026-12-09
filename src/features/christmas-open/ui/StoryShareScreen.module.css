@@ -12,3 +12,6 @@
 
 /* 버튼 위 안내 (Caption 12/17). 버튼까지 9 = cta gap 4 + 5 */
 .hint { margin-bottom: 5px; font-size: 12px; line-height: 17px; color: var(--text-faint); text-align: center; }
+
+/* 토스트 자리: 버튼(54) + 4 + 링크 복사(44) 위 12 */
+.toastAt { display: contents; --toast-offset: 114px; }

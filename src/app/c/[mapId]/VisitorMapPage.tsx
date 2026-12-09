@@ -28,7 +28,7 @@ export function VisitorMapPage() {
   const start = useStartSession();
   const untilOpen = useUntilOpen();
   useRefetchAtOpen(mapId, map.data?.status, untilOpen);
-  const { toast, show } = useToast("night"); // 밤 지도 위라 어두운 토스트 (light 는 글자가 흰색이 돼 안 보여요)
+  const { toast, show } = useToast();
   const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
   const [writing, setWriting] = useState(false);
 

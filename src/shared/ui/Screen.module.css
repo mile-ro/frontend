@@ -1,6 +1,13 @@
 .screen { position: relative; display: flex; flex-direction: column; min-height: 100dvh; overflow: hidden; padding-top: env(safe-area-inset-top); }
 .screen[data-theme="light"] { background: var(--bg-gradient); }
 .background { position: absolute; inset: 0; z-index: 0; }
+/* 배경 사진: 값은 시즌 테마의 [data-backdrop] 토큰. 위쪽 흐림(--backdrop-fade)으로 제목 뒤를 비워요 */
+.backdrop {
+  position: absolute; inset: 0; z-index: 0;
+  background-color: var(--backdrop-color, transparent); background-image: var(--backdrop-image, none);
+  background-size: var(--backdrop-size, cover); background-repeat: var(--backdrop-repeat, no-repeat); background-position: var(--backdrop-position, top center);
+}
+.backdrop::after { content: ""; position: absolute; inset: 0; background: var(--backdrop-fade, none); }
 .layer { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; }
 /* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
 .screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
@@ -24,3 +31,17 @@
 .countdown[data-plain] { padding: 0; background: none; backdrop-filter: none; border: 0; box-shadow: none; }
 .countdownLabel { font-size: 16px; line-height: 17px; color: var(--on-dark-sub); }
 .countdownValue { font-size: 32px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--snow); font-variant-numeric: tabular-nums; }
+
+/*
+ * 화면 전환 모션. 페이지 · 단계(A2 → A3 등)가 바뀌면 ScreenLayout 이 새로 그려져서 모든 화면에 같이 걸려요.
+ * 배경은 천천히 페이드, 제목은 살짝 올라오며, 본문 · 버튼은 조금씩 늦게 페이드.
+ * 본문 · 버튼 안에는 position: fixed(FAB · 시트 · 토스트)가 있어서 transform 을 쓰지 않아요(쓰면 fixed 기준이 바뀌어요).
+ * from 만 두고 fill-mode backwards 라 끝난 뒤엔 아무 스타일도 남지 않아요. 동작 줄이기 설정이면 globals.css 가 멈춰요
+ */
+.background, .backdrop { animation: screen-fade 480ms ease-out backwards; }
+.top, .title { animation: screen-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.title { animation-delay: 40ms; }
+.body { animation: screen-fade 420ms ease-out 100ms backwards; }
+.cta { animation: screen-fade 420ms ease-out 160ms backwards; }
+@keyframes screen-fade { from { opacity: 0; } }
+@keyframes screen-rise { from { opacity: 0; transform: translateY(12px); } }

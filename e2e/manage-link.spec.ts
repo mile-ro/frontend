@@ -55,19 +55,21 @@ test.describe("8. 관리 링크 붙여넣기 파서 (C09)", () => {
   });
 });
 
-test.describe("9. 관리 링크 시트 (C00)", () => {
+test.describe("9. 온보딩(A4) → 관리 링크 카드(A5)", () => {
   test.use({ baseURL: url("newUser") });
 
   test("복사 전에는 Esc · 딤으로 안 닫히고 안내가 떠요 @inapp", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await createMap(page);
-    const sheet = page.getByRole("dialog", { name: "관리 링크 저장" });
+    await expect(page.getByRole("alertdialog", { name: /마일로에 오신 걸\s*환영해요/ })).toBeVisible();
+    await page.getByRole("button", { name: "시작하기" }).click();
+    const sheet = page.getByRole("alertdialog", { name: /이 링크로 열어요/ });
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("button", { name: "닫기" })).toBeHidden();
 
     await page.waitForTimeout(400); // 연 직후 300ms 는 딤 클릭을 무시해서
     await page.keyboard.press("Escape");
-    await expect(sheet.getByRole("alert")).toHaveText(/먼저 링크를 저장해 주세요/);
+    await expect(sheet.getByRole("alert")).toHaveText("링크를 복사하면 닫을 수 있어요");
     await page.mouse.click(195, 40); // 시트 밖(딤)
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("alert")).toBeVisible();
@@ -76,7 +78,8 @@ test.describe("9. 관리 링크 시트 (C00)", () => {
   test("카톡을 못 열면 링크를 복사하고 시트는 그대로 둬요 @inapp", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await createMap(page);
-    const sheet = page.getByRole("dialog", { name: "관리 링크 저장" });
+    await page.getByRole("button", { name: "시작하기" }).click();
+    const sheet = page.getByRole("alertdialog", { name: /이 링크로 열어요/ });
     await sheet.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
     await expect(sheet.getByRole("status")).toHaveText(/카톡을 열지 못해 링크를 복사했어요/);
     await expect(sheet).toBeVisible();
@@ -88,9 +91,19 @@ test.describe("9. 관리 링크 시트 (C00)", () => {
   test("「링크만 복사」하면 시트가 닫히고 완료 토스트가 떠요", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await createMap(page);
+    await page.getByRole("button", { name: "시작하기" }).click();
     await page.getByRole("button", { name: "링크만 복사" }).click();
-    await expect(page.getByRole("dialog", { name: "관리 링크 저장" })).toBeHidden();
-    await expect(page.getByText("관리 링크 복사 완료")).toBeVisible();
+    await expect(page.getByRole("alertdialog", { name: /이 링크로 열어요/ })).toBeHidden();
+    await expect(page.getByText("관리용 링크를 복사했어요")).toBeVisible();
+  });
+
+  test("새로고침하면 온보딩 · 카드가 다시 뜨지 않아요(원본은 메모리에만)", async ({ page }) => {
+    await createMap(page);
+    await expect(page.getByRole("alertdialog", { name: /환영해요/ })).toBeVisible();
+    await page.reload();
+    await expect(page).toHaveURL(/\/map$/);
+    // 목업은 새로고침하면 상태가 처음으로 돌아가요(new-user = 마일맵 없음). 여기서는 온보딩 · 카드가 다시 안 뜨는 것만 봐요 (토스트는 10번)
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
   });
 });
 
@@ -102,7 +115,7 @@ test.describe("10. ?new=1 원본 유실", () => {
     await expect(page).toHaveURL(/\/map$/);
     const toast = page.getByText("관리 링크를 새로 받아 두세요. 메뉴에서 받을 수 있어요");
     await expect(toast).toBeVisible();
-    await expect(page.getByRole("dialog", { name: "관리 링크 저장" })).toBeHidden();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
     await expect(toast).toBeHidden({ timeout: 6_000 }); // 사라진 뒤 다시 안 떠요
     await page.waitForTimeout(1_000);
     await expect(toast).toBeHidden();

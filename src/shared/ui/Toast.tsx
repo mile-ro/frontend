@@ -2,39 +2,46 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import styles from "./Toast.module.css";
-import { cx } from "./cx";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 
-export type ToastTheme = "light" | "night";
-type ToastData = { message: string; done?: boolean; error?: boolean };
+type ToastOptions = {
+  done?: boolean; // 완료 결과 → 체크 아이콘
+  error?: boolean; // 오류 → 느낌표 아이콘, 5초 동안
+  icon?: IconName | null; // 아이콘만 바꿀 때. null 이면 아이콘 없이
+};
+type ToastData = { message: string } & ToastOptions;
 const ERROR_MS = 5000; // 오류는 읽을 시간을 더 줘요
 
-/** 메시지 한 줄. 체크 아이콘은 "완료" 결과일 때만 (done) */
-export function Toast({ message, done, error, theme = "light" }: ToastData & { theme?: ToastTheme }) {
+/**
+ * 토스트 한 줄 (Glass Strong, 모든 화면 공통). 지도 · 밤하늘 위에서도 라이트 유리로 떠요(data-theme="light").
+ * 아이콘은 icon 으로 바꿀 수 있어요. 안 주면 done → 체크(초록), error → 느낌표, 그 밖엔 없음
+ */
+export function Toast({ message, done, error, icon }: ToastData) {
+  const name = icon === undefined ? (done ? "check" : error ? "alert" : null) : icon;
   return (
-    <div className={cx(styles.toast, styles[theme])} role={error ? "alert" : undefined}>
-      {done && <Icon name="check" size={18} />}
+    <div className={styles.toast} data-theme="light" data-icon={name ?? undefined} role={error ? "alert" : undefined}>
+      {name && <Icon name={name} size={20} />}
       <span>{message}</span>
     </div>
   );
 }
 
 /**
- * const { toast, show } = useToast("night"); → show("내 마일맵을 찾았어요", { done: true })
+ * const { toast, show } = useToast(); → show("관리용 링크를 복사했어요", { done: true }) · show("…", { icon: "copy" })
  * toast 를 화면에 한 번 렌더해 두면 2.5초(오류는 { error: true } 로 5초) 뒤 사라져요. 스크린 리더에도 읽혀요.
  */
-export function useToast(theme: ToastTheme = "light", duration = 2500) {
+export function useToast(duration = 2500) {
   const [data, setData] = useState<(ToastData & { key: number }) | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const show = useCallback((message: string, o: { done?: boolean; error?: boolean } = {}) => {
+  const show = useCallback((message: string, o: ToastOptions = {}) => {
     clearTimeout(timer.current);
-    setData({ message, done: o.done, error: o.error, key: Date.now() });
+    setData({ message, ...o, key: Date.now() });
     timer.current = setTimeout(() => setData(null), o.error ? Math.max(duration, ERROR_MS) : duration);
   }, [duration]);
   useEffect(() => () => clearTimeout(timer.current), []);
   const toast = (
     <div className={styles.wrap} role="status" aria-live="polite">
-      {data && <Toast key={data.key} message={data.message} done={data.done} error={data.error} theme={theme} />}
+      {data && <Toast key={data.key} message={data.message} done={data.done} error={data.error} icon={data.icon} />}
     </div>
   );
   return { toast, show };

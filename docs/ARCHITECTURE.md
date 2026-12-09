@@ -48,6 +48,7 @@ src/
 │   ├── onboarding/            # api/ ui/      닉네임 → 위치 → 마일맵 생성 (관리 링크 원본 1회 수신)
 │   ├── manage-link/           # api/ lib/ ui/ C00·C03-n·C09·C10 (카카오 SDK, 토큰 추출)
 │   ├── share-link/            # ui/          C03-s 스토리 카드 + 공유 링크 복사
+│   ├── letter-arrival/        # lib/ ui/      A8 편지 도착 팝업 (안 본 편지 표시)
 │   ├── christmas-map/         # ui/           C03·C03-m·C01·C08
 │   ├── map-letter/            # api/ lib/ ui/ C02·A03·A03-b·A07·A08·C04·C04-b
 │   └── christmas-open/        # api/ ui/      C05·C06·C07

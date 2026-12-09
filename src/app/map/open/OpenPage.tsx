@@ -109,13 +109,13 @@ export function OpenPage() {
       setRenewedUrl(null);
       if (saved === "copied") {
         track("manage_link_copy", { method: "copy" });
-        show("관리 링크 복사 완료", { done: true });
+        show("관리용 링크를 복사했어요", { done: true });
       }
     };
     return (
       <AllReadScreen count={letterCount} onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)}>
         <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
-        {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
+        {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed opened onSaved={closeRenewed} onClose={() => closeRenewed()} />}
         {toast}
       </AllReadScreen>
     );
@@ -149,7 +149,7 @@ export function OpenPage() {
       // 스토리를 본 사람은 마일로 메인으로 와요 (Figma C06-s: ?from=story). 12/25 이후라 친구 공유 링크는 넣지 않아요
       if (await copyText(`${window.location.origin}/?from=story`)) {
         track("story_share", { method: "copy" });
-        show("링크 복사 완료", { done: true });
+        show("링크를 복사했어요", { done: true });
       }
       else show("복사하지 못했어요. 다시 눌러 주세요");
     };

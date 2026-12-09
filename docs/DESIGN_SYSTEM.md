@@ -16,7 +16,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | Night Sky | `--sky-gradient` + 눈 | A01 · C05 | `data-theme="sky"` |
 
 - 지도 위 바텀시트 · 모달은 라이트 유리(Glass Strong)로 띄워 읽기를 우선해요. 시트 루트에 `data-theme="light"`.
-- 지도에 직접 떠 있는 카운트다운 · MY · 이름표 · 토스트만 Night Glass를 써요.
+- 지도에 직접 떠 있는 카운트다운 · 유저 아이콘 · 이름표만 Night Glass를 써요. 토스트는 어느 화면에서나 Glass Strong 하나예요(아이콘만 바꿔요).
 
 ## 2. 컬러
 
@@ -33,7 +33,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | `--primary` | `#1F4A3A` | CTA · FAB · 선택 테두리 |
 | `--primary-tint` | `#539F6A` 25% | 되돌릴 수 없는 확인(새로 받기) 바탕 |
 | `--red` | `#D92D3A` | 입력 커서 · 편지지 스트라이프 · 소인 · 밀랍 봉인 |
-| `--green` | `#23855B` | 라이트 토스트 완료 체크 |
+| `--green` | `#23855B` | 토스트 완료 체크 |
 | `--gold-deep` | `#A87B26` | 관리 링크 열쇠 아이콘 |
 | `--paper` · `--paper-line` · `--letter-ink` · `--letter-sub` | `#FFFDF7` · `#EEE5D3` · `#3A2A1E` · `#8C7B66` | 편지지 |
 
@@ -45,7 +45,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | `--map-label` | 크림 `#F6EFDF` 45% | 지역 이름 |
 | `--gold` | `#F2C063` | 창문 · 가로등 불빛, 카운트다운 숫자 (+ `--gold-glow`) |
 | `--lamp` | `#FFC95C` | 마커 뒤 빛 · 새 편지 점 · +N 배지 |
-| `--night-glass` / `--night-line` | 그린 `#18261F` 72% / 화이트 14% | 카운트다운 · MY · 이름표 · 밤 토스트 |
+| `--night-glass` / `--night-line` | 그린 `#18261F` 72% / 화이트 14% | 카운트다운 · 유저 아이콘 · 이름표 |
 | `--night-surface` | `#12241D` | 지도 위 스티커 자리 |
 | `--on-dark` / `--on-dark-sub` / `--on-dark-faint` | `#F3EEE4` / `#A3AAA6` / `#6C7570` | 어두운 바탕 위 글자 |
 | `--sky-gradient` | `#0D1A2A` → `#0F2A20` 55% → `#0A1E17` | A01 · C05 바탕 |

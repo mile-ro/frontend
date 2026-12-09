@@ -5,14 +5,22 @@ import { Icon } from "./Icon";
 export type ScreenTheme = "light" | "map" | "sky";
 
 /**
+ * 화면 뒤에 까는 배경 사진 이름. 사진 · 크기 · 반복 · 위쪽 흐림은 시즌 테마 CSS 가 정해요.
+ * 새 배경 등록: ① public/seasons/<시즌>/backdrops/ 에 파일 ② seasons/<시즌>/theme.css 에 [data-backdrop="이름"] 토큰 ③ 여기 이름 추가
+ */
+export type ScreenBackdrop = "paper-dots";
+
+/**
  * Figma 화면 5슬롯: background(지도 · 눈) · top · title · children(본문) · cta.
  * theme: light = 일반 화면 · map = 밤 지도 · sky = A01 · C05 밤하늘 (seasons/christmas/theme.css)
+ * backdrop: 배경 사진 (theme 바탕 위, background 슬롯 아래)
  */
-export function ScreenLayout({ theme = "light", background, top, title, children, cta }: {
-  theme?: ScreenTheme; background?: ReactNode; top?: ReactNode; title?: ReactNode; children?: ReactNode; cta?: ReactNode;
+export function ScreenLayout({ theme = "light", backdrop, background, top, title, children, cta }: {
+  theme?: ScreenTheme; backdrop?: ScreenBackdrop; background?: ReactNode; top?: ReactNode; title?: ReactNode; children?: ReactNode; cta?: ReactNode;
 }) {
   return (
     <main className={styles.screen} data-theme={theme}>
+      {backdrop && <div className={styles.backdrop} data-backdrop={backdrop} aria-hidden />}
       {background && <div className={styles.background}>{background}</div>}
       <div className={styles.layer}>
         {top}

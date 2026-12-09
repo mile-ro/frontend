@@ -1,0 +1,5 @@
+/* Figma A4: 세로로 긴 카드(311 × 약 430), 그림 · 글은 위쪽, 「시작하기」는 아래 꽉 차게 */
+.card { min-height: min(430px, calc(100dvh - 2 * var(--gutter))); padding: 40px 24px 24px; gap: 16px; }
+.card h2 { font-size: 22px; line-height: 31px; }
+.card p { font-size: 15px; line-height: 23px; }
+.start { margin-top: auto; }
