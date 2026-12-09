@@ -1,7 +1,7 @@
 /**
  * 목업 데이터와 메모리 저장소. 새로고침하면 처음 상태로 돌아가요.
  * 모양은 backend docs/milemap-api.md 계약서를 그대로 따라요.
- * envelopeDesign 값은 Figma A03 오브제 코드(ENVELOPE · BUNGEOPPANG · TREE · GIFT)와 사진 스티커 PHOTO 예요.
+ * envelopeDesign 값은 Figma A03 오브제 코드(MILO · ENVELOPE · BUNGEOPPANG · TREE · GIFT)와 사진 스티커 PHOTO 예요.
  */
 import { publicEnv } from "@/shared/config/public-env";
 
@@ -61,7 +61,7 @@ function initialState() {
     received(107, "루돌프", "ENVELOPE", "11680", "강남역에서 쓰는 두 번째 강남 편지.", "2026-12-02T12:00:00+09:00"),
     received(108, "별", "BUNGEOPPANG", "11680", "붕어빵 사 들고 가는 길이야.", "2026-12-04T18:30:00+09:00"),
     received(109, "눈꽃", "GIFT", "11680", "강남에서 선물 하나 더.", "2026-12-06T09:15:00+09:00"),
-    received(110, "호두", "TREE", "26350", "해운대 바다 보면서 써.", "2026-12-08T20:00:00+09:00"),
+    received(110, "호두", "MILO", "26350", "해운대 바다 보면서 써.", "2026-12-08T20:00:00+09:00"),
   ];
   return {
     hasSession: scenario !== "no-session",

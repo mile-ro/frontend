@@ -9,6 +9,9 @@
 }
 .backdrop::after { content: ""; position: absolute; inset: 0; background: var(--backdrop-fade, none); }
 .layer { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; }
+/* 배경 사진 위 글자가 무늬에 묻히지 않게 바탕색 번짐(halo). 제목 · 부제 · 글자 버튼 · 화면별 작은 글씨가 var(--halo) 로 써요 */
+.backdrop ~ .layer { --halo: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
+.title { text-shadow: var(--halo, none); }
 /* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
 .screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
 .screen[data-theme="map"] .layer > :not(.body), .screen[data-theme="map"] .body > * { pointer-events: auto; }

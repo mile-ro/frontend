@@ -74,3 +74,16 @@
   --backdrop-position: 0 0;
   --backdrop-fade: linear-gradient(180deg, #f5f5f4 0, #f5f5f4 240px, rgba(245, 245, 244, 0) 370px);
 }
+
+/*
+ * 편지지-v2 (Figma 3454:20945). 고른 오브제마다 편지지 테두리 색이 달라요. 안쪽은 흰 종이 그대로
+ * 마지막(PHOTO)은 내 사진 스티커 편지지
+ */
+[data-season="christmas"] {
+  --letter-frame-milo: #1f4133;
+  --letter-frame-envelope: #511f26;
+  --letter-frame-bungeoppang: #d7cab8;
+  --letter-frame-tree: #a8c9a9;
+  --letter-frame-gift: #382a1d;
+  --letter-frame-photo: #eeede9;
+}

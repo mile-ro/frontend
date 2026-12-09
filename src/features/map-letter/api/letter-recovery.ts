@@ -8,11 +8,11 @@ import { queryKeys } from "@/shared/query/keys";
 export const MAX_RECOVERIES = 2;
 
 /** 화면에 있는 값. 새 초안에 그대로 옮겨 담아요 (사진 · 스티커는 파일이 없어서 못 옮겨요) */
-export type DraftSnapshot = { content: string; envelopeDesign: string | null; sigunguCode: string | null };
+export type DraftSnapshot = { senderNickname: string | null; content: string; envelopeDesign: string | null; sigunguCode: string | null };
 
 /**
  * 쿠키를 잃은 방문자 복구: POST /api/sessions(새 익명 사용자) → POST /api/letters(새 초안 · 새 닉네임)
- * → 화면의 본문 · 오브제 · 지역을 PATCH → 초안 캐시 교체. 새 편지를 돌려줘요.
+ * → 화면의 닉네임 · 본문 · 오브제 · 지역을 PATCH → 초안 캐시 교체. 새 편지를 돌려줘요.
  * 동시에 여러 요청이 실패해도 복구는 한 번만 하고(같은 Promise), 횟수는 MAX_RECOVERIES 까지예요.
  * 닫힘 · 주인 에러 등은 그대로 던져서 부르는 쪽이 같은 에러 매핑으로 처리해요.
  */
@@ -28,6 +28,7 @@ export function createLetterRecovery(qc: QueryClient, milemapId: string, snapsho
       const { letterId } = await api.post(endpoints.letters, { milemapId }, letterDraftSchema);
       const s = snapshot();
       const body: Record<string, string> = {};
+      if (s.senderNickname?.trim()) body.senderNickname = s.senderNickname.trim();
       if (s.content.trim()) body.content = s.content;
       if (s.envelopeDesign) body.envelopeDesign = s.envelopeDesign;
       if (s.sigunguCode) body.sigunguCode = s.sigunguCode;

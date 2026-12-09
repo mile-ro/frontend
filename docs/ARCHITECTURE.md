@@ -26,7 +26,7 @@
 | C09 쿠키 없음 · 관리 링크로 열어 주세요 | `/map`, `/map/open` (세션 없을 때) | `features/manage-link/ui/ManageLinkEntry` |
 | C10 관리 링크 진입 + 토스트 · C10-b 옛 링크 | `/m/[token]` → `/map?recovered=1` | `features/manage-link/ui/ManageLinkEntry` (`app/m/[token]/RecoverPage`에서 조합) |
 | C01 방문자 마일맵 | `/c/[mapId]` | `features/christmas-map/ui/VisitorMapScreen` |
-| C02 → A03 → A03-b → A07 출발 위치 → A08 봉인 → C04 → C04-b | `/c/[mapId]/write` | `features/map-letter` + `entities/sigungu/ui` |
+| 닉네임 → B2 오브제 → B3 사진 → B4 출발 위치 → B5 편지 쓰기(오브제별 편지지) → B6 봉인 → B7 → B7-o | `/c/[mapId]/write` | `features/map-letter` + `entities/sigungu/ui` |
 | C05 → C06 → C07 | `/map/open` | `features/christmas-open` |
 | C08 시즌 종료 팝업 | `/map` (closesAt 이후 1회) | `features/christmas-map/ui/SeasonEndDialog` |
 
@@ -42,7 +42,7 @@ src/
 │   ├── map/                   # C00·C03·C08·C09·C10 토스트 (주인)
 │   │   └── open/              # C05~C07 (12/25)
 │   ├── c/[mapId]/             # C01 방문자 (noindex)
-│   │   └── write/             # A03 → C04-b
+│   │   └── write/             # 닉네임 → B7-o
 │   └── m/[token]/             # 관리 링크 진입 (noindex, no-referrer)
 ├── features/                  # 서로 import 금지. 폴더마다 README.md에 화면·경계·놓치기 쉬운 경우
 │   ├── onboarding/            # api/ ui/      닉네임 → 위치 → 마일맵 생성 (관리 링크 원본 1회 수신)
@@ -50,7 +50,7 @@ src/
 │   ├── share-link/            # ui/          C03-s 스토리 카드 + 공유 링크 복사
 │   ├── letter-arrival/        # lib/ ui/      A8 편지 도착 팝업 (안 본 편지 표시)
 │   ├── christmas-map/         # ui/           C03·C03-m·C01·C08
-│   ├── map-letter/            # api/ lib/ ui/ C02·A03·A03-b·A07·A08·C04·C04-b
+│   ├── map-letter/            # api/ lib/ ui/ 닉네임·B2~B7·B7-o
 │   └── christmas-open/        # api/ ui/      C05·C06·C07
 ├── entities/
 │   ├── christmas-map/         # (model.ts zod 스키마, api.ts useMyMap/useMap) ui/ 지도 렌더러 어댑터, lib/ 마커·오픈 판정
@@ -116,7 +116,7 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 | | C03 · C03-m | `/map` | christmas-map |
 | | C03-s | `/map` | share-link |
 | ② 방문자 | C01 | `/c/[mapId]` | christmas-map |
-| | C02 · A03 · A03-b · A07 · A08 · C04 · C04-b | `/c/[mapId]/write` | map-letter + sigungu |
+| | 닉네임 · B2 · B3 · B4 · B5 · B6 · B7 · B7-o | `/c/[mapId]/write` | map-letter + sigungu |
 | ③ 12/25 | C05 · C06 · C07 | `/map/open` | christmas-open |
 | | C08 | `/map` | christmas-map |
 | ④ 쿠키 없음 | C09 | `/map` · `/map/open` | manage-link |
