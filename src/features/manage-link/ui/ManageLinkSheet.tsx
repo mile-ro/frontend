@@ -16,11 +16,13 @@ export type ManageLinkSaved = "copied";
  * 「링크를 복사하면 닫을 수 있어요」를 알려요.
  * - 「카카오톡 나에게 보내기」: 카카오는 실제로 보냈는지 알려 주지 않아요. 그래서 공유창을 연 뒤에도 카드를 그대로 두고 복사를 기다려요.
  *   공유창이 안 뜨면(키 없음 · 인앱에서 막힘) 링크를 복사하고 「카톡을 열지 못해 복사했어요」를 알린 뒤 카드는 그대로 둬요
+ * - 문구: 개봉 전(기본)은 「12월 25일에 이 링크로 열어요」, 개봉 뒤(opened, 열어 본 뒤 새로 받을 때)는 날짜 없이 「이 링크로 언제든 열어요」
  * - 「링크만 복사」 · 복사 아이콘: 복사가 막히면 링크를 길게 눌러 복사하라고 안내해요
  */
-export function ManageLinkSheet({ manageUrl, renewed = false, onSaved, onClose }: {
+export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, onSaved, onClose }: {
   manageUrl: string;
   renewed?: boolean;
+  opened?: boolean; // 12/25 이후(개봉 뒤)에 열린 카드면 「12월 25일에 열어요」 대신 개봉 뒤 문구예요
   onSaved: (how: ManageLinkSaved) => void;
   onClose: () => void;
 }) {
@@ -42,7 +44,8 @@ export function ManageLinkSheet({ manageUrl, renewed = false, onSaved, onClose }
   };
 
   const kakao = () => {
-    if (!sendToKakao(manageUrl, "내 마일맵 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.")) void copy(true);
+    const message = opened ? "내 마일맵 관리 링크예요. 이 링크로 내 마일맵과 받은 편지를 열어요." : "내 마일맵 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.";
+    if (!sendToKakao(manageUrl, message)) void copy(true);
   };
 
   return (
@@ -50,8 +53,8 @@ export function ManageLinkSheet({ manageUrl, renewed = false, onSaved, onClose }
       open
       onClose={() => (canClose ? onClose() : setNudge(true))}
       art={<Image src="/seasons/christmas/objects/tree.webp" alt="" width={120} height={120} />}
-      title={renewed ? "새 관리 링크로\n12월 25일에 열어요" : "12월 25일,\n이 링크로 열어요"}
-      description={"링크를 기억하기 쉬운 곳에 저장하고\n크리스마스에 편지를 보러와요"}
+      title={opened ? "새 관리 링크로\n언제든 열어요" : renewed ? "새 관리 링크로\n12월 25일에 열어요" : "12월 25일,\n이 링크로 열어요"}
+      description={opened ? "링크를 기억하기 쉬운 곳에 저장하고\n내 마일맵과 편지를 다시 보러와요" : "링크를 기억하기 쉬운 곳에 저장하고\n크리스마스에 편지를 보러와요"}
     >
       {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
       <div className={styles.link}><LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} /></div>

@@ -66,14 +66,17 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
   };
   const canShare = !!card && canShareFile(card.file);
   // Android 「스토리 올리기」: 링크를 복사하고 공유창(링크)을 열어요. 공유창이 없거나 막힌 브라우저(인앱)는 캡처용 크게 보기로 이어져요
+  // 복사는 조용히 해 두고(복사 토스트가 공유창에 가려지고, 막히면 캡처에 찍히니까), 공유창을 마친 뒤에만 알려요
   const shareLink = async () => {
     if (typeof navigator.share !== "function") return void showFull();
-    await copyLink();
+    const copied = await copyLink(false);
     try {
       await navigator.share({ url: shareUrl });
       track("share_link_share", { method: "copy" });
+      if (copied) show("링크가 복사됐어요", { done: true }); // 공유창을 마친 뒤 시트로 돌아왔을 때
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) setFull(true); // 닫은 게 아니라 막힌 거면 캡처로. 링크는 이미 복사됐어요
+      if (!(e instanceof DOMException && e.name === "AbortError")) setFull(true); // 막힌 거면 캡처로: 토스트 없이. 링크는 이미 복사됐어요
+      else if (copied) show("링크가 복사됐어요", { done: true }); // 공유창만 닫았어요
     }
   };
 
@@ -114,7 +117,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
           onClose={() => setFull(false)}
         />
       )}
-      {open && toast}
+      {open && !full && toast} {/* 캡처 화면에는 토스트가 찍히지 않게 */}
     </>
   );
 }

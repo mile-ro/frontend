@@ -62,7 +62,7 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
       title={<h1 className={styles.title}>스토리에 자랑하기</h1>}
       cta={
         <>
-          <p className={styles.hint}>{canShare ? "링크가 복사되고 공유창이 열려요" : "카드를 크게 띄워 캡처해 스토리에 올려요"}</p>
+          {!canShare && <p className={styles.hint}>카드를 크게 띄워 캡처해 스토리에 올려요</p>}
           {canShare
             ? <Button onClick={shareToStory}>인스타 스토리에 올리기</Button>
             : <Button onClick={showFull} disabled={!card}>크게 보기</Button>}
@@ -75,7 +75,8 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {card && <img src={card.url} alt={`편지 ${count}통, ${name}의 마일맵에 도착했어요`} />}
       </div>
-      {children}
+      {/* 토스트는 버튼 두 줄(54 + 4 + 44) 위 12 에 띄워요. 기본(66)이면 「인스타 스토리에 올리기」를 가려요 */}
+      <div className={styles.toastAt}>{children}</div>
       {full && card && (
         <CaptureView
           src={card.url}

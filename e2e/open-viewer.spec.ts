@@ -86,3 +86,12 @@ test("13c. 개봉 편지는 4분 안에는 다시 열지 않고, 지나면 다�
   await page.getByRole("button", { name: "편지 열기" }).click();
   await expect.poll(() => calls(page, OPEN)).toBe(2); // 사진 주소 5분 만료 전에 새 주소
 });
+
+test("12e. 개봉 뒤 관리 링크를 새로 받으면 「12월 25일」 대신 개봉 뒤 문구가 떠요", async ({ page }) => {
+  const total = await openViewer(page);
+  for (let i = 0; i < total; i++) await page.keyboard.press("ArrowRight"); // 끝까지 넘겨 다 읽기 화면으로
+  await page.getByRole("button", { name: "관리 링크 새로 받기" }).click();
+  await page.getByRole("button", { name: "새로 받기", exact: true }).click();
+  await expect(page.getByRole("heading", { name: /새 관리 링크로\s*언제든 열어요/ })).toBeVisible();
+  await expect(page.getByText("12월 25일에 열어요")).toBeHidden();
+});

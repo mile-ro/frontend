@@ -115,7 +115,7 @@ export function OpenPage() {
     return (
       <AllReadScreen count={letterCount} onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)}>
         <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
-        {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
+        {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed opened onSaved={closeRenewed} onClose={() => closeRenewed()} />}
         {toast}
       </AllReadScreen>
     );
