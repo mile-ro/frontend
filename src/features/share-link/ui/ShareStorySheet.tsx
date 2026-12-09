@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { copyText } from "@/shared/lib/copy-text";
 import { canShareFile, drawStoryCard } from "@/shared/lib/story-card";
-import { BottomSheet, Button, CaptureView, Icon, LinkBox, SheetActions, SheetHead, useToast } from "@/shared/ui";
+import { BottomSheet, Button, CaptureView, LinkBox, SheetActions, SheetHead, useToast } from "@/shared/ui";
 import styles from "./ShareStorySheet.module.css";
 
 /**
@@ -13,8 +13,8 @@ import styles from "./ShareStorySheet.module.css";
  *   공유창에서 인스타 스토리를 고르면 카드가 깔리고, 링크는 이미 복사돼 있어 링크 스티커에 붙여 넣기만 하면 돼요
  *   (12/3 iOS 인스타 · 카톡 인앱에서 확인, webview-test ①)
  * - 안 되는 브라우저(안드로이드 인스타 인앱): 공유창 · 내려받기 · 길게 눌러 저장이 모두 안 돼요
- *   (12/7 갤럭시, webview-test/save.html). 그래서 이미지 · 「이미지 저장」을 누르면 카드를 화면 가득 띄우고(A6-s1 Android) 캡처하게 해요.
- *   캡처는 어느 폰 · 어느 앱에서나 돼요. 열 때 링크도 복사해 둬요. 「다음」은 링크를 복사하고 시트를 닫아요(인스타로 가서 붙여 넣기)
+ *   (12/7 갤럭시, webview-test/save.html). 그래서 이미지나 「스토리 올리기」를 누르면 카드를 화면 가득 띄우고(A6-s1 Android) 캡처하게 해요.
+ *   캡처는 어느 폰 · 어느 앱에서나 돼요. 열 때 링크도 복사해 둬요. 안내 문구는 2초 뒤 사라져요(shared/ui/CaptureView)
  * - 공유 링크는 언제든 다시 복사할 수 있어요 (관리 링크와 달라요)
  */
 export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boolean; name: string; shareUrl: string; onClose: () => void }) {
@@ -63,12 +63,6 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
     setFull(true);
     track("share_link_share", { method: "story_capture" });
   };
-  const next = async () => { // Android 「다음」: 링크를 복사해 두고 인스타로 가요. 복사가 막히면 링크 박스가 보이게 시트를 둬요
-    if (await copyLink()) {
-      track("share_link_share", { method: "copy" });
-      onClose();
-    }
-  };
   const canShare = !!card && canShareFile(card.file);
 
   return (
@@ -94,12 +88,8 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
         )}
         <SheetActions>
           {canShare && <Button variant="neutral" onClick={shareToStory}>스토리 올리기</Button>}
-          {!canShare && card && (
-            <>
-              <Button variant="secondary" onClick={() => void showFull()}>이미지 저장</Button>
-              <Button variant="neutral" onClick={() => void next()}>다음 <Icon name="chevron" size={16} /></Button>
-            </>
-          )}
+          {/* 공유창이 없는 브라우저(Android 인앱): 이미지를 눌러도, 버튼을 눌러도 캡처용 크게 보기 */}
+          {!canShare && card && <Button variant="neutral" onClick={() => void showFull()}>스토리 올리기</Button>}
           {!card && <Button variant="neutral" onClick={copy}>링크 복사</Button>}
         </SheetActions>
       </BottomSheet>
