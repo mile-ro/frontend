@@ -13,8 +13,9 @@ import styles from "./ShareStorySheet.module.css";
  *   공유창에서 인스타 스토리를 고르면 카드가 깔리고, 링크는 이미 복사돼 있어 링크 스티커에 붙여 넣기만 하면 돼요
  *   (12/3 iOS 인스타 · 카톡 인앱에서 확인, webview-test ①)
  * - 안 되는 브라우저(안드로이드 인스타 인앱): 공유창 · 내려받기 · 길게 눌러 저장이 모두 안 돼요
- *   (12/7 갤럭시, webview-test/save.html). 그래서 이미지나 「스토리 올리기」를 누르면 카드를 화면 가득 띄우고(A6-s1 Android) 캡처하게 해요.
- *   캡처는 어느 폰 · 어느 앱에서나 돼요. 열 때 링크도 복사해 둬요. 안내 문구는 2초 뒤 사라져요(shared/ui/CaptureView)
+ *   (12/7 갤럭시, webview-test/save.html). 그래서 이미지를 누르면 카드를 화면 가득 띄워(A6-s1 Android) 캡처하게 해요(링크도 같이 복사).
+ *   「스토리 올리기」는 링크를 복사하고 공유창을 열고, 공유창이 없거나 막히면 같은 전체화면으로 이어져요(사용자가 닫은 경우는 그대로).
+ *   캡처는 어느 폰 · 어느 앱에서나 돼요. 안내 문구는 2초 뒤 사라져요(shared/ui/CaptureView)
  * - 공유 링크는 언제든 다시 복사할 수 있어요 (관리 링크와 달라요)
  */
 export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boolean; name: string; shareUrl: string; onClose: () => void }) {
@@ -64,6 +65,17 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
     track("share_link_share", { method: "story_capture" });
   };
   const canShare = !!card && canShareFile(card.file);
+  // Android 「스토리 올리기」: 링크를 복사하고 공유창(링크)을 열어요. 공유창이 없거나 막힌 브라우저(인앱)는 캡처용 크게 보기로 이어져요
+  const shareLink = async () => {
+    if (typeof navigator.share !== "function") return void showFull();
+    await copyLink();
+    try {
+      await navigator.share({ url: shareUrl });
+      track("share_link_share", { method: "copy" });
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) setFull(true); // 닫은 게 아니라 막힌 거면 캡처로. 링크는 이미 복사됐어요
+    }
+  };
 
   return (
     <>
@@ -88,8 +100,8 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
         )}
         <SheetActions>
           {canShare && <Button variant="neutral" onClick={shareToStory}>스토리 올리기</Button>}
-          {/* 공유창이 없는 브라우저(Android 인앱): 이미지를 눌러도, 버튼을 눌러도 캡처용 크게 보기 */}
-          {!canShare && card && <Button variant="neutral" onClick={() => void showFull()}>스토리 올리기</Button>}
+          {/* 공유창이 없는 브라우저(Android): 이미지를 누르면 캡처용 크게 보기, 버튼은 링크 복사 뒤 공유(막히면 크게 보기). iOS 는 그대로 */}
+          {!canShare && card && <Button variant="neutral" onClick={() => void shareLink()}>스토리 올리기</Button>}
           {!card && <Button variant="neutral" onClick={copy}>링크 복사</Button>}
         </SheetActions>
       </BottomSheet>
