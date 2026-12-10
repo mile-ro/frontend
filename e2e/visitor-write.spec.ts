@@ -121,12 +121,15 @@ test("5. 봉인 후: 뒤로 한 번이면 C01 로 나가고, 봉인 · 위치 �
   expect(await calls(page, /\/api\/letters\/\d+\/nickname/)).toBe(0);
 });
 
-test("5b. 위치 단계에서 새로고침하면 history 의 단계도 첫 단계(닉네임)로 맞춰져요", async ({ page }) => {
+test("5b. 위치 단계에서 새로고침하면 그 단계로 다시 열리고, 뒤로 가면 오브제 단계예요", async ({ page }) => {
   await openObjectStep(page);
   await page.getByRole("button", { name: "봉투에 담기" }).click();
   await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeVisible(); // 위치 단계
   expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
   await page.reload();
-  await expect(page.getByRole("textbox", { name: "이름" })).toBeVisible();
-  expect(await page.evaluate(() => history.state?.writeStep)).toBe("nickname");
+  await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeVisible(); // 닉네임으로 돌아가지 않아요
+  expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible(); // 오브제 단계
+  expect(await page.evaluate(() => history.state?.writeStep)).toBe("object");
 });
