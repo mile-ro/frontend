@@ -5,8 +5,9 @@ import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import styles from "./StickerStep.module.css";
 
 export type StickerState =
+  | { kind: "tap"; photoUrl: string; ready: boolean } // 주인공을 한 번 눌러 고르기. ready = 사진을 다 읽었는지
   | { kind: "making"; photoUrl: string } // S02 배경 지우는 중
-  | { kind: "done"; stickerUrl: string } // S03 성공 (A03-b)
+  | { kind: "done"; options: string[]; picked: number } // S03 성공 (A03-b). 누른 곳을 감싸는 크기별 후보 중 하나
   | { kind: "failed" }; // S03-f 주인공을 못 찾음
 
 export const STICKER_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
@@ -14,9 +15,14 @@ export const STICKER_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/
 /**
  * A03-b 내 사진 → 누끼 스티커 (Figma S02 · S03 · S03-f). 화면만 그려요. 만들기 · 올리기는 app/c/[mapId]/write 에서 해요.
  * - S03 의 버튼은 MVP 에 꾸미기가 없어서 「꾸미러 가기」 대신 A03-b 의 「이 스티커에 담기」예요
+ * - 사진에 물건이 여럿이면 무엇을 딸지 모델이 알 수 없어서, 주인공을 한 번 누르게 해요(애플 「피사체 들어 올리기」와 같은 방식).
+ *   누른 곳을 감싸는 후보(부분 · 물체 · 더 넓게)를 보여 주고 고르게 해요
  */
-export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, saving, toast }: {
+export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, onSave, onUseDefault, saving, toast }: {
   state: StickerState;
+  onTap: (x: number, y: number) => void; // 누른 곳. 사진 기준 0~1
+  onPick: (index: number) => void; // 후보 바꾸기
+  onRetap: () => void; // 「다른 곳 누르기」
   onBack: () => void; // 뒤로 · 「취소」 → A03
   onRepick: (file: File) => void; // 「다른 사진 고르기」
   onSave: () => void; // 「이 스티커에 담기」
@@ -39,6 +45,8 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
     />
   );
   const repick = () => input.current?.click();
+
+  if (state.kind === "tap") return <Tap photoUrl={state.photoUrl} ready={state.ready} onTap={onTap} onBack={onBack} toast={toast} />;
 
   if (state.kind === "making") return <Making photoUrl={state.photoUrl} onBack={onBack} onUseDefault={onUseDefault} toast={toast} />;
 
@@ -85,7 +93,52 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
       }
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className={styles.sticker} src={state.stickerUrl} alt="내 사진 스티커" draggable={false} />
+      <img className={styles.sticker} src={state.options[state.picked]} alt="내 사진 스티커" draggable={false} />
+      {state.options.length > 1 && (
+        <ul className={styles.options} aria-label="스티커 범위 고르기">
+          {state.options.map((url, i) => (
+            <li key={url}>
+              <button type="button" className={styles.option} aria-pressed={i === state.picked} onClick={() => onPick(i)} disabled={saving}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={url} alt={`후보 ${i + 1}`} draggable={false} />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Button variant="text" onClick={onRetap} disabled={saving}>다른 곳 누르기</Button>
+    </ScreenLayout>
+  );
+}
+
+/** 사진을 보여 주고 주인공을 한 번 누르게 해요. 사진을 읽는 동안(3초 안팎)에도 누를 수 있고, 다 읽으면 바로 따요 */
+function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; ready: boolean; onTap: (x: number, y: number) => void; onBack: () => void; toast: ReactNode }) {
+  return (
+    <ScreenLayout
+      top={<TopBar onBack={onBack} />}
+      title={<ScreenTitle center sub={ready ? "누른 물건만 남기고 배경을 지워요" : "사진을 살펴보는 중이에요. 먼저 눌러도 돼요"}>{"스티커로 만들 것을\n눌러 주세요"}</ScreenTitle>}
+      cta={
+        <>
+          {toast}
+          <Button variant="text" onClick={onBack}>취소</Button>
+        </>
+      }
+    >
+      <button
+        type="button"
+        className={styles.tapBox}
+        aria-label="사진에서 스티커로 만들 곳 누르기"
+        onClick={(e) => {
+          const r = e.currentTarget.querySelector("img")?.getBoundingClientRect();
+          if (!r || !r.width || !r.height) return;
+          const x = (e.clientX - r.left) / r.width;
+          const y = (e.clientY - r.top) / r.height;
+          if (x >= 0 && x <= 1 && y >= 0 && y <= 1) onTap(x, y);
+        }}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={photoUrl} alt="" draggable={false} />
+      </button>
     </ScreenLayout>
   );
 }

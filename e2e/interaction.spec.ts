@@ -98,15 +98,18 @@ test.describe("17. 사진 업로드 403", () => {
 });
 
 test.describe("18. 누끼 지연 · 실패", () => {
-  /** 오브제 단계에서 「사진」 고르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
+  /** 오브제 단계에서 「사진」 고르고 주인공 누르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
     await startWriting(page).then((b) => b.fill("스티커 편지"));
     await page.getByRole("button", { name: "다 썼어요" }).click();
     await page.getByRole("button", { name: "봉투에 담기" }).waitFor();
     await page.getByRole("button", { name: "봉투에 담기" }).isVisible();
     await page.locator("label input[type=file]").setInputFiles(PNG);
-    // 엔진 받기가 바로 실패하면 만드는 화면이 눈에 띄기 전에 지나가요
-    if (expectMaking) await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
+    // 엔진 받기가 바로 실패하면 누르기 화면이 눈에 띄기 전에 지나가요
+    if (!expectMaking) return;
+    await expect(page.getByRole("heading", { name: "스티커로 만들 것을 눌러 주세요" })).toBeVisible();
+    await page.getByRole("button", { name: "사진에서 스티커로 만들 곳 누르기" }).click(); // 사진을 읽는 중에도 누를 수 있어요
+    await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
   };
 
   test("엔진을 못 받으면(지연) 8초 뒤 「기본 스티커로」, 30초에 시간 제한 토스트 (가짜 시계)", async ({ page }) => {
