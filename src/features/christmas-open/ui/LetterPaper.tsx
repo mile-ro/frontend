@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import { photoStyle } from "@/entities/letter/lib/photo-layout";
 import type { MapPin } from "@/entities/christmas-map/model";
 import type { OpenedLetter } from "@/entities/letter/model";
@@ -52,7 +52,10 @@ export type LetterPreview = Pick<MapPin, "envelopeDesign" | "envelopeImageUrl" |
  * 여는 중 · 못 열었을 때 (편지지 안). closed 면 다시 눌러도 안 열려서 「다시 열기」를 빼요.
  * preview(핀 정보)가 있으면 그 편지의 편지지 · 그림 · 지역 · From. 을 먼저 그려서, 본문 자리만 기다려요
  */
-export function PaperState({ error, closed, onRetry, preview }: { error: boolean; closed?: boolean; onRetry: () => void; preview?: LetterPreview }) {
+export function PaperState({ error, closed, onRetry, preview, onPreviewExpired }: {
+  error: boolean; closed?: boolean; onRetry: () => void; preview?: LetterPreview;
+  onPreviewExpired?: () => void; // 핀의 스티커 주소(5분 유효)가 깨지면 마일맵을 다시 받아 새 주소로
+}) {
   const message = !error ? (
     <p className={`${letterText.letter} ${styles.state}`}>편지를 여는 중이에요</p>
   ) : closed ? (
@@ -68,10 +71,23 @@ export function PaperState({ error, closed, onRetry, preview }: { error: boolean
     <PaperFrame
       paper={letterPaper(preview.envelopeDesign, preview.envelopeImageUrl)}
       region={preview.departureSigunguCode ? regionLabel(preview.departureSigunguCode) : null}
-      art={<RemoteImage src={envelopeArt(preview.envelopeDesign, preview.envelopeImageUrl)} alt="" draggable={false} />}
+      art={<RemoteImage src={envelopeArt(preview.envelopeDesign, preview.envelopeImageUrl)} alt="" draggable={false} onExpired={onPreviewExpired} />}
     >
       {message}
       <p className={`${letterText.letter} ${letterText.from}`}>From. {preview.senderNickname}</p>
     </PaperFrame>
   );
+}
+
+/**
+ * 앞 · 뒤 편지의 오브제 그림(스티커)을 미리 받아 둬요. 넘기자마자 편지지가 바로 보이게요.
+ * 본문은 미리 열지 않아요(여는 순간 서버가 읽음으로 쳐요). 맨 끝에서 돌아가는 목록이면 wrap
+ */
+export function usePreloadNeighbors(letters: LetterPreview[], index: number, wrap = false) {
+  const n = letters.length;
+  const at = (i: number) => (wrap ? letters[(i + n) % n] : letters[i]);
+  const urls = [at(index + 1), at(index - 1)].flatMap((l) => (l ? [envelopeArt(l.envelopeDesign, l.envelopeImageUrl)] : [])).join("\n");
+  useEffect(() => {
+    for (const src of urls ? urls.split("\n") : []) new Image().src = src;
+  }, [urls]);
 }

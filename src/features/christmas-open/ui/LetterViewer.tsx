@@ -5,8 +5,7 @@ import { track } from "@/analytics/track";
 import { Snowfall } from "@/seasons/ui/Snowfall";
 import { Icon, ScreenLayout, useToast } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
-import { envelopeArt } from "@/seasons/christmas/objects";
-import { LetterPaper, type LetterPreview, PaperState } from "./LetterPaper";
+import { LetterPaper, type LetterPreview, PaperState, usePreloadNeighbors } from "./LetterPaper";
 import styles from "./LetterViewer.module.css";
 
 const SWIPE_PX = 40; // 이만큼 가로로 밀면 넘겨요
@@ -25,11 +24,12 @@ const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가
  * - 여는 동안에도 핀 정보로 그 편지의 편지지 · 그림 · 지역 · From. 을 먼저 그리고, 다음 편지 그림은 미리 받아 둬요.
  *   본문은 미리 열지 않아요(여는 순간 서버가 읽음으로 쳐요)
  */
-export function LetterViewer({ letters, onClose, onDone, onSessionLost }: {
+export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPreviewExpired }: {
   letters: (LetterPreview & { letterId: number })[]; // 지도 핀 (주인이라 letterId 가 있어요)
   onClose: () => void;
   onDone: () => Promise<void>; // 마일맵을 다시 받아 와요. 실패하면 던져요
   onSessionLost: () => void; // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
+  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일맵을 다시 받아요
 }) {
   const [index, setIndex] = useState(0);
   const letterIds = letters.map((l) => l.letterId);
@@ -72,13 +72,7 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost }: {
     track("letter_open");
   }, [letter.isSuccess, letterId]);
 
-  // 다음 편지 그림(오브제 · 스티커)을 미리 받아 둬서 넘기자마자 편지지가 바로 보여요
-  const nextArt = letters[index + 1] ? envelopeArt(letters[index + 1].envelopeDesign, letters[index + 1].envelopeImageUrl) : null;
-  useEffect(() => {
-    if (!nextArt) return;
-    const img = new Image();
-    img.src = nextArt;
-  }, [nextArt]);
+  usePreloadNeighbors(letters, index); // 앞 · 뒤 편지 그림을 미리 받아 둬서 넘기자마자 편지지가 바로 보여요
 
   useEffect(() => {
     if (failure === "session") onSessionLost();
@@ -160,7 +154,7 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost }: {
         <button type="button" className={styles.nextZone} onClick={() => tap(next)()} disabled={finishing} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div ref={drag}>
           <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
-            {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={letters[index]} />}
+            {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={letters[index]} onPreviewExpired={onPreviewExpired} />}
           </div>
         </div>
       </div>

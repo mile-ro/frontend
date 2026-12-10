@@ -133,6 +133,7 @@ export function OpenPage() {
         letters={letters}
         onClose={() => setReading(false)}
         onSessionLost={sessionLost}
+        onPreviewExpired={() => void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) })}
         onDone={async () => {
           // 다 넘겼으면 마일맵을 다시 받아 OPENED → C07 로 가요.
           // 다 받은 뒤에 닫아야 그 사이 C05(아직 READY_TO_OPEN)가 잠깐 보이지 않아요

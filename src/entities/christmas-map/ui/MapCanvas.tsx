@@ -19,6 +19,7 @@ const MIN_ZOOM = 5.5; // 가장 멀리 봐도 우리나라까지
 const KOREA: [[number, number], [number, number]] = [[123.5, 32.5], [132.5, 39.2]];
 const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
 const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대하면 묶음이 다 풀려요 (같은 구 편지도 흩어 둬서 MAX_ZOOM 에서 안 겹쳐요)
+const PADDING = { top: 200, bottom: 120 }; // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
 const SEOUL: [number, number] = [126.978, 37.5665];
 
 type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: MapPin; more: number; clusterId?: number };
@@ -34,10 +35,13 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
  *   마커 층은 MapLibre 캔버스 칸(getCanvasContainer) 안에 넣어서, 핀 위에서 휠 · 드래그 · 두 손가락 확대를 해도 지도가 받아요
  *   (MapLibre 기본 마커와 같은 방식). 끌다가 놓은 건 누른 걸로 치지 않아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
+ * - focusLetterId: 그 편지의 핀을 가운데(focusTop 이 있으면 그 높이)에 두고 묶음이 풀리는 줌까지 확대해요
  * - onPinClick: 주어지면 낱개 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기). 누른 편지 하나를 넘겨요
  */
-export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
+export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterId, focusTop }: {
   pins: MapPin[]; homeCode: string; homeMarker?: ReactNode; onPinClick?: (pins: MapPin[]) => void;
+  focusLetterId?: number | null; // 이 편지의 핀으로 지도를 옮겨 확대해요 (편지를 돌려 볼 때)
+  focusTop?: number; // 핀을 화면 위에서 몇 px 자리에 둘지 (팝업에 안 가리게). 없으면 지도 가운데
 }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -103,7 +107,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
         return;
       }
       map.touchZoomRotate.disableRotation();
-      map.setPadding({ top: 200, bottom: 120, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
+      map.setPadding({ ...PADDING, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
       mapRef.current = map;
       setLayer(map.getCanvasContainer());
 
@@ -137,6 +141,19 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
       setLayer(null);
     };
   }, [homeLng, homeLat, attempt]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || focusLetterId == null || failed) return;
+    const idx = pins.findIndex((p) => p.letterId === focusLetterId);
+    const at = pinFeatures(pins, [homeLng, homeLat]).features[idx]?.geometry.coordinates;
+    if (!at) return;
+    const height = map.getContainer().clientHeight;
+    const padded = PADDING.top + (height - PADDING.top - PADDING.bottom) / 2; // 가운데로 둔 핀이 실제로 서는 높이
+    map.easeTo({ center: at, zoom: MAX_ZOOM, offset: [0, focusTop === undefined ? 0 : focusTop - padded], duration: 900 });
+    // pins 는 일부러 뺐어요: 스티커 주소가 바뀌어 다시 받을 때마다 지도가 되돌아가면 안 돼요
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusLetterId, focusTop, failed, layer, homeLng, homeLat]);
 
   const zoomInto = async (item: Item) => {
     const map = mapRef.current;

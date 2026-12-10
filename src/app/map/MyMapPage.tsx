@@ -54,7 +54,8 @@ export function MyMapPage() {
   const [arrivalClosed, setArrivalClosed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [rereadIds, setRereadIds] = useState<number[] | null>(null); // 지도에서 다시 볼 편지들
+  const [rereadStart, setRereadStart] = useState<number | null>(null); // 지도에서 다시 볼 편지 (받은 편지 목록에서 몇 번째부터)
+  const [focusId, setFocusId] = useState<number | null>(null); // 지금 보는 편지 → 지도가 그 핀으로
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
@@ -188,10 +189,12 @@ export function MyMapPage() {
     markSeen(seenKeys.seasonEnd(milemapId));
     setSeasonEndClosed(true);
   };
+  const received = pins.flatMap((p) => (p.letterId === null ? [] : [{ ...p, letterId: p.letterId }])); // 주인일 때만 letterId 가 와요
   const openLetters = (picked: MapPin[]) => {
-    const ids = picked.flatMap((p) => (p.letterId === null ? [] : [p.letterId])); // 주인일 때만 letterId 가 와요
-    if (ids.length > 0) setRereadIds(ids);
+    const at = received.findIndex((p) => p.letterId === picked[0]?.letterId);
+    if (at >= 0) setRereadStart(at);
   };
+  const closeReread = () => { setRereadStart(null); setFocusId(null); };
   const creating = isNew && manageUrl !== null;
   // A8: 다른 카드 · 시트 · 토스트를 띄울 일이 없을 때만. 팝업 하나만 보여 줘요
   const arrival = status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
@@ -211,6 +214,8 @@ export function MyMapPage() {
           pins={pins}
           homeCode={ownerSigunguCode}
           onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
+          focusLetterId={focusId}
+          focusTop={190}
         />
       }
       onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
@@ -231,12 +236,15 @@ export function MyMapPage() {
         }}
       />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
-      {rereadIds && (
+      {rereadStart !== null && (
         <LetterPopup
-          letterIds={rereadIds}
-          onClose={() => setRereadIds(null)}
+          letters={received}
+          start={rereadStart}
+          onFocus={setFocusId}
+          onClose={closeReread}
+          onPreviewExpired={refreshMaps}
           onSessionLost={() => { // 쿠키가 사라졌어요 → C09
-            setRereadIds(null);
+            closeReread();
             void qc.invalidateQueries({ queryKey: queryKeys.me });
           }}
         />

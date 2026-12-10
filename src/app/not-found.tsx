@@ -5,13 +5,20 @@ import { useRouter } from "next/navigation";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
 import styles from "./not-found.module.css";
 
+/** 같은 사이트 안에서 뒤로 갈 수 있나. Navigation API(같은 사이트 기록만 셈) 가 없으면 직전 페이지가 우리 사이트인지로 */
+function canGoBackInSite() {
+  const nav = (window as unknown as { navigation?: { canGoBack: boolean } }).navigation;
+  if (nav) return nav.canGoBack;
+  return document.referrer.startsWith(window.location.origin);
+}
 /**
  * E1 404 (Figma E: 기타). 없는 마일맵(/c/[mapId]) · 잘못된 주소.
- * 「이전으로」는 뒤로 갈 곳이 없으면(링크로 바로 들어옴) 첫 화면으로 가요
+ * 「이전으로」는 이 사이트 안에 뒤로 갈 곳이 없으면(링크로 바로 들어옴) 첫 화면으로 가요.
+ * history.length 는 쓰지 않아요: 인앱 브라우저는 링크로 바로 들어와도 1보다 커서, 뒤로 가면 사이트 밖으로 나가요
  */
 export default function NotFound() {
   const router = useRouter();
-  const back = () => (window.history.length > 1 ? router.back() : router.replace("/"));
+  const back = () => (canGoBackInSite() ? router.back() : router.replace("/"));
   return (
     <ScreenLayout
       top={<Image src="/seasons/christmas/milo-sad.webp" alt="" width={98} height={86} className={styles.art} priority />}
