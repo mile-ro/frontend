@@ -232,9 +232,15 @@ export function WriteFlow() {
   useEffect(() => {
     alive.current = true;
     const path = window.location.pathname;
-    // 새로고침하면 화면은 닉네임 단계인데 history 에는 이전 단계가 남아 있어요. 맞춰 둬요
+    // 새로고침 · 사진 고르러 갤러리에 다녀와 페이지가 다시 열린 경우(안드로이드 · 인앱): history 에 적어 둔 단계로 다시 열어요
+    // 글 · 닉네임 · 오브제 · 위치는 서버 초안에 있어서 그대로 이어져요. 스티커 만들기는 사진 · 작업이 메모리에만 있어 오브제로 돌려요
     const here = window.history.state;
-    if (here?.writeStep && here.writeStep !== "nickname") window.history.replaceState({ ...here, writeStep: "nickname" }, "");
+    const saved: Step | undefined = here?.writeStep;
+    if (saved && saved !== "nickname" && saved !== "sent") { // sent 는 봉인된 초안이 알아서 C04 로 열어요
+      const restored: Step = saved === "sticker" ? "object" : saved;
+      if (restored !== saved) window.history.replaceState({ ...here, writeStep: restored }, "");
+      setStep(restored); // eslint-disable-line react-hooks/set-state-in-effect -- 처음 한 번, 저장된 단계 복원
+    }
     const onPop = (e: PopStateEvent) => {
       if (window.location.pathname !== path) return;
       const next: Step = e.state?.writeStep ?? "nickname";
