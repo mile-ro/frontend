@@ -12,7 +12,7 @@ export type StickerState =
 export const STICKER_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 
 /**
- * A03-b 내 사진 → 누끼 스티커 (Figma S02 · S03 · S03-f). 화면만 그려요. 만들기 · 올리기는 app/c/[mapId]/write 에서 해요.
+ * B3 사진 커스텀: 내 사진 → 누끼 스티커 (Figma 3293:50845 · S02 · S03-f). 이 스티커가 마지막 편지지(커스텀 사진)에 올라가요. 화면만 그려요. 만들기 · 올리기는 app/c/[mapId]/write 에서 해요.
  * - S03 의 버튼은 MVP 에 꾸미기가 없어서 「꾸미러 가기」 대신 A03-b 의 「이 스티커에 담기」예요
  */
 export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, saving, toast }: {
@@ -45,6 +45,7 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
   if (state.kind === "failed") {
     return (
       <ScreenLayout
+      backdrop="paper-dots"
         top={<TopBar onBack={onBack} />}
         title={<ScreenTitle center sub={"배경과 물건이 잘 구분되는 사진으로\n다시 골라 주세요"}>물건을 찾지 못했어요</ScreenTitle>}
         cta={
@@ -72,6 +73,7 @@ export function StickerStep({ state, onBack, onRepick, onSave, onUseDefault, sav
 
   return (
     <ScreenLayout
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub="흰 테두리를 둘러 붙였어요">스티커 완성</ScreenTitle>}
       cta={
@@ -100,6 +102,7 @@ function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; o
   }, []);
   return (
     <ScreenLayout
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub={slow ? "오래 걸리면 기본 스티커로 해도 괜찮아요" : "보통 2~3초면 끝나요"}>배경을 지우고 있어요</ScreenTitle>}
       cta={

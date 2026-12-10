@@ -3,11 +3,13 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { canShareFile, drawArrivalCard } from "@/shared/lib/story-card";
-import { Button, CaptureView, ScreenLayout, TopBar } from "@/shared/ui";
+import { Snowfall } from "@/seasons/ui/Snowfall";
+import { Button, CaptureView, Icon, ScreenLayout } from "@/shared/ui";
 import styles from "./StoryShareScreen.module.css";
 
 /**
- * C06-s 스토리에 자랑하기 (Figma v3.3 3293:51364). 「편지 N통」 카드만 넣고 편지 내용은 넣지 않아요.
+ * C1-s 친구들에게 공유하기 (Figma C: 12/25 0시 오픈). 밤하늘 위에 「편지 N통」 카드만 넣고 편지 내용은 넣지 않아요.
+ * (Figma 카드 속 마일맵 그림은 아직 넣지 않았어요)
  * C03-s 스토리에 올리기와 같은 방식이에요 (features/share-link)
  * - 파일 공유가 되는 브라우저: 「인스타 스토리에 올리기」 한 번에 링크 복사 + 카드 공유창
  * - 안 되는 브라우저(안드로이드 인스타 인앱): 공유창 · 내려받기 · 길게 눌러 저장이 모두 안 돼서(12/7 갤럭시)
@@ -58,13 +60,19 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
 
   return (
     <ScreenLayout
-      top={<TopBar right={<button type="button" onClick={onClose}>닫기</button>} />}
-      title={<h1 className={styles.title}>스토리에 자랑하기</h1>}
+      theme="sky"
+      background={<Snowfall />}
+      top={
+        <div className={styles.top}>
+          <button type="button" className={styles.close} onClick={onClose} aria-label="닫기"><Icon name="close" /></button>
+        </div>
+      }
+      title={<h1 className={styles.title}>친구들에게 공유하기</h1>}
       cta={
         <>
           {!canShare && <p className={styles.hint}>카드를 크게 띄워 캡처해 스토리에 올려요</p>}
           {canShare
-            ? <Button onClick={shareToStory}>인스타 스토리에 올리기</Button>
+            ? <Button onClick={shareToStory}>스토리에 올리기</Button>
             : <Button onClick={showFull} disabled={!card}>크게 보기</Button>}
           <Button variant="text" onClick={onCopyLink}>링크 복사</Button>
         </>

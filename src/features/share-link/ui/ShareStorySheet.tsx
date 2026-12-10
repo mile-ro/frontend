@@ -117,7 +117,8 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
           onClose={() => setFull(false)}
         />
       )}
-      {open && !full && toast} {/* 캡처 화면에는 토스트가 찍히지 않게 */}
+      {/* 캡처 화면에는 토스트가 찍히지 않게. 시트 위에 뜨니까 지도 위여도 Light 토스트 */}
+      {open && !full && <div data-theme="light">{toast}</div>}
     </>
   );
 }

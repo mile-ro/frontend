@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { calls, expect, failNext, test } from "./fixtures";
-import { startWriting } from "./flows";
+import { openObjectStep, startWriting } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("default") });
@@ -100,10 +100,7 @@ test.describe("17. 사진 업로드 403", () => {
 test.describe("18. 누끼 지연 · 실패", () => {
   /** 오브제 단계에서 「사진」 고르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
-    await startWriting(page).then((b) => b.fill("스티커 편지"));
-    await page.getByRole("button", { name: "다 썼어요" }).click();
-    await page.getByRole("button", { name: "봉투에 담기" }).waitFor();
-    await page.getByRole("button", { name: "봉투에 담기" }).isVisible();
+    await openObjectStep(page);
     await page.locator("label input[type=file]").setInputFiles(PNG);
     // 엔진 받기가 바로 실패하면 만드는 화면이 눈에 띄기 전에 지나가요
     if (expectMaking) await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
@@ -261,6 +258,12 @@ test.describe("20. 에러 경계", () => {
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
     await page.getByRole("button", { name: "내 마일맵 만들기" }).click();
     await expect(page).not.toHaveURL(/\/c\//);
+  });
+
+  test("404 「이전으로」: 링크로 바로 들어왔으면 사이트 밖이 아니라 첫 화면으로", async ({ page }) => {
+    await page.goto("/c/00000000-0000-4000-8000-000000000000");
+    await page.getByRole("button", { name: "이전으로" }).click();
+    await expect(page).not.toHaveURL(/\/c\//); // 첫 화면(/)으로 가요. 이 서버는 내 마일맵이 있어 /map 으로 이어져요
   });
 });
 

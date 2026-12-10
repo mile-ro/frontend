@@ -15,8 +15,8 @@ if (id) {
       // eslint-disable-next-line prefer-rest-params
       window.dataLayer!.push(arguments);
     };
-    // 첫 hit 부터 토큰을 가린 주소로 (이후 라우트 변경은 PageViewTracker 가 set 으로 바꿔요). 반드시 "js" 보다 먼저
-    window.gtag("set", { send_page_view: false, page_location: location.origin + maskPath(location.pathname) });
+    // 첫 hit 부터 토큰을 가린 주소로, 유입 쿼리(from · utm)는 남겨요 (이후 라우트 변경은 PageViewTracker 가 set 으로 바꿔요). 반드시 "js" 보다 먼저
+    window.gtag("set", { send_page_view: false, page_location: location.origin + maskPath(location.pathname + location.search) });
     window.gtag("js", new Date());
     window.gtag("config", id, { send_page_view: false });
     const s = document.createElement("script");

@@ -16,7 +16,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | Night Sky | `--sky-gradient` + 눈 | A01 · C05 | `data-theme="sky"` |
 
 - 지도 위 바텀시트 · 모달은 라이트 유리(Glass Strong)로 띄워 읽기를 우선해요. 시트 루트에 `data-theme="light"`.
-- 지도에 직접 떠 있는 카운트다운 · 유저 아이콘 · 이름표만 Night Glass를 써요. 토스트는 어느 화면에서나 Glass Strong 하나예요(아이콘만 바꿔요).
+- 지도에 직접 떠 있는 카운트다운 · 유저 아이콘 · 이름표는 Night Glass를 써요. 토스트는 Light(밝은 화면 · 시트 안) / Night(밤 지도 · 밤하늘 위) 두 가지이고, 그린 자리의 `data-theme` 을 따라가요(`--toast-*`).
 
 ## 2. 컬러
 
@@ -51,6 +51,8 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | `--sky-gradient` | `#0D1A2A` → `#0F2A20` 55% → `#0A1E17` | A01 · C05 바탕 |
 | `--dark-red` | `#CF433E` | A01 · C05 CTA (밤하늘에서 `--primary` 를 덮어씀) |
 | `--gold-muted` | `#D8B36A` | C05 편지 수 |
+| `--glow-green` | `#7FD29A` | 밤 화면 초록: C3 폭죽 · Night 토스트 체크 |
+| `--letter-frame-*` | 오브제별 | 편지지-v2 테두리 (쓰기 B5 · 보기 C2 공용, `entities/letter/ui/LetterSheet`) |
 
 규칙
 - 버튼 색은 그린 계열뿐이에요. 레드는 버튼에 쓰지 않아요(A01 · C05 CTA만 예외).
@@ -59,7 +61,8 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 
 ## 3. 글꼴
 
-Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력 금지(iOS 인앱 확대).
+UI 는 Pretendard. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력 금지(iOS 인앱 확대).
+편지지 안 글씨(To. · 본문 · From.)만 손글씨 **온글잎 언즈체**(Ownglyph UNZ, `public/fonts/ownglyph-unz.woff2`, `--font-letter`). 원본 TTF 를 글자를 빼지 않고 woff2 로만 바꿨어요(파일 수정은 보이저엑스 사전 허가가 필요해서 서브셋하지 않아요).
 
 | 이름 | 크기/행간 | 굵기 | 쓰는 곳 |
 |---|---|---|---|
@@ -72,7 +75,7 @@ Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력
 | Caption | 12/17 | 400 | 이름표 · 캡션 |
 | Count | 30/36, tabular-nums | 600 | 숫자 (카운트다운은 36) |
 | Button | 16/22, -0.5% | 600 | 버튼 |
-| Letter Head / Letter | 20/28 · 16/28 | 600 · 400 | 편지 |
+| Letter (Milero/Letter) | 22/28, -0.3% · Ownglyph UNZ | 400 | 편지지 To. · 본문 · From. (`--letter-size` · `--letter-line` · `--letter-tracking`) |
 
 ## 4. 버튼 · 입력
 
@@ -94,11 +97,11 @@ Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력
 | 면 | 값 | 쓰는 곳 |
 |---|---|---|
 | Glass | `--glass` + `--glass-blur` + 1px `--glass-line` + `--shadow-glass` | 입력 · 검색 · 칩 · 지역 목록 |
-| Glass Strong | `--glass-strong` + `--glass-strong-blur` + 1px `--glass-line` + `--shadow-glass-strong` | 바텀시트(윗변 24, 손잡이 36×4) · 모달(폭 311, 모서리 20) · 라이트 토스트 |
+| Glass Strong | `--glass-strong` + `--glass-strong-blur` + 1px `--glass-line` + `--shadow-glass-strong` | 바텀시트(윗변 24, 손잡이 36×4) · 모달(폭 311, 모서리 20) · Light 토스트 |
 | Night Glass | `--night-glass` + blur 24 + 1px `--night-line` + `--shadow-night-glass` | 카운트다운(모서리 16) · MY · 이름표 · 밤 토스트 |
 
 - 딤은 `--scrim`(40%). C01 방문자 시트는 딤 없이 지도가 비쳐요.
-- 토스트: 모서리 14, 메시지 한 줄, CTA 12px 위, 2.5초. 아이콘은 "완료"일 때만 체크(라이트 = 그린, 밤 = 골드).
+- 토스트: 335×51, 여백 14·16, 간격 10, 모서리 14, 메시지 한 줄, CTA 12px 위, 2.5초. 아이콘은 "완료"일 때만 체크(Light = `--green`, Night = `--glow-green`).
 
 ## 6. 지도 · 마커 · 눈
 
@@ -106,7 +109,8 @@ Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력
 - 위쪽 250px에 `--map-top-scrim` 을 깔아 헤더 · 카운트다운을 읽히게 해요.
 - 마커: 흰 테두리 스티커 72(선택 96) + 뒤에 `--lamp` 빛 + Night Glass 이름표. New = 골드 점 · Mine = 골드 이름표 · Unread = 골드 빛이 숨 쉬듯(앱 전체에서 유일한 자동 반복 효과).
 - 클러스터: 중심끼리 110px보다 가까우면 묶고, 스티커 세 장 겹침 + `--lamp` +N 배지(100 이상 "99+"). 탭하면 확대. 같은 구 편지는 둘레에 흩어 둬서 최대 줌에서는 다 낱개 핀으로 보여요.
-- 눈: 밤 지도 · A01 · C05에만, 화면 맨 위 레이어(터치 통과). 작은 눈 46개(2~5px, 투명도 25~80%) + 앞쪽 흐린 눈 6개(7~13px, 35%, blur 3). reduced-motion이면 멈춰요.
+- 폭죽: C3 다 읽음에 들어올 때 한 번(`seasons/ui/Fireworks`, 약 2.6초). 동작 줄이기면 안 보여요.
+- 눈: 밤 지도 · A01 · C05 · C1-s · C2 · C3에만, 화면 맨 위 레이어(터치 통과). 작은 눈 46개(2~5px, 투명도 25~80%) + 앞쪽 흐린 눈 6개(7~13px, 35%, blur 3). reduced-motion이면 멈춰요.
 
 ## 7. 다이컷 스티커
 
