@@ -19,3 +19,14 @@ test("GA 로 나가는 어떤 hit 에도 /m/<토큰> 이 없어요", async ({ pa
   expect(all.join("\n")).not.toContain(token);
   expect(all.join("\n")).toContain("/m/[token]");
 });
+
+test("자동 page_view 끄기와 가린 주소는 \"js\" 보다 먼저 set 으로 들어가요", async ({ page }) => {
+  // config 인자의 send_page_view:false 는 운영 GA 속성의 gtag.js 에서 안 먹어서, 첫 로드 page_view 에 /m/<토큰> 이 그대로 나갔어요.
+  // 가짜 id 의 gtag.js 로는 그 동작이 재현되지 않아서, 순서와 값만 지켜요
+  await page.route("**/googletagmanager.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.goto("/m/SECRETtoken0123456789");
+  const first = await page.evaluate(() => (window.dataLayer ?? []).slice(0, 2).map((x) => Array.from(x as ArrayLike<unknown>)));
+  expect(first[0][0]).toBe("set");
+  expect(first[0][1]).toMatchObject({ send_page_view: false, page_location: expect.stringContaining("/m/[token]") });
+  expect(first[1][0]).toBe("js");
+});
