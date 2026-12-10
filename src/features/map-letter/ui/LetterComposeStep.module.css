@@ -16,9 +16,9 @@
 .sheet { display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 22px; border-radius: 20px; background: var(--surface); }
 
 .head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.art { display: block; width: 64px; height: 56px; }
+.art { display: block; width: 80px; height: 70px; }
 .art img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
-.region { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; line-height: 16px; color: var(--letter-sub); }
+.region { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-letter); font-size: 15px; line-height: 18px; color: var(--letter-sub); }
 
 /* To. · 본문 · From. 은 손글씨 Milero/Letter 22/28 */
 .letter { font-family: var(--font-letter); font-size: var(--letter-size); font-weight: 400; line-height: var(--letter-line); letter-spacing: var(--letter-tracking); }
