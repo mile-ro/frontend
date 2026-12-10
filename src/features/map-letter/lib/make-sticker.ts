@@ -1,9 +1,9 @@
 import { cleanSpecks, guidedFilter } from "./refine-edge";
 import { ImageReadError, loadImage, PHOTO_MAX_BYTES, releaseImage } from "./resize-image";
-import { segmentSubject } from "./segment-subject";
 
 /**
  * 내 사진 → 누끼 스티커 (A03-b). 결과는 지도 핀 · 편지에 그대로 쓰는 PNG 한 장이에요.
+ * - 순서: preparePhoto(줄이기) → 사용자가 주인공을 누름 → lib/sam-segmenter 의 마스크 후보 → stickerFromMask(다듬기 · 테두리)
  * - 규격(디자인 시스템): 512×512 투명 PNG, 흰 테두리까지 안쪽 440 안에 들어가요. 모든 핀이 같은 크기로 보여요
  * - 흰 테두리는 그림에 구워요(서버는 조절 값을 따로 안 받아요). 떠 있는 그림자는 보여 줄 때 CSS(--shadow-sticker)로 줘요
  * - 배경이 이미 투명한 사진(아이폰에서 꾹 눌러 딴 스티커 등)은 지우기를 건너뛰고 테두리만 둘러요
@@ -53,43 +53,6 @@ const keep = (t: number) => {
   return x * x * (3 - 2 * x);
 };
 
-type Box = { x: number; y: number; w: number; h: number };
-
-/** 모델 결과(작은 해상도, 확률 그대로)를 투명도 캔버스로. 자르는 기준은 테두리를 다듬은 뒤에 적용해요 */
-function probabilityCanvas({ data, width, height }: { data: Float32Array; width: number; height: number }) {
-  const [small, sctx] = canvas(width, height);
-  const img = new ImageData(width, height);
-  for (let i = 0; i < data.length; i++) img.data[i * 4 + 3] = Math.round(data[i] * 255);
-  sctx.putImageData(img, 0, 0);
-  return small;
-}
-
-/** 두 번 봐요. ① 사진 전체로 주인공 자리를 찾고 ② 그 자리만 잘라 크게 다시 봐요 (모델이 작은 해상도로만 봐서, 가까이 볼수록 테두리가 정확해요) */
-async function segmentTwice(photo: HTMLCanvasElement, mctx: CanvasRenderingContext2D) {
-  const first = await segmentSubject(photo);
-  if (!first.width || !first.height) throw new NoSubjectError();
-  const [rough, rctx] = canvas(photo.width, photo.height);
-  rctx.drawImage(probabilityCanvas(first), 0, 0, photo.width, photo.height);
-  const found = measure(rough);
-  if (found.cover < MIN_COVER) throw new NoSubjectError();
-
-  const margin = Math.round(Math.max(found.w, found.h) * 0.12); // 처음에 덜 잡힌 곳까지 들어오게 여유를 둬요
-  const area: Box = {
-    x: Math.max(0, found.x - margin),
-    y: Math.max(0, found.y - margin),
-    w: 0,
-    h: 0,
-  };
-  area.w = Math.min(photo.width, found.x + found.w + margin) - area.x;
-  area.h = Math.min(photo.height, found.y + found.h + margin) - area.y;
-  const [crop, cctx] = canvas(area.w, area.h);
-  cctx.drawImage(photo, area.x, area.y, area.w, area.h, 0, 0, area.w, area.h);
-  const second = await segmentSubject(crop);
-  mctx.imageSmoothingQuality = "high";
-  if (second.width && second.height) mctx.drawImage(probabilityCanvas(second), area.x, area.y, area.w, area.h);
-  else mctx.drawImage(rough, 0, 0); // 두 번째가 비면 첫 번째 결과로
-}
-
 /**
  * 흐릿한 확률 테두리를 사진 색 경계에 붙이고(가이디드 필터) 자르는 기준(keep)을 적용한 뒤,
  * 떠 있는 작은 얼룩(사진의 0.2% 미만)은 지우고 안쪽 작은 구멍(0.05% 미만)은 메워요
@@ -106,20 +69,6 @@ function refine(mctx: CanvasRenderingContext2D, pixels: Uint8ClampedArray, width
   cleanSpecks(alpha, width, height, 0.002, 0.0005);
   for (let i = 0; i < n; i++) shape.data[i * 4 + 3] = alpha[i];
   mctx.putImageData(shape, 0, 0);
-}
-
-/** 주인공 모양(알파 0~255)을 사진 크기 캔버스로 만들어요 */
-async function subjectMask(photo: HTMLCanvasElement, pixels: Uint8ClampedArray) {
-  const [mask, mctx] = canvas(photo.width, photo.height);
-  if (hasTransparentBackground(pixels)) {
-    const own = new ImageData(photo.width, photo.height);
-    for (let i = 3; i < pixels.length; i += 4) own.data[i] = pixels[i];
-    mctx.putImageData(own, 0, 0);
-    return mask;
-  }
-  await segmentTwice(photo, mctx);
-  refine(mctx, pixels, photo.width, photo.height);
-  return mask;
 }
 
 /** 주인공이 차지하는 칸(경계 상자)과 비율 */
@@ -140,7 +89,10 @@ function measure(mask: HTMLCanvasElement) {
   return { cover, x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 };
 }
 
-export async function makeSticker(file: File): Promise<Blob> {
+/** 고른 사진을 계산용 크기(긴 변 1024)로 다시 그려요. 이때 EXIF(촬영 위치)도 사라져요 */
+export type PreparedPhoto = { photo: HTMLCanvasElement; pixels: Uint8ClampedArray; transparent: boolean };
+
+export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   if (!file.type.startsWith("image/")) throw new ImageReadError();
   const img = await loadImage(file, WORK_EDGE);
   const ratio = Math.min(1, WORK_EDGE / Math.max(img.naturalWidth, img.naturalHeight));
@@ -148,8 +100,30 @@ export async function makeSticker(file: File): Promise<Blob> {
   pctx.drawImage(img.source, 0, 0, photo.width, photo.height);
   releaseImage(img);
   const pixels = pctx.getImageData(0, 0, photo.width, photo.height).data;
+  return { photo, pixels, transparent: hasTransparentBackground(pixels) };
+}
 
-  const mask = await subjectMask(photo, pixels);
+/** 배경이 이미 투명한 사진: 지우기 없이 그 모양 그대로 테두리만 둘러요 */
+export function stickerFromCutout({ photo, pixels }: PreparedPhoto): Promise<Blob> {
+  const [mask, mctx] = canvas(photo.width, photo.height);
+  const own = new ImageData(photo.width, photo.height);
+  for (let i = 3; i < pixels.length; i += 4) own.data[i] = pixels[i];
+  mctx.putImageData(own, 0, 0);
+  return finish(photo, mask);
+}
+
+/** 모델이 준 「주인공일 확률」(사진 크기, 0~1)로 스티커를 만들어요. 테두리를 사진 색 경계에 붙이고 얼룩을 정리한 뒤 둘러요 */
+export function stickerFromMask({ photo, pixels }: PreparedPhoto, prob: Float32Array): Promise<Blob> {
+  const [mask, mctx] = canvas(photo.width, photo.height);
+  const shape = new ImageData(photo.width, photo.height);
+  for (let i = 0; i < prob.length; i++) shape.data[i * 4 + 3] = Math.round(prob[i] * 255);
+  mctx.putImageData(shape, 0, 0);
+  refine(mctx, pixels, photo.width, photo.height);
+  return finish(photo, mask);
+}
+
+/** 주인공 모양(알파)을 512 칸에 흰 테두리를 둘러 PNG 로 */
+async function finish(photo: HTMLCanvasElement, mask: HTMLCanvasElement): Promise<Blob> {
   const box = measure(mask);
   if (box.cover < MIN_COVER || box.w < 8 || box.h < 8) throw new NoSubjectError();
 
@@ -203,9 +177,9 @@ export class StickerTimeoutError extends Error {
   }
 }
 
-export function makeStickerWithin(file: File, ms: number): Promise<Blob> {
+export function within<T>(work: Promise<T>, ms: number): Promise<T> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(() => reject(new StickerTimeoutError()), ms);
-    makeSticker(file).then(resolve, reject).finally(() => clearTimeout(t));
+    work.then(resolve, reject).finally(() => clearTimeout(t));
   });
 }
