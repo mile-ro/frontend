@@ -259,6 +259,12 @@ test.describe("20. 에러 경계", () => {
     await page.getByRole("button", { name: "내 마일맵 만들기" }).click();
     await expect(page).not.toHaveURL(/\/c\//);
   });
+
+  test("404 「이전으로」: 링크로 바로 들어왔으면 사이트 밖이 아니라 첫 화면으로", async ({ page }) => {
+    await page.goto("/c/00000000-0000-4000-8000-000000000000");
+    await page.getByRole("button", { name: "이전으로" }).click();
+    await expect(page).not.toHaveURL(/\/c\//); // 첫 화면(/)으로 가요. 이 서버는 내 마일맵이 있어 /map 으로 이어져요
+  });
 });
 
 test.describe("21. 오프라인 · 타임아웃", () => {

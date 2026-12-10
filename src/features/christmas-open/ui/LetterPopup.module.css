@@ -1,25 +1,17 @@
 /* 지도 위 편지 팝업 (Figma 에 없는 화면). 딤 · 겹침 순서는 shared/ui Overlay 와 같아요 */
-.dim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); animation: fade 200ms ease-out; }
+.dim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 0.5; animation: fade 200ms ease-out; } /* 가볍게만 어둡게: 위쪽 지도(확대한 핀)가 보여야 해요 */
+/* 편지는 아래쪽 「편지 받기」 버튼 위(100px)에, 확대한 핀이 보이도록 위 300px 은 비워요. 양옆에 「‹ ›」 */
 .popup {
-  position: fixed; left: 50%; top: 50%; z-index: 41; transform: translate(-50%, -50%);
-  display: flex; flex-direction: column; gap: 16px; width: min(315px, calc(100vw - 2 * var(--gutter)));
-  max-height: calc(100dvh - 48px); animation: pop 240ms ease-out;
+  position: fixed; left: 50%; bottom: 100px; z-index: 41; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; width: min(375px, 100vw); padding: 0 8px;
+  max-height: calc(100dvh - 400px); animation: pop 240ms ease-out;
 }
-/* 긴 편지는 편지지 안에서 스크롤. 기울인 모서리 · 그림자가 잘리지 않게 여백을 둬요 */
-.scroll { overflow-y: auto; margin: -12px; padding: 12px; overscroll-behavior: contain; }
-
-.bar { display: flex; align-items: center; justify-content: center; gap: 8px; }
-.pager {
-  display: flex; align-items: center; gap: 4px; padding: 0 4px; height: 44px; border-radius: var(--r-button);
-  background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
-}
-.arrow { display: grid; place-items: center; width: 36px; height: 36px; color: var(--on-dark); }
-.arrow:disabled { color: var(--on-dark-faint); }
-.count { min-width: 44px; font-size: 14px; font-weight: 500; line-height: 21px; text-align: center; font-variant-numeric: tabular-nums; }
-.close {
-  height: 44px; padding: 0 20px; border-radius: var(--r-button); font-size: 14px; font-weight: 500;
+/* 긴 편지(1000자 + 사진)는 편지지 안에서 스크롤. 기울인 모서리 · 그림자가 잘리지 않게 여백을 둬요 */
+.scroll { flex: 1; min-width: 0; max-height: calc(100dvh - 400px); overflow-y: auto; margin: -12px 0; padding: 12px 0; overscroll-behavior: contain; }
+.arrow {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
 }
 
 @keyframes fade { from { opacity: 0; } }
-@keyframes pop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.96); } }
+@keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(12px); } }

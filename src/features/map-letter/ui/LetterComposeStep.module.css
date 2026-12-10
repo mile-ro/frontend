@@ -1,28 +1,4 @@
-/*
- * 편지지-v2 (Figma 3454:20945, 한 장 333×528): 오브제마다 색이 다른 테두리(모서리 25) 안에 흰 종이(모서리 20).
- * 종이 안: 오브제 그림 → 출발 지역 → To. → 본문 → 글자 수(오른쪽) → 사진 칸 → From.(오른쪽)
- */
-.paper {
-  --frame: var(--letter-frame-envelope);
-  padding: 10px; border-radius: 25px; background: var(--frame);
-  box-shadow: 0 18px 40px rgba(28, 58, 46, 0.14); color: var(--letter-ink);
-}
-.paper[data-paper="MILO"] { --frame: var(--letter-frame-milo); }
-.paper[data-paper="BUNGEOPPANG"] { --frame: var(--letter-frame-bungeoppang); }
-.paper[data-paper="TREE"] { --frame: var(--letter-frame-tree); }
-.paper[data-paper="GIFT"] { --frame: var(--letter-frame-gift); }
-.paper[data-paper="PHOTO"] { --frame: var(--letter-frame-photo); }
-
-.sheet { display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 22px; border-radius: 20px; background: var(--surface); }
-
-.head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.art { display: block; width: 80px; height: 70px; }
-.art img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
-.region { display: inline-flex; align-items: center; gap: 3px; font-family: var(--font-letter); font-size: 15px; line-height: 18px; color: var(--letter-sub); }
-
-/* To. · 본문 · From. 은 손글씨 Milero/Letter 22/28 */
-.letter { font-family: var(--font-letter); font-size: var(--letter-size); font-weight: 400; line-height: var(--letter-line); letter-spacing: var(--letter-tracking); }
-.to { margin-top: 6px; }
+/* 편지지 한 장은 entities/letter/ui/LetterSheet (보기 C2 와 같은 모양). 여기는 쓰기에만 있는 것 */
 
 /* 본문: 종이가 흰색이라 줄은 없이. 글꼴은 .letter */
 .body {
@@ -31,8 +7,6 @@
 }
 .body::placeholder { color: var(--letter-sub); }
 .count { align-self: flex-end; font-size: 11px; line-height: 16px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
-
-.from { align-self: flex-end; margin-top: 4px; }
 
 /* 편지지 아래 16: 저장 상태 · 안내 */
 .meta { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; font-size: 12px; line-height: 17px; color: var(--text-faint); }

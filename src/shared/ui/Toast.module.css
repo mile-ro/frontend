@@ -3,13 +3,17 @@
   position: fixed; left: 50%; z-index: 50; width: calc(min(100vw, var(--app-max-width)) - 2 * var(--gutter)); transform: translateX(-50%);
   bottom: calc(var(--cta-bottom) + var(--toast-offset, 66px)); pointer-events: none;
 }
-/* Glass Strong 한 가지 (Figma A5-c). 아이콘은 글자색, 체크(완료)만 초록 */
+/*
+ * Figma Toast (Components): 335×51, 여백 14·16, 간격 10, 모서리 14.
+ * Light = Glass Strong (밝은 화면) · Night = Night Glass (밤 지도 · 밤하늘 위). 어느 쪽인지는 가장 가까운 data-theme 이 정해요
+ * (토큰은 seasons/christmas/theme.css --toast-*). 아이콘은 글자색, 체크(완료)만 초록
+ */
 .toast {
-  display: flex; align-items: center; gap: 12px; padding: 16px 20px; border-radius: var(--r-toast);
+  display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: var(--r-toast);
   font-size: 14px; line-height: 21px; animation: rise 200ms ease-out;
-  background: var(--glass-strong); backdrop-filter: var(--glass-strong-blur);
-  border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass-strong); color: var(--text);
+  background: var(--toast-bg, var(--glass-strong)); backdrop-filter: var(--glass-strong-blur);
+  border: 1px solid var(--toast-line, var(--glass-line)); box-shadow: var(--toast-shadow, var(--shadow-glass-strong)); color: var(--text);
 }
 .toast svg { flex: none; color: var(--text); }
-.toast[data-icon="check"] svg { color: var(--green); }
+.toast[data-icon="check"] svg { color: var(--toast-check, var(--green)); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
