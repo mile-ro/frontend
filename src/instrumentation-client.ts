@@ -15,7 +15,7 @@ if (id) {
     };
     window.gtag("js", new Date());
     // 첫 hit 부터 토큰을 가린 주소로 (이후 라우트 변경은 PageViewTracker 가 set 으로 바꿔요)
-    window.gtag("config", id, { send_page_view: false, page_location: location.origin + maskPath(location.pathname) });
+    window.gtag("config", id, { send_page_view: false, page_location: location.origin + maskPath(location.pathname + location.search) });
     const s = document.createElement("script");
     s.async = true;
     s.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
