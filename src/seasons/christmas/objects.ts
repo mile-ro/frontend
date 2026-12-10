@@ -1,9 +1,11 @@
 /**
- * 크리스마스 편지를 담는 오브제 (A03, Figma v3.3 3293:50794 순서).
+ * 크리스마스 편지를 담는 오브제 (B2, Figma 3293:50794 순서).
  * code 는 서버 envelopeDesign 에 그대로 저장돼요(평문). 도착 전에도 주인 지도의 핀으로 보여요.
- * image: Figma A03 의 3D 그림 원본(투명, 512×512 webp)
+ * image: Figma 의 3D 그림 원본(투명, 512×512 webp). 마일로는 서비스 캐릭터(public/seasons/christmas/milo.png 를 512 칸에 맞춘 것)
+ * 오브제를 고르면 편지 쓰기(B5)에 그 오브제의 편지지(편지지-v2)가 나와요. 테두리 색은 theme.css --letter-frame-*
  */
 export const CHRISTMAS_OBJECTS = [
+  { code: "MILO", name: "마일로", image: "/seasons/christmas/objects/milo.webp" },
   { code: "ENVELOPE", name: "봉투", image: "/seasons/christmas/objects/envelope.webp" },
   { code: "BUNGEOPPANG", name: "붕어빵", image: "/seasons/christmas/objects/bungeoppang.webp" },
   { code: "TREE", name: "트리", image: "/seasons/christmas/objects/tree.webp" },
@@ -33,4 +35,10 @@ export const findObject = (code: string | null | undefined): ChristmasObject | u
 export function envelopeArt(design: string | null | undefined, stickerUrl: string | null | undefined): string {
   if (design === PHOTO_DESIGN && stickerUrl) return stickerUrl;
   return (findObject(design) ?? findObject(DEFAULT_OBJECT)!).image;
+}
+
+/** 편지지-v2 종류: 그림과 같은 규칙(envelopeArt)으로 고른 오브제 · 사진 스티커 중 하나 */
+export function letterPaper(design: string | null | undefined, stickerUrl: string | null | undefined): EnvelopeChoice {
+  if (design === PHOTO_DESIGN && stickerUrl) return PHOTO_DESIGN;
+  return findObject(design)?.code ?? DEFAULT_OBJECT;
 }

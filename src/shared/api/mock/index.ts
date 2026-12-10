@@ -160,6 +160,11 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       }
       l.envelopeImageKey = key as string | null;
     }
+    if ("senderNickname" in body) { // 닉네임 직접 정하기 (backend 에 같은 칸을 요청해 둔 상태)
+      const n = typeof body.senderNickname === "string" ? body.senderNickname.trim() : "";
+      if (!n || n.length > 10) return fail(400, "INVALID_NICKNAME", "닉네임은 1~10자입니다.");
+      l.senderNickname = n;
+    }
     if (typeof body.envelopeDesign === "string") l.envelopeDesign = body.envelopeDesign;
     if (typeof body.photoKey === "string") { // 사진 붙이기 (backend#56: PATCH 의 photoKey)
       if (!body.photoKey.startsWith(`letters/${l.letterId}/photo/`)) return fail(400, "INVALID_PHOTO_KEY", "사진 경로 형식이 올바르지 않습니다.");

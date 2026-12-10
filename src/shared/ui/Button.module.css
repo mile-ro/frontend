@@ -9,9 +9,11 @@
 .neutral { background: var(--text); color: var(--on-primary); }
 .secondary { background: var(--fill); color: var(--text); }
 .destructive { background: var(--primary-tint); color: var(--primary); }
-.text { height: 44px; font-size: 14px; font-weight: 400; color: var(--text-sub); }
+.text { height: 44px; font-size: 14px; font-weight: 400; color: var(--text-sub); text-shadow: var(--halo, none); }
 /* Disabled: 누르면 이유를 토스트로 알려야 해서 aria-disabled 로 둬요 (onClick 은 살아 있음) */
 .button:disabled, .button[aria-disabled="true"] { background: var(--fill); color: var(--text-faint); box-shadow: none; transform: none; }
+/* 라이트 화면은 배경 사진(점무늬)이 비치지 않게 같은 색을 불투명하게 */
+:global([data-theme="light"]) .button:not(.text):is(:disabled, [aria-disabled="true"]) { background: linear-gradient(var(--fill), var(--fill)) var(--bg); }
 .text:disabled, .text[aria-disabled="true"] { background: none; }
 
 .icon {

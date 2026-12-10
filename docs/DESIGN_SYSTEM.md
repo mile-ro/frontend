@@ -59,7 +59,8 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 
 ## 3. 글꼴
 
-Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력 금지(iOS 인앱 확대).
+UI 는 Pretendard. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력 금지(iOS 인앱 확대).
+편지지 안 글씨(To. · 본문 · From.)만 손글씨 **온글잎 언즈체**(Ownglyph UNZ, `public/fonts/ownglyph-unz.woff2`, `--font-letter`). 원본 TTF 를 글자를 빼지 않고 woff2 로만 바꿨어요(파일 수정은 보이저엑스 사전 허가가 필요해서 서브셋하지 않아요).
 
 | 이름 | 크기/행간 | 굵기 | 쓰는 곳 |
 |---|---|---|---|
@@ -72,7 +73,7 @@ Pretendard 하나. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력
 | Caption | 12/17 | 400 | 이름표 · 캡션 |
 | Count | 30/36, tabular-nums | 600 | 숫자 (카운트다운은 36) |
 | Button | 16/22, -0.5% | 600 | 버튼 |
-| Letter Head / Letter | 20/28 · 16/28 | 600 · 400 | 편지 |
+| Letter (Milero/Letter) | 22/28, -0.3% · Ownglyph UNZ | 400 | 편지지 To. · 본문 · From. (`--letter-size` · `--letter-line` · `--letter-tracking`) |
 
 ## 4. 버튼 · 입력
 

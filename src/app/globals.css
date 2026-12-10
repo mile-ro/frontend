@@ -3,6 +3,15 @@
  * 기본은 라이트 화면. 지도 · 밤하늘 화면 토큰은 seasons/christmas/theme.css 에 있다.
  * 화면별 스타일은 각 이슈에서 CSS Module로 쓰고, 색 · 모서리 · 그림자는 토큰만 쓴다 (hex 직접 쓰지 않기).
  */
+/* 손글씨 편지 글꼴 (온글잎 언즈체, public/fonts). 편지지가 처음 그려질 때만 받아요. 받기 전에는 UI 글꼴로 보여요 */
+@font-face {
+  font-family: "Ownglyph UNZ";
+  src: url("/fonts/ownglyph-unz.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   /* 라이트 바탕 */
   --bg: #f8f9fa;
@@ -54,8 +63,13 @@
   --shadow-primary: 0 1px 18px -4px var(--primary-shadow);
   --shadow-sticker: drop-shadow(0 4px 12px rgba(28, 58, 46, 0.12));
 
-  /* 글꼴: Pretendard 하나 */
+  /* 글꼴: UI 는 Pretendard, 편지지 안 글씨는 손글씨(온글잎 언즈체) */
   --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-letter: "Ownglyph UNZ", var(--font-ui);
+  /* Figma 텍스트 스타일 Milero/Letter 22/28 (Ownglyph UNZ Regular, 자간 -0.3%) */
+  --letter-size: 22px;
+  --letter-line: 28px;
+  --letter-tracking: -0.003em;
 
   /* 모서리 */
   --r-button: 999px; /* 버튼 · FAB는 알약형 */

@@ -9,11 +9,13 @@ import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
 import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
+import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
 import { createLetterRecovery } from "@/features/map-letter/api/letter-recovery";
 import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
+import { NICKNAME_MAX, useSaveNickname } from "@/features/map-letter/api/use-save-nickname";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
@@ -23,20 +25,22 @@ import { SegmenterLoadError } from "@/features/map-letter/lib/segment-subject";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
+import { NicknameStep } from "@/features/map-letter/ui/NicknameStep";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
-import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
+import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
 
-type Step = "compose" | "object" | "sticker" | "location" | "seal" | "sent";
+type Step = "nickname" | "object" | "sticker" | "location" | "compose" | "seal" | "sent";
 
 /**
- * /c/[mapId]/write = 방문자 편지 남기기. C02 편지 쓰기 → A03 오브제 (→ A03-b 사진 스티커) → A07 출발 위치 → A08 봉인 → C04 (→ C04-b)
+ * /c/[mapId]/write = 방문자 편지 남기기 (Figma B 방문자).
+ * 닉네임 정하기 → B2 오브제 (→ B3 사진 스티커) → B4 보내는 위치 → B5 편지 쓰기(고른 오브제의 편지지) → B6 봉인 → B7 (→ B7-o)
  * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
@@ -55,6 +59,7 @@ export function WriteFlow() {
   const refreshDraftImages = useRefreshDraftImages(mapId); // 사진 · 스티커 주소(5분 유효)가 깨지면
   const refreshMaps = useRefreshMileMaps();
   const reroll = useRerollNickname(mapId);
+  const saveNickname = useSaveNickname(mapId);
   const photo = useLetterPhoto(mapId);
   const saveObject = useSaveObject(mapId);
   const saveLocation = useSaveLocation(mapId);
@@ -63,9 +68,9 @@ export function WriteFlow() {
   const { toast, show } = useToast();
   const qc = useQueryClient();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
-  const [step, setStep] = useState<Step>("compose");
+  const [step, setStep] = useState<Step>("nickname");
   /**
-   * 단계마다 history 한 칸 (안드로이드 뒤로 키가 C02 → C01 로 나가지 않고 이전 단계로).
+   * 단계마다 history 한 칸 (안드로이드 뒤로 키가 마일맵으로 나가지 않고 이전 단계로).
    * go: 앞으로 가기(push). replace 는 되돌아오면 안 되는 곳(봉인 뒤 · 스티커 저장 뒤)에서 써요
    * 앞 단계로 가는 「뒤로」 버튼은 history.back() 이고, 실제 단계 바꿈은 popstate 에서 해요
    */
@@ -93,6 +98,8 @@ export function WriteFlow() {
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
   const letter = draft.data;
   const content = edited ?? letter?.content ?? "";
+  const [nickEdited, setNickEdited] = useState<string | null>(null); // 손대기 전에는 서버 닉네임
+  const nickname = nickEdited ?? letter?.senderNickname ?? "";
   const [movedLayout, setMovedLayout] = useState<PhotoLayout | null>(null); // 끌기 · 확대 전에는 서버 값
   const photoUrl = letter?.photo?.url ?? null;
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
@@ -106,9 +113,10 @@ export function WriteFlow() {
   const regionCode = region ?? letter?.departureSigunguCode ?? null;
 
   // 에러 처리: 어느 단계든 fail 하나로 (shared/api/letter-errors.ts)
-  const snap = useRef({ content, envelopeDesign: null as string | null, sigunguCode: regionCode }); // 복구가 읽는 최신 화면 값
+  const snap = useRef({ senderNickname: nickname as string | null, content, envelopeDesign: null as string | null, sigunguCode: regionCode }); // 복구가 읽는 최신 화면 값
   useEffect(() => {
     snap.current = {
+      senderNickname: nickname || null,
       content,
       envelopeDesign: choice === PHOTO_DESIGN ? null : picked ?? (saved ? choice : null), // 스티커 파일은 못 옮겨요
       sigunguCode: regionCode,
@@ -148,13 +156,16 @@ export function WriteFlow() {
     }
     const before = qc.getQueryData<Letter>(queryKeys.letterDraft(mapId));
     const lost = [before?.photo && "사진", before?.envelopeDesign === PHOTO_DESIGN && "사진 스티커"].filter(Boolean);
+    const wanted = snap.current.senderNickname; // 새 초안에 옮겨 담는 이름. 서버가 못 받으면 새 이름이라 알려요
     recoverRef.current ??= createLetterRecovery(qc, mapId, () => snap.current);
     recoverRef.current().then(
       (fresh) => {
         setPicked((p) => (p === PHOTO_DESIGN ? null : p)); // 새 초안에는 스티커가 없어요
         setMovedLayout(null);
+        setNickEdited(null);
+        const nameNote = fresh.senderNickname !== wanted ? ` 이름이 ${fresh.senderNickname}(으)로 바뀌었어요.` : "";
         const photoNote = lost.length ? ` ${lost.join("과 ")}${lost.at(-1) === "사진" ? "은" : "는"} 다시 붙여 주세요` : "";
-        show(`이어 쓸 수 있게 다시 연결했어요. 이름이 ${fresh.senderNickname}(으)로 바뀌었어요.${photoNote}${retry === "again" ? " 한 번 더 눌러 주세요" : ""}`);
+        show(`이어 쓸 수 있게 다시 연결했어요.${nameNote}${photoNote}${retry === "again" ? " 한 번 더 눌러 주세요" : ""}`);
         if (typeof retry === "function") retry(fresh.letterId);
       },
       (e2) => fail2(e2, fallback),
@@ -217,17 +228,23 @@ export function WriteFlow() {
     else setStep("object");
   };
 
-  // 뒤로 · 앞으로 키: history 에 적어 둔 단계로 (없으면 C02). 다른 화면으로 가는 거면 Next 가 처리해요
+  // 뒤로 · 앞으로 키: history 에 적어 둔 단계로 (없으면 닉네임). 다른 화면으로 가는 거면 Next 가 처리해요
   useEffect(() => {
     alive.current = true;
     const path = window.location.pathname;
-    // 새로고침하면 화면은 C02 인데 history 에는 이전 단계가 남아 있어요. 맞춰 둬요
+    // 새로고침 · 사진 고르러 갤러리에 다녀와 페이지가 다시 열린 경우(안드로이드 · 인앱): history 에 적어 둔 단계로 다시 열어요
+    // 글 · 닉네임 · 오브제 · 위치는 서버 초안에 있어서 그대로 이어져요. 스티커 만들기는 사진 · 작업이 메모리에만 있어 오브제로 돌려요
     const here = window.history.state;
-    if (here?.writeStep && here.writeStep !== "compose") window.history.replaceState({ ...here, writeStep: "compose" }, "");
+    const saved: Step | undefined = here?.writeStep;
+    if (saved && saved !== "nickname" && saved !== "sent") { // sent 는 봉인된 초안이 알아서 C04 로 열어요
+      const restored: Step = saved === "sticker" ? "object" : saved;
+      if (restored !== saved) window.history.replaceState({ ...here, writeStep: restored }, "");
+      setStep(restored); // eslint-disable-line react-hooks/set-state-in-effect -- 처음 한 번, 저장된 단계 복원
+    }
     const onPop = (e: PopStateEvent) => {
       if (window.location.pathname !== path) return;
-      const next: Step = e.state?.writeStep ?? "compose";
-      if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 C01 로 (이 화면의 칸 + 1)
+      const next: Step = e.state?.writeStep ?? "nickname";
+      if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 마일맵으로 (이 화면의 칸 + 1)
         window.history.go(-((e.state?.writeDepth ?? 0) + 1));
         return;
       }
@@ -279,7 +296,7 @@ export function WriteFlow() {
           const save = (letterId: number, retry: boolean) => saveLocation.mutate(
             { letterId, code: regionCode },
             {
-              onSuccess: () => go("seal"),
+              onSuccess: () => go("compose"),
               onError: (e) => fail(
                 e,
                 isApiError(e, "INVALID_REGION") ? "지역을 다시 골라 주세요" : "저장하지 못했어요. 다시 눌러 주세요",
@@ -301,6 +318,7 @@ export function WriteFlow() {
       <SealStep
         design={letter.envelopeDesign}
         stickerUrl={letter.envelopeImageUrl}
+        nickname={letter.senderNickname}
         onStickerExpired={() => void refreshDraftImages()}
         onBack={() => { if (!seal.isPending) stepBack(); }}
         onSeal={() => {
@@ -403,80 +421,124 @@ export function WriteFlow() {
     );
   }
 
-  const onDone = async () => {
-    if (!content.trim()) return show("편지 내용을 적어 주세요");
-    if (photo.attach.isPending) return show("사진을 올리는 중이에요. 잠시만 기다려 주세요");
-    if (busy.current) return;
-    busy.current = true;
-    try {
-      await autosave.flush(); // 마지막 글자까지 저장한 뒤 넘어가요
-      go("object");
-    } catch (e) {
-      fail(e, "저장하지 못했어요. 다시 눌러 주세요", () => go("object"), letter.letterId); // 복구하면 본문도 새 초안에 옮겨 담아서 바로 넘어가요
-    } finally {
-      busy.current = false;
-    }
+  // 본문이 저장 전이거나 저장에 실패했으면 나가기 전에 물어요(나가도 마지막으로 한 번 더 보내 봐요)
+  const leave = () => {
+    const unsaved = autosave.status === "error" || content !== (letter.content ?? "");
+    if (unsaved) setLeaveOpen(true);
+    else back();
   };
-
-  return (
-    <>
-    <LetterComposeStep
-      to={map.data.name}
-      nickname={letter.senderNickname}
-      content={content}
-      onContentChange={setEdited}
-      onReroll={() => {
-        if (reroll.isPending || sealing.current) return; // 봉인 중 · 봉인 뒤에는 서버가 막지 않아서 여기서 막아요
-        reroll.mutate(letter.letterId, { onError: (e) => fail(e, "이름을 바꾸지 못했어요. 다시 눌러 주세요", undefined, letter.letterId) });
-      }}
-      rerolling={reroll.isPending}
-      photo={
-        <LetterPhoto
-          url={photoUrl}
-          layout={layout}
-          onLayoutChange={setMovedLayout}
-          onExpired={() => void refreshDraftImages()}
-          onPick={(file) => {
-            if (photo.attach.isPending) return;
-            const attach = (letterId: number, retry: boolean) => photo.attach.mutate(
-              { letterId, file },
-              {
-                onSuccess: () => setMovedLayout(null),
-                onError: (e) => fail(e, letterPhotoErrorMessage(e), retry ? (id) => attach(id, false) : undefined, letterId),
-              },
-            );
-            attach(letter.letterId, true);
-          }}
-          onRemove={() => {
-            if (photo.remove.isPending) return;
-            photo.remove.mutate(letter.letterId, {
-              onSuccess: () => setMovedLayout(null),
-              onError: (e) => fail(e, "사진을 빼지 못했어요. 다시 눌러 주세요", undefined, letter.letterId), // 복구한 새 초안에는 사진이 없어서 다시 지우지 않아요
-            });
-          }}
-          uploading={photo.attach.isPending}
-          removing={photo.remove.isPending}
-        />
-      }
-      notice={`편지는 암호화해서 보관하고, 12월 25일에 ${map.data.name}만 열어 볼 수 있어요`}
-      onBack={() => {
-        // 본문이 저장 전이거나 저장에 실패했으면 나가기 전에 물어요(나가도 마지막으로 한 번 더 보내 봐요)
-        const unsaved = autosave.status === "error" || content !== (letter.content ?? "");
-        if (unsaved) setLeaveOpen(true);
-        else back();
-      }}
-      onDone={onDone}
-      doneBlocked={!content.trim()}
-      saveStatus={autosave.status}
-      onRetrySave={() => void autosave.retry()}
-      toast={toast}
-    />
+  const leaveDialog = (
     <Dialog open={leaveOpen} onClose={() => setLeaveOpen(false)} title="작성 중인 글이 저장되지 않았어요" description="나갈까요?">
       <SheetActions>
         <Button variant="neutral" onClick={() => setLeaveOpen(false)}>계속 쓸게요</Button>
         <Button onClick={() => { setLeaveOpen(false); back(); }}>나갈게요</Button>
       </SheetActions>
     </Dialog>
+  );
+
+  if (step === "compose") {
+    const onDone = async () => {
+      if (!content.trim()) return show("편지 내용을 적어 주세요");
+      if (photo.attach.isPending) return show("사진을 올리는 중이에요. 잠시만 기다려 주세요");
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        await autosave.flush(); // 마지막 글자까지 저장한 뒤 넘어가요
+        go("seal");
+      } catch (e) {
+        fail(e, "저장하지 못했어요. 다시 눌러 주세요", () => go("seal"), letter.letterId); // 복구하면 본문도 새 초안에 옮겨 담아서 바로 넘어가요
+      } finally {
+        busy.current = false;
+      }
+    };
+    return (
+      <LetterComposeStep
+        to={map.data.name}
+        nickname={letter.senderNickname}
+        paper={letterPaper(letter.envelopeDesign, letter.envelopeImageUrl)}
+        art={envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl)}
+        onArtExpired={() => void refreshDraftImages()}
+        region={letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) || null : null}
+        content={content}
+        onContentChange={setEdited}
+        photo={
+          <LetterPhoto
+            url={photoUrl}
+            layout={layout}
+            onLayoutChange={setMovedLayout}
+            onExpired={() => void refreshDraftImages()}
+            onPick={(file) => {
+              if (photo.attach.isPending) return;
+              const attach = (letterId: number, retry: boolean) => photo.attach.mutate(
+                { letterId, file },
+                {
+                  onSuccess: () => setMovedLayout(null),
+                  onError: (e) => fail(e, letterPhotoErrorMessage(e), retry ? (id) => attach(id, false) : undefined, letterId),
+                },
+              );
+              attach(letter.letterId, true);
+            }}
+            onRemove={() => {
+              if (photo.remove.isPending) return;
+              photo.remove.mutate(letter.letterId, {
+                onSuccess: () => setMovedLayout(null),
+                onError: (e) => fail(e, "사진을 빼지 못했어요. 다시 눌러 주세요", undefined, letter.letterId), // 복구한 새 초안에는 사진이 없어서 다시 지우지 않아요
+              });
+            }}
+            uploading={photo.attach.isPending}
+            removing={photo.remove.isPending}
+          />
+        }
+        notice={`편지는 암호화해서 보관하고, 12월 25일에 ${map.data.name}만 열어 볼 수 있어요`}
+        onBack={stepBack} // 위치 단계로. 자동 저장은 이 화면 밖에서도 이어져요
+        onDone={onDone}
+        doneBlocked={!content.trim()}
+        saveStatus={autosave.status}
+        onRetrySave={() => void autosave.retry()}
+        toast={toast}
+      />
+    );
+  }
+
+  // 첫 단계: 닉네임 정하기. 이름이 바뀌었으면 저장하고, 그대로면 요청 없이 오브제로 넘어가요
+  const trimmed = nickname.trim();
+  return (
+    <>
+      <NicknameStep
+        to={map.data.name}
+        nickname={nickname}
+        onNicknameChange={(v) => setNickEdited(v.slice(0, NICKNAME_MAX))}
+        onRandom={() => {
+          if (reroll.isPending || saveNickname.isPending || sealing.current) return; // 봉인 중 · 봉인 뒤에는 서버가 막지 않아서 여기서 막아요
+          reroll.mutate(letter.letterId, {
+            onSuccess: () => setNickEdited(null), // 뽑은 이름(서버 값)으로
+            onError: (e) => fail(e, "이름을 뽑지 못했어요. 다시 눌러 주세요", undefined, letter.letterId),
+          });
+        }}
+        randomizing={reroll.isPending}
+        onNext={() => {
+          if (saveNickname.isPending || reroll.isPending) return;
+          if (!trimmed) return show("닉네임을 적어 주세요");
+          if (trimmed === letter.senderNickname) return go("object");
+          const save = (letterId: number, retry: boolean) => saveNickname.mutate(
+            { letterId, nickname: trimmed },
+            {
+              onSuccess: () => { setNickEdited(null); go("object"); },
+              onError: (e) => fail(
+                e,
+                isApiError(e, "INVALID_NICKNAME") ? `닉네임은 ${NICKNAME_MAX}자까지 적어 주세요` : "저장하지 못했어요. 다시 눌러 주세요",
+                retry ? (id) => save(id, false) : undefined,
+                letterId,
+              ),
+            },
+          );
+          save(letter.letterId, true);
+        }}
+        onBack={leave}
+        saving={saveNickname.isPending}
+        toast={toast}
+      />
+      {leaveDialog}
     </>
   );
 }

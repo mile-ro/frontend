@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { calls, expect, failNext, test } from "./fixtures";
-import { startWriting } from "./flows";
+import { openObjectStep, startWriting } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("default") });
@@ -100,10 +100,7 @@ test.describe("17. 사진 업로드 403", () => {
 test.describe("18. 누끼 지연 · 실패", () => {
   /** 오브제 단계에서 「사진」 고르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
-    await startWriting(page).then((b) => b.fill("스티커 편지"));
-    await page.getByRole("button", { name: "다 썼어요" }).click();
-    await page.getByRole("button", { name: "봉투에 담기" }).waitFor();
-    await page.getByRole("button", { name: "봉투에 담기" }).isVisible();
+    await openObjectStep(page);
     await page.locator("label input[type=file]").setInputFiles(PNG);
     // 엔진 받기가 바로 실패하면 만드는 화면이 눈에 띄기 전에 지나가요
     if (expectMaking) await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
