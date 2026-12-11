@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useBackToClose } from "@/shared/lib/back-to-close";
 import styles from "./CaptureView.module.css";
 
 const HINT_MS = 2000;
@@ -15,6 +16,7 @@ const HINT_MS = 2000;
  */
 export function CaptureView({ src, alt, hint, onClose }: { src: string; alt: string; hint: string; onClose: () => void }) {
   const [showHint, setShowHint] = useState(true);
+  useBackToClose(true, onClose);
   useEffect(() => {
     const t = setTimeout(() => setShowHint(false), HINT_MS);
     return () => clearTimeout(t);

@@ -31,6 +31,7 @@ import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
+import { afterOverlayClose } from "@/shared/lib/back-to-close";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
@@ -431,7 +432,7 @@ export function WriteFlow() {
     <Dialog open={leaveOpen} onClose={() => setLeaveOpen(false)} title="작성 중인 글이 저장되지 않았어요" description="나갈까요?">
       <SheetActions>
         <Button variant="neutral" onClick={() => setLeaveOpen(false)}>계속 쓸게요</Button>
-        <Button onClick={() => { setLeaveOpen(false); back(); }}>나갈게요</Button>
+        <Button onClick={() => { setLeaveOpen(false); afterOverlayClose(back); }}>나갈게요</Button>
       </SheetActions>
     </Dialog>
   );
