@@ -52,11 +52,21 @@ function afterHistory(fn: () => void) {
 }
 
 /**
- * 창을 닫고 바로 이동(router.replace · router.back)할 때 써요. 닫힌 창의 history 칸을 걷은 뒤에 이동해서,
- * 이동이 그 칸에 덮이거나 뒤로 가기가 두 번 겹치지 않아요
+ * 창을 닫고 바로 이동(router.replace · router.back · 주소 바꾸기)할 때 써요. 닫힌 창의 history 칸을 걷은 뒤에 이동해서,
+ * 이동이 그 칸에 덮이거나 뒤로 가기가 두 번 겹치지 않아요.
+ * 닫힌 창의 정리(useEffect cleanup)는 setTimeout 보다 늦게 돌 수도 있어서, 그 정리가 돌 때까지 맡아 뒀다가 넘겨요
  */
+const afterClose: Array<() => void> = [];
+let afterCloseTimer: ReturnType<typeof setTimeout> | undefined;
+function releaseAfterClose() {
+  clearTimeout(afterCloseTimer);
+  afterCloseTimer = undefined;
+  afterClose.splice(0).forEach(afterHistory);
+}
 export function afterOverlayClose(fn: () => void) {
-  setTimeout(() => afterHistory(fn), 0);
+  afterClose.push(fn);
+  clearTimeout(afterCloseTimer);
+  afterCloseTimer = setTimeout(releaseAfterClose, 300); // 닫힌 창이 없었던 경우를 위한 안전장치
 }
 
 export function useBackToClose(open: boolean, onBack: () => void) {
@@ -89,6 +99,7 @@ export function useBackToClose(open: boolean, onBack: () => void) {
     return () => {
       alive = false;
       window.removeEventListener("popstate", onPop);
+      // 맡아 둔 이동은 아래에서 칸 걷기를 시작한 다음에 넘겨요
       if (pushed && window.history.state?.overlayKey === key) {
         carry = { url: window.location.href, state: { ...window.history.state } };
         pendingBacks++;
@@ -101,6 +112,7 @@ export function useBackToClose(open: boolean, onBack: () => void) {
           flush();
         }, BACK_TIMEOUT_MS);
       }
+      releaseAfterClose();
     };
   }, [open]);
 }

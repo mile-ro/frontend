@@ -79,7 +79,9 @@ export function MyMapPage() {
   );
 
   const lostOriginal = useRef(false);
-  const sheetClosed = useRef(false); // 시트를 닫아서 원본을 지운 거예요(잃은 게 아니에요). ?new=1 은 closeSheet 가 지워요
+  // 시트를 닫아서 원본을 지운 거예요(잃은 게 아니에요). closeSheet 가 ?new=1 을 지우는 건 시트의 history 칸을 걷은 뒤라,
+  // 그 사이 잠깐 isNew 가 true 인 채로 manageUrl 이 비어요
+  const sheetClosed = useRef(false);
   useEffect(() => {
     if (isNew && !manageUrl && !sheetClosed.current) {
       lostOriginal.current = true; // 새로고침 등으로 원본이 사라졌어요. 서버엔 해시만 있어 되돌릴 수 없어요
@@ -105,8 +107,9 @@ export function MyMapPage() {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
     sheetClosed.current = true;
     setManageUrl(null);
-    // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요. 시트의 history 칸을 걷은 뒤 그 아래 칸 주소를 바꿔요(Next 가 native replaceState 를 따라가요)
-    afterOverlayClose(() => window.history.replaceState(window.history.state, "", "/map"));
+    // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요. 시트의 history 칸을 걷은 뒤 그 아래 칸 주소를 바꿔요.
+    // state 를 null 로 넘겨야 Next 가 자기 내부 상태를 복사하고 주소(useSearchParams)도 따라가요. __NA 가 든 state 를 넘기면 Next 가 무시해요
+    afterOverlayClose(() => window.history.replaceState(null, "", "/map"));
     if (saved === "copied") {
       track("manage_link_copy", { method: "copy" });
       show("관리용 링크를 복사했어요", { done: true });
