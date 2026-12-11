@@ -1,0 +1,16 @@
+/* C2 편지 보기 (Figma C2). 편지지 모양은 entities/letter/ui/LetterSheet (B5 편지 쓰기와 같아요). 여기는 보기에만 있는 것 */
+
+/* 편지지 폭 333 (Figma 편지지-v2 한 장), 좁은 화면에서는 화면 폭에 맞춰요 */
+.frame { width: 333px; max-width: 100%; margin: 0 auto; }
+
+/* 본문은 비어 있어도 몇 줄 자리를 둬요 (쓰기 화면 textarea 와 같은 높이) */
+.body { min-height: 112px; }
+
+/* 사진 16:9 (모서리 12). 위치 · 확대는 쓸 때 정한 그대로 */
+.photo { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
+.photo img { display: block; }
+
+/* 여는 중 · 못 열었을 때 (편지지 안) */
+/* 글자는 손글씨(letterText.letter). 본문 자리(112)만큼 높이를 둬서 열린 뒤에 편지지가 덜 출렁여요 */
+.state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 112px; color: var(--letter-sub); text-align: center; }
+.retry { padding: 6px 12px; font-family: var(--font-letter); border-radius: var(--r-chip); background: var(--fill); color: var(--letter-ink); font-size: 14px; line-height: 21px; }

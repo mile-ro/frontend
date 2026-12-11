@@ -1,0 +1,157 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import { z } from "zod";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
+import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
+import { createIsland } from "@/entities/christmas-map/island";
+import { api } from "@/shared/api/http";
+import { endpoints } from "@/shared/api/endpoints";
+import styles from "@/features/christmas-map/MapScene.module.css";
+
+const schema=z.object({isOwner:z.boolean(),status:z.string(),name:z.string(),ownerSigunguCode:z.string(),letterCount:z.number(),pins:z.array(z.object({letterId:z.number().nullable(),senderNickname:z.string(),departureSigunguCode:z.string(),envelopeDesign:z.string().nullable(),envelopeImageUrl:z.string().nullable().default(null)}))});
+const preview:z.infer<typeof schema>={isOwner:false,status:"COLLECTING",name:"겨울 섬",ownerSigunguCode:"26350",letterCount:2,pins:[
+  {letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"11110",envelopeDesign:"MAIL"},{letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"52111",envelopeDesign:"GIFT"}
+]};
+export default function MapScene(){
+  const [client]=useState(()=>new QueryClient());
+  const query=useQuery({queryKey:["my-milemap"],retry:false,refetchInterval:30000,queryFn:async({signal})=>{
+    const me=await api(endpoints.me,z.object({milemapId:z.string().nullable()}),signal);
+    return me.milemapId?api(endpoints.map(me.milemapId),schema,signal):null;
+  }},client);
+  const data=query.data??preview;
+  const [start,setStart]=useState<number|null>(null);
+  const [focus,setFocus]=useState<number|null>(null);
+  const [landmarkName,setLandmarkName]=useState<string|null>(null);
+  const labels=useRef<HTMLDivElement>(null);
+  const focusCamera=useRef<(code:string|null)=>void>(()=>{});
+  const received=data.pins.flatMap(pin=>pin.letterId===null?[]:[{...pin,letterId:pin.letterId}]);
+  const readable=data.isOwner && ["OPENED","CLOSED","READY_TO_OPEN"].includes(data.status);
+  const close=useCallback(()=>{setStart(null);setFocus(null);},[]);
+  useEffect(()=>{
+    focusCamera.current(data.pins.find(pin=>pin.letterId===focus)?.departureSigunguCode??null);
+  },[data,focus]);
+  const canvasRef=useRef<HTMLCanvasElement>(null);
+  useEffect(()=>{
+    const canvas=canvasRef.current;
+    if(!canvas)return;
+    const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+    renderer.shadowMap.enabled=true;
+    renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+    const scene=new THREE.Scene();
+    const {group:island,animate}=createIsland(data.ownerSigunguCode,data.pins);
+    scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
+    const sun=new THREE.DirectionalLight(0xffe3af,2.1);
+    sun.position.set(-4,7,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun);
+    const camera=new THREE.OrthographicCamera();camera.position.set(.15,8,7);camera.lookAt(0,.1,0);
+    const controls=new OrbitControls(camera,canvas);
+    controls.enablePan=false;controls.enableDamping=true;controls.minZoom=.8;controls.maxZoom=4;
+    controls.maxPolarAngle=Math.PI*.53;
+    const cameraHome=camera.position.clone();
+    const markers=island.children.filter(child=>child.userData.home || child.userData.region);
+    const container=labels.current!;
+    const picked={marker:new THREE.Object3D(),tag:document.createElement("span")};
+    picked.tag.hidden=true;container.appendChild(picked.tag);island.add(picked.marker);
+    const tags=markers.map(marker=>{
+      const code=marker.userData.home??marker.userData.region;
+      const tag=document.createElement("span");tag.textContent=regionLabel(code);
+      container.appendChild(tag);return {marker,tag,code};
+    });
+    focusCamera.current=code=>{
+      setLandmarkName(null);
+      const marker=tags.find(t=>t.code===code)?.marker;
+      if(!marker){controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;}
+      else{controls.target.copy(marker.position);controls.target.z+=1.8;
+        camera.position.copy(cameraHome).add(controls.target);camera.zoom=1.5;}
+      camera.updateProjectionMatrix();controls.update();
+    };
+    let start:{id:number;x:number;y:number}|null=null;
+    function down(e:PointerEvent){
+      start=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
+    }
+    function move(e:PointerEvent){
+      if(start && Math.hypot(start.x-e.clientX,start.y-e.clientY)>7)start=null;
+    }
+    function cancel(){start=null;}
+    function up(e:PointerEvent){
+      if(!start || start.id!==e.pointerId)return;
+      start=null;
+      const rect=canvas!.getBoundingClientRect();
+      const ray=new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
+      const hit=ray.intersectObject(island,true)[0];
+      if(!hit)return;
+      const landmark=hit.object;
+      if(landmark.userData.landmark){
+        controls.target.copy(landmark.position);
+        controls.target.y+=.35;
+        camera.position.copy(cameraHome).add(controls.target);
+        camera.zoom=3;camera.updateProjectionMatrix();controls.update();
+        setLandmarkName(regionLabel(landmark.userData.landmark)+" · "+landmark.name);
+        return;
+      }
+      const code=hit.object.userData.region;
+      if(code){
+        picked.tag.hidden=true;picked.tag.textContent="";
+        const index=data.pins.filter(pin=>pin.letterId!==null).findIndex(pin=>pin.departureSigunguCode===code);
+        if(readable && index>=0)setStart(index);
+      }else if(hit.object.userData.terrain){
+        const p=island.worldToLocal(hit.point.clone());
+        const nearest=SIGUNGU.reduce((best,d)=>{
+          const dx=d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48;
+          const dz=d.name==="울릉군"?-2.45:(36-d.latitude)*1.84;
+          const dist=(p.x-dx)**2+(p.z-dz)**2;
+          return dist<best.dist?{dist,code:d.code}:best;
+        },{dist:Infinity,code:""});
+        picked.marker.position.copy(p);
+        picked.tag.textContent=regionLabel(nearest.code);
+        picked.tag.hidden=false;
+      }
+    }
+    canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);
+    canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);
+    const resize=()=>{
+      const w=canvas.clientWidth,h=canvas.clientHeight,span=Math.max(7.3,11*w/h);
+      Object.assign(camera,{left:-span/2,right:span/2,top:span*h/w/2,bottom:-span*h/w/2});
+      camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+    };
+    resize();const observer=new ResizeObserver(resize);observer.observe(canvas);
+    const particles=new Float32Array(210*3);
+    for(let i=0;i<particles.length;i++)particles[i]=(Math.random()-.5)*9;
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(particles,3));
+    const dust=new THREE.Points(geo,new THREE.PointsMaterial({size:.025,color:0xffefc8,transparent:true,opacity:.7}));scene.add(dust);
+    renderer.setAnimationLoop(time=>{
+      animate(time/1000);
+      dust.position.y=-.18*Math.sin(time*.00035);dust.rotation.y=.09*Math.sin(time*.00015);
+      controls.update();island.position.y=.035*Math.sin(time*.001);renderer.render(scene,camera);
+      const occupied:{x:number;y:number}[]=[];
+      for(const {marker,tag} of (picked.tag.textContent?[picked,...tags]:tags)){
+        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker===picked.marker?.09:marker.userData.home?1.22:.65;v.project(camera);
+        const x=(1+v.x)*canvas.clientWidth/2,y=(1-v.y)*canvas.clientHeight/2;
+        tag.hidden=occupied.some(p=>Math.abs(p.x-x)<75 && Math.abs(p.y-y)<22);
+        if(!tag.hidden){tag.style.left=x+"px";tag.style.top=y+"px";occupied.push({x,y});}
+      }
+    });
+    return ()=>{container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
+      canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);
+      canvas.removeEventListener("pointercancel",cancel);observer.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
+      if(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
+    });sun.shadow.dispose();renderer.dispose();};
+  },[data,readable]);
+  return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
+    <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통</p></div></header>
+    {!query.data && <div className={styles.caption}>{query.isPending?"마일맵 불러오는 중":query.isError?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
+    {landmarkName && <button className={styles.landmarkBack} onClick={()=>focusCamera.current(null)}>
+      {landmarkName} · 전체 지도 보기
+    </button>}
+    <div ref={labels} className={styles.regionLabels} />
+    <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>setStart(0)}>편지함 · {data.letterCount}</button>
+    {start!==null && readable && received.length>0 && <QueryClientProvider client={client}>
+      <LetterPopup letters={received} start={start} onFocus={setFocus} onClose={close}
+        onSessionLost={()=>{close();void query.refetch();}} onPreviewExpired={()=>void query.refetch()}/>
+    </QueryClientProvider>}
+  </main>;
+}

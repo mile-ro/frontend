@@ -1,0 +1,50 @@
+/* 지도 위 편지 팝업 (Figma 에 없는 화면). 딤 · 겹침 순서는 shared/ui Overlay 와 같아요 */
+.dim { position: fixed; inset: 0; z-index: 40; background: var(--scrim); opacity: 0.5; animation: fade 200ms ease-out; } /* 가볍게만 어둡게: 위쪽 지도(확대한 핀)가 보여야 해요 */
+/* 편지는 아래쪽 「편지 받기」 버튼 위(100px)에, 확대한 핀이 보이도록 위 300px 은 비워요. 양옆에 「‹ ›」 */
+.popup {
+  position: fixed; left: 50%; bottom: 100px; z-index: 41; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; width: min(375px, 100vw); padding: 0 8px;
+  max-height: calc(100dvh - 400px); animation: pop 240ms ease-out;
+}
+/* 긴 편지(1000자 + 사진)는 편지지 안에서 스크롤. 기울인 모서리 · 그림자가 잘리지 않게 여백을 둬요 */
+.scroll { flex: 1; min-width: 0; max-height: calc(100dvh - 400px); overflow-y: auto; margin: -12px 0; padding: 12px 0; overscroll-behavior: contain; }
+.arrow {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
+}
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(12px); } }
+
+@font-face {
+  font-family: "Ownglyph UNZ";
+  src: url("/fonts/ownglyph-unz.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+.dim,.popup {
+  --surface: #ffffff;
+  --surface-2: #eef2f0;
+  --fill: rgba(23, 36, 30, 0.05);
+  --scrim: rgba(5, 11, 14, 0.4);
+  --letter-ink: #3a2a1e;
+  --letter-sub: #8c7b66;
+  --letter-chip: #efe6d2; /* 편지지 위 작은 버튼 바탕 (산타 다시 뽑기) */
+  --shadow-sticker: drop-shadow(0 4px 12px rgba(28, 58, 46, 0.12));
+  --font-letter: "Ownglyph UNZ", sans-serif;
+  --letter-size: 22px;
+  --letter-line: 28px;
+  --letter-tracking: -0.003em;
+  --r-chip: 10px;
+  --night-glass: rgba(24, 38, 31, 0.72);
+  --night-line: rgba(255, 255, 255, 0.14);
+  --shadow-night-glass: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --on-dark: #f3eee4;
+  --letter-frame-milo: #1f4133;
+  --letter-frame-envelope: #511f26;
+  --letter-frame-bungeoppang: #d7cab8;
+  --letter-frame-tree: #a8c9a9;
+  --letter-frame-gift: #382a1d;
+  --letter-frame-photo: #eeede9;
+}
