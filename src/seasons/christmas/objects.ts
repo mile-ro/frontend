@@ -1,10 +1,23 @@
+import type { MiloOutfit } from "./milo-3d";
+
 /**
- * 크리스마스 편지를 담는 오브제 (B2, Figma 3293:50794 순서).
- * code 는 서버 envelopeDesign 에 그대로 저장돼요(평문). 도착 전에도 주인 지도의 핀으로 보여요.
- * image: Figma 의 3D 그림 원본(투명, 512×512 webp). 마일로는 서비스 캐릭터(public/seasons/christmas/milo.png 를 512 칸에 맞춘 것)
- * 오브제를 고르면 편지 쓰기(B5)에 그 오브제의 편지지(편지지-v2)가 나와요. 테두리 색은 theme.css --letter-frame-*
+ * B2 에서 고르는 3D 마일로 옷 (#102). code 는 서버 envelopeDesign 에 그대로 저장돼요(서버는 ^[A-Za-z0-9_-]{1,30}$ 만 봐요).
+ * image: 같은 3D 모형을 렌더한 2D 그림(투명 512 webp). 지도 핀 · 편지지 · 봉인 화면에 써요
+ * paper: 편지지 테두리로 쓸 예전 오브제(theme.css --letter-frame-*)
  */
-export const CHRISTMAS_OBJECTS = [
+export const MILO_OUTFITS = [
+  { code: "MILO_SANTA", outfit: "santa", label: "산타", name: "산타 마일로", image: "/seasons/christmas/objects/milo-santa.webp", paper: "ENVELOPE" },
+  { code: "MILO_ELF", outfit: "elf", label: "엘프", name: "초록 엘프 마일로", image: "/seasons/christmas/objects/milo-elf.webp", paper: "MILO" },
+  { code: "MILO_SNOWMAN", outfit: "snowman", label: "눈사람", name: "눈사람 마일로", image: "/seasons/christmas/objects/milo-snowman.webp", paper: "TREE" },
+  { code: "MILO_REINDEER", outfit: "reindeer", label: "루돌프", name: "루돌프 마일로", image: "/seasons/christmas/objects/milo-reindeer.webp", paper: "GIFT" },
+  { code: "MILO_BUNGEO", outfit: "bungeo", label: "붕어빵", name: "붕어빵 마일로", image: "/seasons/christmas/objects/milo-bungeo.webp", paper: "BUNGEOPPANG" },
+] as const satisfies readonly { code: string; outfit: MiloOutfit; label: string; name: string; image: string; paper: string }[];
+
+/**
+ * 예전 B2 오브제 (Figma 3293:50794). 이제 고르기에는 안 나오고, 이미 이 값으로 보낸 편지를 그릴 때만 써요.
+ * image: Figma 의 3D 그림 원본(투명, 512×512 webp). 오브제마다 편지지 테두리 색이 있어요(theme.css --letter-frame-*)
+ */
+const LEGACY_OBJECTS = [
   { code: "MILO", name: "마일로", image: "/seasons/christmas/objects/milo.webp" },
   { code: "ENVELOPE", name: "봉투", image: "/seasons/christmas/objects/envelope.webp" },
   { code: "BUNGEOPPANG", name: "붕어빵", image: "/seasons/christmas/objects/bungeoppang.webp" },
@@ -12,25 +25,27 @@ export const CHRISTMAS_OBJECTS = [
   { code: "GIFT", name: "선물상자", image: "/seasons/christmas/objects/gift.webp" },
 ] as const satisfies readonly { code: string; name: string; image: string }[];
 
-export type ChristmasObject = (typeof CHRISTMAS_OBJECTS)[number];
+const ALL_OBJECTS = [...MILO_OUTFITS, ...LEGACY_OBJECTS];
+export type ChristmasObject = (typeof ALL_OBJECTS)[number];
 export type ObjectCode = ChristmasObject["code"];
+export type MiloOutfitObject = (typeof MILO_OUTFITS)[number];
 
 /** A03 「사진」: 내 사진 스티커(A03-b)를 골랐다는 뜻. 스티커 파일은 envelopeImageKey 에 따로 있어요 */
 export const PHOTO_DESIGN = "PHOTO";
 export type EnvelopeChoice = ObjectCode | typeof PHOTO_DESIGN;
 
-/** 처음 들어오면 고른 상태: 기본 봉투 */
-export const DEFAULT_OBJECT: ObjectCode = "ENVELOPE";
+/** 처음 들어오면 고른 상태 · 모르는 값이면 보여 줄 오브제: 산타 마일로 */
+export const DEFAULT_OBJECT: ObjectCode = "MILO_SANTA";
 
 /** 서버에 저장된 값이 목록에 있으면 그 오브제, 없으면(처음 · 모르는 값 · PHOTO) undefined */
 export const findObject = (code: string | null | undefined): ChristmasObject | undefined =>
-  CHRISTMAS_OBJECTS.find((o) => o.code === code);
+  ALL_OBJECTS.find((o) => o.code === code);
 
 /**
  * 편지 하나를 보여 줄 그림 (지도 핀 · C04 · A03).
  * 서버는 한 번 넣은 스티커 키를 비우지 못해서(PATCH 의 null = 그대로) 스티커가 있어도 오브제 값으로 정해요.
  * - PHOTO 이고 스티커 주소가 있으면 스티커
- * - 그 밖에는 고른 오브제 그림. 모르는 값 · 비어 있음 · 스티커 주소를 못 받음 → 기본 봉투
+ * - 그 밖에는 고른 오브제 그림. 모르는 값 · 비어 있음 · 스티커 주소를 못 받음 → 기본(산타 마일로)
  */
 export function envelopeArt(design: string | null | undefined, stickerUrl: string | null | undefined): string {
   if (design === PHOTO_DESIGN && stickerUrl) return stickerUrl;
@@ -40,5 +55,6 @@ export function envelopeArt(design: string | null | undefined, stickerUrl: strin
 /** 편지지-v2 종류: 그림과 같은 규칙(envelopeArt)으로 고른 오브제 · 사진 스티커 중 하나 */
 export function letterPaper(design: string | null | undefined, stickerUrl: string | null | undefined): EnvelopeChoice {
   if (design === PHOTO_DESIGN && stickerUrl) return PHOTO_DESIGN;
-  return findObject(design)?.code ?? DEFAULT_OBJECT;
+  const o = findObject(design) ?? findObject(DEFAULT_OBJECT)!;
+  return "paper" in o ? o.paper : o.code; // 마일로 옷은 예전 오브제의 테두리를 빌려 써요
 }

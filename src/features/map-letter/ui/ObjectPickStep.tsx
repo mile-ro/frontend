@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
-import { CHRISTMAS_OBJECTS, DEFAULT_OBJECT, PHOTO_DESIGN, findObject, type EnvelopeChoice } from "@/seasons/christmas/objects";
-import { Button, Icon, RemoteImage, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
+import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, type EnvelopeChoice, type MiloOutfitObject } from "@/seasons/christmas/objects";
+import { Button, Chip, Icon, RemoteImage, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import { preloadSegmenter } from "../lib/segment-subject";
+import { MiloStage } from "./MiloStage";
 import { STICKER_ACCEPT } from "./StickerStep";
 import styles from "./ObjectPickStep.module.css";
 
 /**
- * B2 담을 오브제 고르기 (Figma 3293:50794). 큰 미리보기 + 아래 칸(마일로 · 봉투 · 붕어빵 · 트리 · 선물상자, 만든 스티커가 있으면 사진).
- * 여기서 고른 오브제의 편지지가 편지 쓰기(B5)에 자동으로 나와요. 사진 스티커는 마지막 편지지(커스텀 사진)예요.
+ * B2 담을 마일로 고르기 (Figma 3293:50794 틀 + #102 3D). 떠 있는 눈섬 위 3D 마일로 + 아래 칸(산타 · 초록 엘프 · 눈사람 · 루돌프 · 붕어빵,
+ * 만든 스티커가 있으면 사진). 「랜덤」은 지금과 다른 옷 하나를 골라요.
+ * 여기서 고른 옷의 편지지가 편지 쓰기(B5)에 자동으로 나와요. 사진 스티커는 마지막 편지지(커스텀 사진)예요.
  * 화면만 그려요. 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 「내 사진으로 만들기」: 사진 고르기가 바로 열리고 B3 사진 커스텀(스티커 만들기)으로 가요
  * - 만든 스티커가 있으면 「사진」 칸으로 다시 고를 수 있어요. 고르면 오브제 값이 PHOTO 예요
@@ -32,7 +34,11 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
     return () => cancel(id);
   }, []);
   const photo = selected === PHOTO_DESIGN && sticker ? sticker : null;
-  const object = findObject(selected) ?? findObject(DEFAULT_OBJECT)!;
+  const object: MiloOutfitObject = MILO_OUTFITS.find((o) => o.code === selected) ?? MILO_OUTFITS.find((o) => o.code === DEFAULT_OBJECT)!;
+  const shuffle = () => {
+    const rest = MILO_OUTFITS.filter((o) => o.code !== object.code);
+    onSelect(rest[Math.floor(Math.random() * rest.length)].code);
+  };
   return (
     <ScreenLayout
       backdrop="paper-dots"
@@ -61,14 +67,20 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
       }
     >
       <div className={styles.stage}>
-        <div key={photo ? PHOTO_DESIGN : object.code} className={styles.pop}>
-          <Art src={photo ?? object.image} className={styles.preview} onExpired={onStickerExpired} />
+        {photo ? (
+          <>
+            <div className={styles.pop}><Art src={photo} className={styles.preview} onExpired={onStickerExpired} /></div>
+            <div className={styles.floor} aria-hidden />
+          </>
+        ) : <MiloStage outfit={object.outfit} image={object.image} />}
+        <div className={styles.nameRow}>
+          <p className={styles.name} aria-live="polite">{photo ? "내 사진 스티커" : object.name}</p>
+          <Chip icon="shuffle" className={styles.shuffle} onClick={shuffle}>랜덤</Chip>
         </div>
-        <div className={styles.floor} aria-hidden />
-        <p className={styles.name} aria-live="polite">{photo ? "내 사진 스티커" : object.name}</p>
+        {!photo && <p className={styles.hint}>옆으로 끌어서 돌려 볼 수 있어요</p>}
       </div>
       <ul className={styles.options}>
-        {CHRISTMAS_OBJECTS.map((o) => (
+        {MILO_OUTFITS.map((o) => (
           <li key={o.code}>
             <button
               type="button"
@@ -77,7 +89,7 @@ export function ObjectPickStep({ selected, onSelect, sticker, onStickerExpired, 
               onClick={() => onSelect(o.code)}
             >
               <Art src={o.image} className={styles.tile} />
-              <span className={styles.label}>{o.name}</span>
+              <span className={styles.label}>{o.label}</span>
             </button>
           </li>
         ))}

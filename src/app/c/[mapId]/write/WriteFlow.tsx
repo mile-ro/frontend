@@ -30,7 +30,7 @@ import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
-import { DEFAULT_OBJECT, PHOTO_DESIGN, envelopeArt, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
+import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, envelopeArt, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
@@ -105,10 +105,12 @@ export function WriteFlow() {
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
   const failRef = useRef<(e: unknown, fallback: string, retry?: undefined, usedId?: number) => void>(() => {});
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null }, (e, usedId) => failRef.current(e, "", undefined, usedId));
-  const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 봉투)
+  const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 산타 마일로)
   const saved = letter?.envelopeDesign;
   const choice: EnvelopeChoice =
     picked ?? (saved === PHOTO_DESIGN && letter?.envelopeImageUrl ? PHOTO_DESIGN : findObject(saved)?.code ?? DEFAULT_OBJECT);
+  // B2 에 보여 주고 저장할 값: 예전 오브제(봉투 등)로 저장된 초안이면 고르기에는 없으니 기본 마일로로 보여요(#102)
+  const pickChoice = choice === PHOTO_DESIGN || MILO_OUTFITS.some((o) => o.code === choice) ? choice : DEFAULT_OBJECT;
   const [region, setRegion] = useState<string | null>(null); // 고르기 전에는 저장된 출발 지역
   const regionCode = region ?? letter?.departureSigunguCode ?? null;
 
@@ -398,7 +400,7 @@ export function WriteFlow() {
   if (step === "object" || step === "sticker") {
     return (
       <ObjectPickStep
-        selected={choice}
+        selected={pickChoice}
         onSelect={setPicked}
         sticker={letter.envelopeImageUrl}
         onStickerExpired={() => void refreshDraftImages()}
@@ -407,7 +409,7 @@ export function WriteFlow() {
         onDone={() => {
           if (saveObject.isPending) return;
           const save = (letterId: number, retry: boolean) => saveObject.mutate(
-            { letterId, code: choice },
+            { letterId, code: pickChoice },
             {
               onSuccess: () => go("location"),
               onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
