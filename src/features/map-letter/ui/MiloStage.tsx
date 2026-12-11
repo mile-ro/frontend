@@ -7,7 +7,7 @@ import type { MiloStage as Stage } from "../lib/milo-stage";
 import styles from "./MiloStage.module.css";
 
 /**
- * B2 3D 마일로 무대 (#102). three 를 받는 동안 · WebGL 을 못 쓰면 같은 옷의 2D 그림을 보여 줘요.
+ * B2 화면 전체 3D 무대 (#102, ScreenLayout background 자리). three 를 받는 동안 · WebGL 을 못 쓰면 같은 옷의 2D 그림을 보여 줘요.
  * 첫 장면이 그려지면 2D 그림에서 3D 로 바뀌어요
  */
 export function MiloStage({ outfit, image }: { outfit: MiloOutfit; image: string }) {

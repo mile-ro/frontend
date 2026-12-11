@@ -1,17 +1,17 @@
 import type { MiloOutfit } from "./milo-3d";
 
 /**
- * B2 에서 고르는 3D 마일로 옷 (#102). code 는 서버 envelopeDesign 에 그대로 저장돼요(서버는 ^[A-Za-z0-9_-]{1,30}$ 만 봐요).
+ * B2 에서 고르는 3D 마일로 옷 (#102). 첫 칸(초록 옷 「마일로」)이 기본이에요. code 는 서버 envelopeDesign 에 그대로 저장돼요(서버는 ^[A-Za-z0-9_-]{1,30}$ 만 봐요).
  * image: 같은 3D 모형을 렌더한 2D 그림(투명 512 webp). 지도 핀 · 편지지 · 봉인 화면에 써요
  * paper: 편지지 테두리로 쓸 예전 오브제(theme.css --letter-frame-*)
  */
 export const MILO_OUTFITS = [
-  { code: "MILO_SANTA", outfit: "santa", label: "산타", name: "산타 마일로", image: "/seasons/christmas/objects/milo-santa.webp", paper: "ENVELOPE" },
-  { code: "MILO_ELF", outfit: "elf", label: "엘프", name: "초록 엘프 마일로", image: "/seasons/christmas/objects/milo-elf.webp", paper: "MILO" },
-  { code: "MILO_SNOWMAN", outfit: "snowman", label: "눈사람", name: "눈사람 마일로", image: "/seasons/christmas/objects/milo-snowman.webp", paper: "TREE" },
-  { code: "MILO_REINDEER", outfit: "reindeer", label: "루돌프", name: "루돌프 마일로", image: "/seasons/christmas/objects/milo-reindeer.webp", paper: "GIFT" },
-  { code: "MILO_BUNGEO", outfit: "bungeo", label: "붕어빵", name: "붕어빵 마일로", image: "/seasons/christmas/objects/milo-bungeo.webp", paper: "BUNGEOPPANG" },
-] as const satisfies readonly { code: string; outfit: MiloOutfit; label: string; name: string; image: string; paper: string }[];
+  { code: "MILO_ELF", outfit: "elf", label: "마일로", image: "/seasons/christmas/objects/milo-elf.webp", paper: "MILO" },
+  { code: "MILO_SANTA", outfit: "santa", label: "산타", image: "/seasons/christmas/objects/milo-santa.webp", paper: "ENVELOPE" },
+  { code: "MILO_SNOWMAN", outfit: "snowman", label: "눈사람", image: "/seasons/christmas/objects/milo-snowman.webp", paper: "TREE" },
+  { code: "MILO_REINDEER", outfit: "reindeer", label: "루돌프", image: "/seasons/christmas/objects/milo-reindeer.webp", paper: "GIFT" },
+  { code: "MILO_BUNGEO", outfit: "bungeo", label: "붕어빵", image: "/seasons/christmas/objects/milo-bungeo.webp", paper: "BUNGEOPPANG" },
+] as const satisfies readonly { code: string; outfit: MiloOutfit; label: string; image: string; paper: string }[];
 
 /**
  * 예전 B2 오브제 (Figma 3293:50794). 이제 고르기에는 안 나오고, 이미 이 값으로 보낸 편지를 그릴 때만 써요.
@@ -34,8 +34,8 @@ export type MiloOutfitObject = (typeof MILO_OUTFITS)[number];
 export const PHOTO_DESIGN = "PHOTO";
 export type EnvelopeChoice = ObjectCode | typeof PHOTO_DESIGN;
 
-/** 처음 들어오면 고른 상태 · 모르는 값이면 보여 줄 오브제: 산타 마일로 */
-export const DEFAULT_OBJECT: ObjectCode = "MILO_SANTA";
+/** 처음 들어오면 고른 상태 · 모르는 값이면 보여 줄 오브제: 기본 마일로 */
+export const DEFAULT_OBJECT: ObjectCode = "MILO_ELF";
 
 /** 서버에 저장된 값이 목록에 있으면 그 오브제, 없으면(처음 · 모르는 값 · PHOTO) undefined */
 export const findObject = (code: string | null | undefined): ChristmasObject | undefined =>
@@ -45,7 +45,7 @@ export const findObject = (code: string | null | undefined): ChristmasObject | u
  * 편지 하나를 보여 줄 그림 (지도 핀 · C04 · A03).
  * 서버는 한 번 넣은 스티커 키를 비우지 못해서(PATCH 의 null = 그대로) 스티커가 있어도 오브제 값으로 정해요.
  * - PHOTO 이고 스티커 주소가 있으면 스티커
- * - 그 밖에는 고른 오브제 그림. 모르는 값 · 비어 있음 · 스티커 주소를 못 받음 → 기본(산타 마일로)
+ * - 그 밖에는 고른 오브제 그림. 모르는 값 · 비어 있음 · 스티커 주소를 못 받음 → 기본 마일로
  */
 export function envelopeArt(design: string | null | undefined, stickerUrl: string | null | undefined): string {
   if (design === PHOTO_DESIGN && stickerUrl) return stickerUrl;

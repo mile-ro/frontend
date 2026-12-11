@@ -105,12 +105,12 @@ export function WriteFlow() {
   const layout = movedLayout ?? normalizeLayout(letter?.photo?.layout);
   const failRef = useRef<(e: unknown, fallback: string, retry?: undefined, usedId?: number) => void>(() => {});
   const autosave = useAutosaveLetter(mapId, letter, { content, photoLayout: photoUrl ? layout : null }, (e, usedId) => failRef.current(e, "", undefined, usedId));
-  const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 산타 마일로)
+  const [picked, setPicked] = useState<EnvelopeChoice | null>(null); // 고르기 전에는 저장된 오브제(없으면 기본 마일로)
   const saved = letter?.envelopeDesign;
   const choice: EnvelopeChoice =
     picked ?? (saved === PHOTO_DESIGN && letter?.envelopeImageUrl ? PHOTO_DESIGN : findObject(saved)?.code ?? DEFAULT_OBJECT);
-  // B2 에 보여 주고 저장할 값: 예전 오브제(봉투 등)로 저장된 초안이면 고르기에는 없으니 기본 마일로로 보여요(#102)
-  const pickChoice = choice === PHOTO_DESIGN || MILO_OUTFITS.some((o) => o.code === choice) ? choice : DEFAULT_OBJECT;
+  // B2 에 보여 주고 저장할 값: 예전 오브제(봉투 등) · 사진 스티커로 저장된 초안이면 고르기에는 없으니 기본 마일로로 보여요(#102)
+  const pickChoice = MILO_OUTFITS.some((o) => o.code === choice) ? choice : DEFAULT_OBJECT;
   const [region, setRegion] = useState<string | null>(null); // 고르기 전에는 저장된 출발 지역
   const regionCode = region ?? letter?.departureSigunguCode ?? null;
 
@@ -402,9 +402,6 @@ export function WriteFlow() {
       <ObjectPickStep
         selected={pickChoice}
         onSelect={setPicked}
-        sticker={letter.envelopeImageUrl}
-        onStickerExpired={() => void refreshDraftImages()}
-        onPhoto={startSticker}
         onBack={stepBack}
         onDone={() => {
           if (saveObject.isPending) return;
