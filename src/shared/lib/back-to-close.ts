@@ -12,10 +12,20 @@ import { useEffect, useRef } from "react";
  *   Next 라우터와 다른 화면의 popstate 처리(쓰기 단계 등)에 가지 않게 여기서 멈춰요.
  * - 걷는 중에 다른 창이 열리면(메뉴 → 새로 받기 확인처럼 닫고 바로 여는 경우) 걷기가 끝난 뒤에 쌓아요.
  * - 걷기 전에 그 칸의 주소가 바뀌었으면(router.replace 로 ?new=1 지우기 등) 걷은 뒤 아래 칸에 그대로 옮겨요.
+ * - 걷기가 끝났다는 popstate 가 1초 안에 안 오면(이동이 끼어들어 취소되는 등) 기다리기를 풀고 이어서 진행해요.
+ *   안 그러면 기다리던 일(「나갈게요」 나가기 · 주소 정리)이 영영 안 돼요.
  */
 let pendingBacks = 0;
 let carry: { url: string; state: Record<string, unknown> } | null = null; // 걷은 칸의 마지막 주소 · state
 const waiting: Array<() => void> = [];
+const BACK_TIMEOUT_MS = 1000;
+let fallback: ReturnType<typeof setTimeout> | undefined;
+
+function flush() {
+  clearTimeout(fallback);
+  fallback = undefined;
+  waiting.splice(0).forEach((fn) => fn());
+}
 let installed = false;
 
 function install() {
@@ -31,7 +41,7 @@ function install() {
       window.history.replaceState(rest, "", carry.url);
     }
     carry = null;
-    if (pendingBacks === 0) waiting.splice(0).forEach((fn) => fn());
+    if (pendingBacks === 0) flush();
   }, { capture: true });
 }
 
@@ -83,6 +93,13 @@ export function useBackToClose(open: boolean, onBack: () => void) {
         carry = { url: window.location.href, state: { ...window.history.state } };
         pendingBacks++;
         window.history.back();
+        clearTimeout(fallback);
+        fallback = setTimeout(() => {
+          if (pendingBacks === 0) return;
+          pendingBacks = 0; // 늦게 온 popstate 는 그냥 지나가요(이미 그 칸에서 벗어난 뒤라 다른 화면이 받아도 같은 자리예요)
+          carry = null;
+          flush();
+        }, BACK_TIMEOUT_MS);
       }
     };
   }, [open]);
