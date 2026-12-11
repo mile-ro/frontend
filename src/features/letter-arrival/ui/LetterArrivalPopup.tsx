@@ -1,7 +1,7 @@
 "use client";
 
 import { regionLabel } from "@/entities/sigungu/lib/regions";
-import { envelopeArt } from "@/seasons/christmas/objects";
+import { DEFAULT_ART, envelopeArt } from "@/seasons/christmas/objects";
 import { Button, Dialog, RemoteImage } from "@/shared/ui";
 import { subjectJosa, type Arrival } from "../lib/arrival";
 import styles from "./LetterArrivalPopup.module.css";
@@ -21,7 +21,7 @@ export function LetterArrivalPopup({ arrival, onClose, onExpired }: { arrival: A
     <Dialog
       open
       onClose={onClose}
-      art={<RemoteImage className={styles.art} src={envelopeArt(first.envelopeDesign, first.envelopeImageUrl)} alt="" onExpired={onExpired} />}
+      art={<RemoteImage className={styles.art} src={envelopeArt(first.envelopeDesign, first.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" onExpired={onExpired} />}
       title={single ? `방금 ${nick}${subjectJosa(nick)}\n편지를 두고갔어요!` : `${nick} 외 ${others}명이\n편지를 두고갔어요!`}
       description={single ? (from ? `${from}에서 보냄` : undefined) : "지금 맵에서 확인해보세요"}
     >
