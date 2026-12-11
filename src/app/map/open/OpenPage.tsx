@@ -16,6 +16,7 @@ import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
+import { useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
 import { markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
@@ -42,6 +43,8 @@ export function OpenPage() {
   const recoveredShown = useRef(false);
   const [reading, setReading] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  useBackToClose(reading, () => setReading(false)); // 편지 보기(C06)에서 뒤로 = 뷰어만 닫기
+  useBackToClose(shareOpen, () => setShareOpen(false));
   const [renewOpen, setRenewOpen] = useState(false);
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요

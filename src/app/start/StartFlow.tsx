@@ -29,8 +29,13 @@ export function StartFlow() {
   const [code, setCode] = useState<string | null>(null);
 
   const hasMap = Boolean(me.data?.milemapId);
+  // 만든 뒤 /map 으로 갔다가 뒤로 가기로 돌아온 경우. cacheComponents 라 이 화면은 숨겨졌다 다시 보일 뿐이라
+  // create.isSuccess 가 그대로 true 고 busy 도 잠겨 있어서, 「마일맵 만들기」가 반응 없이 멈춰요. 숨겨질 때 표시해 두고 다시 보이면 /map 으로
+  const leftAfterCreate = useRef(false);
+  useEffect(() => () => { if (create.isSuccess) leftAfterCreate.current = true; }, [create.isSuccess]);
   useEffect(() => {
-    if (hasMap && !create.isSuccess) router.replace("/map");
+    // 만든 직후(아직 이 화면)엔 /map?new=1 로 가는 중이라 /map 으로 덮지 않아요
+    if (hasMap && (!create.isSuccess || leftAfterCreate.current)) router.replace("/map");
   }, [hasMap, create.isSuccess, router]);
 
   // 단계마다 history 한 칸: 안드로이드 뒤로 키가 A07 에서 A02 로 돌아오게 해요

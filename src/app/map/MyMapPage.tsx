@@ -23,6 +23,7 @@ import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
+import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
 import { hasSeen, markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
@@ -57,6 +58,7 @@ export function MyMapPage() {
   const [rereadStart, setRereadStart] = useState<number | null>(null); // 지도에서 다시 볼 편지 (받은 편지 목록에서 몇 번째부터)
   const [focusId, setFocusId] = useState<number | null>(null); // 지금 보는 편지 → 지도가 그 핀으로
   const [renewOpen, setRenewOpen] = useState(false);
+  useBackToClose(rereadStart !== null, () => { setRereadStart(null); setFocusId(null); }); // 지도 위 편지 팝업
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
   const recoveredShown = useRef(false);
@@ -77,8 +79,11 @@ export function MyMapPage() {
   );
 
   const lostOriginal = useRef(false);
+  // 시트를 닫아서 원본을 지운 거예요(잃은 게 아니에요). closeSheet 가 ?new=1 을 지우는 건 시트의 history 칸을 걷은 뒤라,
+  // 그 사이 잠깐 isNew 가 true 인 채로 manageUrl 이 비어요
+  const sheetClosed = useRef(false);
   useEffect(() => {
-    if (isNew && !manageUrl) {
+    if (isNew && !manageUrl && !sheetClosed.current) {
       lostOriginal.current = true; // 새로고침 등으로 원본이 사라졌어요. 서버엔 해시만 있어 되돌릴 수 없어요
       router.replace("/map");
     }
@@ -100,8 +105,11 @@ export function MyMapPage() {
 
   const closeSheet = (saved?: ManageLinkSaved) => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
+    sheetClosed.current = true;
     setManageUrl(null);
-    router.replace("/map"); // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요
+    // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요. 시트의 history 칸을 걷은 뒤 그 아래 칸 주소를 바꿔요.
+    // state 를 null 로 넘겨야 Next 가 자기 내부 상태를 복사하고 주소(useSearchParams)도 따라가요. __NA 가 든 state 를 넘기면 Next 가 무시해요
+    afterOverlayClose(() => window.history.replaceState(null, "", "/map"));
     if (saved === "copied") {
       track("manage_link_copy", { method: "copy" });
       show("관리용 링크를 복사했어요", { done: true });
