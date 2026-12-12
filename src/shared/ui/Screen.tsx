@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import styles from "./Screen.module.css";
 import { Icon } from "./Icon";
 
-export type ScreenTheme = "light" | "map" | "sky";
+export type ScreenTheme = "light" | "map" | "sky" | "stage";
 
 /**
  * 화면 뒤에 까는 배경 사진 이름. 사진 · 크기 · 반복 · 위쪽 흐림은 시즌 테마 CSS 가 정해요.
@@ -12,7 +12,7 @@ export type ScreenBackdrop = "paper-dots";
 
 /**
  * Figma 화면 5슬롯: background(지도 · 눈) · top · title · children(본문) · cta.
- * theme: light = 일반 화면 · map = 밤 지도 · sky = A01 · C05 밤하늘 (seasons/christmas/theme.css)
+ * theme: light = 일반 화면 · map = 밤 지도 · sky = A01 · C05 밤하늘 · stage = 뒤에 깔린 3D 무대가 보이는 투명 화면 (seasons/christmas/theme.css)
  * backdrop: 배경 사진 (theme 바탕 위, background 슬롯 아래)
  */
 export function ScreenLayout({ theme = "light", backdrop, background, top, title, children, cta }: {

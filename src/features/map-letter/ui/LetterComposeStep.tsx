@@ -4,25 +4,24 @@ import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LETTER_MAX_LENGTH } from "@/entities/letter/model";
 import { LetterSheet, letterText } from "@/entities/letter/ui/LetterSheet";
 import type { EnvelopeChoice } from "@/seasons/christmas/objects";
-import { Button, RemoteImage, ScreenLayout, TopBar } from "@/shared/ui";
+import { Button, ScreenLayout, TopBar } from "@/shared/ui";
 import type { SaveStatus } from "../lib/save-status";
 import styles from "./LetterComposeStep.module.css";
 
 /**
- * B5 편지 쓰기 (Figma 3434:16903 · 편지지-v2 3454:20945). 앞 단계에서 고른 오브제의 편지지가 자동으로 나와요.
- * 편지지 한 장: 오브제 그림 → 출발 지역 → To. 주인 → 본문 → 글자 수 → 사진 칸 → From. 닉네임.
- * - paper: 오브제 code 또는 PHOTO(내 사진 스티커 편지지). 테두리 색은 theme.css --letter-frame-*
+ * B5 편지 쓰기 (#106). 앞 단계에서 고른 마일로 옷의 크리스마스 편지지가 자동으로 나와요(엘프 · 산타 · 눈사람 · 루돌프 · 붕어빵).
+ * 뒤에는 3D 무대가 그대로 있고, 마일로가 화면 위에서 편지지 너머로 내다봐요. 편지지는 아래에서 살짝 넘어오듯 들어와요.
+ * 편지지 한 장: 출발 지역 → To. 주인 → 본문(줄 노트) → 글자 수 → 사진 칸 → From. 닉네임.
+ * - paper: 오브제 code 또는 PHOTO(내 사진 스티커 편지지). 모양은 entities/letter/ui/LetterSheet
  * - 화면만 그려요. 초안 · 자동 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 사진 칸은 photo 슬롯으로 받아요 (LetterPhoto)
  */
 export function LetterComposeStep({
-  to, nickname, paper, art, onArtExpired, region, content, onContentChange, photo, notice, onBack, onDone, doneBlocked, saveStatus, onRetrySave, toast,
+  to, nickname, paper, region, content, onContentChange, photo, notice, onBack, onDone, doneBlocked, saveStatus, onRetrySave, toast,
 }: {
   to: string;
   nickname: string;
   paper: EnvelopeChoice;
-  art: string; // 편지지 위 오브제 · 스티커 그림
-  onArtExpired?: () => void;
   region: string | null; // 출발 지역 이름 ("서울 마포구")
   content: string;
   onContentChange: (content: string) => void;
@@ -45,7 +44,7 @@ export function LetterComposeStep({
 
   return (
     <ScreenLayout
-      backdrop="paper-dots"
+      theme="stage"
       top={<TopBar onBack={onBack} title={`${to}에게`} />}
       cta={
         <>
@@ -54,12 +53,13 @@ export function LetterComposeStep({
         </>
       }
     >
-      <LetterSheet paper={paper} region={region} art={<RemoteImage src={art} alt="" draggable={false} onExpired={onArtExpired} />}>
+      <div className={styles.sheetIn}>
+      <LetterSheet paper={paper} region={region}>
         <p className={`${letterText.letter} ${letterText.to}`}>To. {to}</p>
         <textarea
           aria-label={`${to}에게 쓸 편지`}
           ref={area}
-          className={`${letterText.letter} ${styles.body}`}
+          className={`${letterText.letter} ${letterText.lined} ${styles.body}`}
           value={content}
           onChange={(e) => onContentChange(e.target.value)}
           maxLength={LETTER_MAX_LENGTH}
@@ -70,6 +70,7 @@ export function LetterComposeStep({
         {photo}
         <p className={`${letterText.letter} ${letterText.from}`}>From. {nickname}</p>
       </LetterSheet>
+      </div>
       <div className={styles.meta}>
         <p className={styles.save} data-status={saveStatus} role="status">
           {saveStatus === "saving" && "저장 중…"}

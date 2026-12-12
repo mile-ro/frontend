@@ -13,8 +13,8 @@
 .backdrop ~ .layer { --halo: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
 .title { text-shadow: var(--halo, none); }
 /* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
-.screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
-.screen[data-theme="map"] .layer > :not(.body), .screen[data-theme="map"] .body > * { pointer-events: auto; }
+.screen:is([data-theme="map"], [data-theme="stage"]) .layer, .screen:is([data-theme="map"], [data-theme="stage"]) .body { pointer-events: none; }
+.screen:is([data-theme="map"], [data-theme="stage"]) .layer > :not(.body), .screen:is([data-theme="map"], [data-theme="stage"]) .body > * { pointer-events: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px 0 18px; }
 .topTitle { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 500; }
 .topRight { margin-left: auto; color: var(--text-sub); }

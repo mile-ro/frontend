@@ -14,15 +14,20 @@ export const REGION_SEARCH_ID = "region-search";
  * - 지역 검색이 기본, 「현재 위치」는 보조 (인앱 브라우저에서 자주 막혀요)
  * - 좌표는 기기 안에서 가장 가까운 시군구로만 바꾸고, 밖으로는 시군구 코드만 내보내요
  * - 위치를 못 가져오면 onLocateFail 을 부르고 검색 입력에 포커스를 줘요
+ * - onQueryChange · onLocatingChange: 검색어 · 위치 찾는 중을 화면 연출(편지 쓰기 3D 핀)에 알려요
  */
-export function RegionPicker({ value, onChange, onLocateFail }: {
+export function RegionPicker({ value, onChange, onLocateFail, onQueryChange, onLocatingChange }: {
   value: string | null;
   onChange: (code: string) => void;
   onLocateFail: () => void;
+  onQueryChange?: (query: string) => void;
+  onLocatingChange?: (locating: boolean) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [query, setQueryState] = useState("");
   const recent = useRecentSigungu();
-  const [locating, setLocating] = useState(false);
+  const [locating, setLocatingState] = useState(false);
+  const setQuery = (q: string) => { setQueryState(q); onQueryChange?.(q); };
+  const setLocating = (b: boolean) => { setLocatingState(b); onLocatingChange?.(b); };
 
   const codes = useMemo(() => {
     if (query.trim()) return searchSigungu(query).map((s) => s.code);
