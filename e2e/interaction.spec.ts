@@ -97,7 +97,8 @@ test.describe("17. 사진 업로드 403", () => {
   });
 });
 
-test.describe("18. 누끼 지연 · 실패", () => {
+// B2 를 3D 마일로 옷 고르기로 바꾸며(#102) 「내 사진으로 만들기」 입구를 뺐어요. 누끼를 다시 넣을 때 skip 을 풀어요
+test.describe.skip("18. 누끼 지연 · 실패", () => {
   /** 오브제 단계에서 「사진」 고르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
     await openObjectStep(page);

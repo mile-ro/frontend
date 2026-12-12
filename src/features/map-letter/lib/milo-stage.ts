@@ -27,7 +27,7 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, onRe
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // r187 에서 PCFSoft 가 빠지고 PCF 가 부드러워졌어요
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0x0f2a20, 14, 30);
@@ -133,10 +133,12 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, onRe
   ro.observe(canvas);
   resize();
 
-  const clock = new THREE.Clock();
+  const timer = new THREE.Timer(); // r183 부터 Clock 대신 Timer
+  timer.connect(document); // 탭이 가려졌다 돌아와도 한 번에 크게 뛰지 않게
   let first = true;
-  renderer.setAnimationLoop(() => {
-    const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
+  renderer.setAnimationLoop((now) => {
+    timer.update(now);
+    const dt = Math.min(timer.getDelta(), 0.05), t = timer.getElapsed();
     if (!reducedMotion) island.position.y = Math.sin(t * 0.8) * 0.08; // 섬이 둥실
     if (spawnT >= 0) { // 위에서 떨어지며 커지고 → 탄성 착지 → 반짝이 + 발밑 빛
       spawnT += dt / SPAWN_S;
@@ -168,6 +170,7 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, onRe
     setOutfit,
     dispose: () => {
       renderer.setAnimationLoop(null);
+      timer.dispose();
       ro.disconnect();
       controls.dispose();
       if (milo) disposeMilo(milo);
