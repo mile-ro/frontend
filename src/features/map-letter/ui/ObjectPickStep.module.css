@@ -1,53 +1,12 @@
-/* Figma B2 (3293:50794): 제목(+부제) 아래 40 에 미리보기 210, 바닥 그림자 200×30, 이름, 오브제 칸(56, 간격 12), 버튼 위 「내 사진으로 만들기」 */
-.stage { display: flex; flex-direction: column; align-items: center; margin-top: 40px; }
-.preview {
-  display: grid; place-items: center; width: 210px; height: 210px; border-radius: 50%; overflow: hidden;
-}
-.preview img, .tile img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
-.floor {
-  width: 200px; height: 30px; margin-top: 4px; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(28, 58, 46, 0.12), transparent);
-}
-.name { margin-top: 18px; font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; }
-
-.options { display: flex; justify-content: center; gap: 12px; margin-top: 24px; list-style: none; padding: 0; }
+/* B2 (#102): 3D 시안처럼 밤 섬 위에 제목, 아래에 글자 칸(알약) 다섯 개와 보내기 버튼. 375 에서 칸이 한 줄에 들어가게 간격 6 · 좌우 11 */
+.options { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-bottom: 12px; }
 .option {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; width: 56px;
-  font-size: 12px; line-height: 17px; color: var(--text-sub);
+  height: 36px; padding: 0 11px; border-radius: var(--r-button);
+  background: var(--night-glass); border: 1px solid var(--night-line); backdrop-filter: var(--glass-blur);
+  font-size: 14px; font-weight: 600; line-height: 20px; color: var(--text); cursor: pointer;
 }
-.tile {
-  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; overflow: hidden;
-  background: var(--glass-strong); box-shadow: var(--shadow-glass); color: var(--text-sub);
-}
-.option { cursor: pointer; }
-.option[aria-pressed="true"] { color: var(--text); font-weight: 600; }
-.option[aria-pressed="true"] .tile { outline: 2px solid var(--primary); outline-offset: -2px; }
+.option[aria-checked="true"] { background: var(--gold); border-color: var(--gold); color: var(--primary-shadow); }
+.option:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-/* 「내 사진으로 만들기」(Figma Button/custom 328×50): 유리 알약, 다음 버튼 위 */
-.make {
-  position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; height: 50px; margin-bottom: 10px;
-  border-radius: var(--r-button); background: var(--glass-strong); border: 1px solid var(--glass-line); box-shadow: var(--shadow-glass);
-  font-size: 15px; font-weight: 600; line-height: 22px; color: var(--text); cursor: pointer;
-}
-.make svg { color: var(--text-sub); }
-/* 파일 고르기: 안 보이게 두되 키보드로는 닿게 */
-.file { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.make:has(.file:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
-
-/* 고를 때마다 미리보기가 톡 튀어 올라요 (모션 줄이기 설정이면 없음) */
-.pop { display: grid; place-items: center; }
-@media (prefers-reduced-motion: no-preference) {
-  .pop { animation: pop 240ms cubic-bezier(0.34, 1.56, 0.64, 1); }
-}
-@keyframes pop { from { opacity: 0.4; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
-
-/* 토스트는 버튼 두 개(50 + 10 + 54) 위 12 에 띄워요. 기본(66)이면 「내 사진으로 만들기」를 가려요 */
-.toastAt { display: contents; --toast-offset: 126px; }
-
-/* 배경 점무늬 위에서도 읽히게: 이름 · 칸 이름 뒤에 옅은 유리 */
-.label, .name { padding: 0 6px; border-radius: 6px; background: var(--glass-strong); }
-
-/* 만든 스티커까지 여섯 칸이면 375 안에 들어오게 조금 줄여요 (50 × 6 + 6 × 5) */
-.options:has(> li:nth-child(6)) { gap: 6px; }
-.options:has(> li:nth-child(6)) .option, .options:has(> li:nth-child(6)) .tile { width: 50px; }
-.options:has(> li:nth-child(6)) .tile { height: 50px; }
+/* 토스트는 칸(36 + 12) · 버튼(54) 위 12 에 띄워요 */
+.toastAt { display: contents; --toast-offset: 114px; }

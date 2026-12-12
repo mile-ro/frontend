@@ -12,17 +12,17 @@ export async function openWrite(page: Page) {
   return name;
 }
 
-/** 닉네임(그대로) → 오브제(봉투)까지 */
+/** 닉네임(그대로) → 마일로 고르기(B2, 기본 마일로)까지 */
 export async function openObjectStep(page: Page) {
   await openWrite(page);
   await page.getByRole("button", { name: "다음" }).click();
-  await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible();
 }
 
-/** 닉네임 → 오브제(봉투) → 위치(마포) → 편지 쓰기 화면까지. 본문 칸을 돌려줘요 */
+/** 닉네임 → 마일로(기본) → 위치(마포) → 편지 쓰기 화면까지. 본문 칸을 돌려줘요 */
 export async function startWriting(page: Page) {
   await openObjectStep(page);
-  await page.getByRole("button", { name: "봉투에 담기" }).click();
+  await page.getByRole("button", { name: "마일로 요정에게 보내기" }).click();
   await pickRegion(page, "마포", "서울 마포구");
   await page.getByRole("button", { name: "마포구에서 보내기" }).click();
   const body = page.getByRole("textbox", { name: "커비에게 쓸 편지" });

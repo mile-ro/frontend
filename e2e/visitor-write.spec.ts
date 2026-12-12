@@ -6,12 +6,12 @@ test.use({ baseURL: url("default") });
 
 const reconnected = /이어 쓸 수 있게 다시 연결했어요/;
 
-test("4a. 방문자 쿠키 소실: 새 초안으로 복구되고 닉네임 · 본문 · 오브제 · 지역이 유지돼요", async ({ page }) => {
+test("4a. 방문자 쿠키 소실: 새 초안으로 복구되고 닉네임 · 본문 · 마일로 옷 · 지역이 유지돼요", async ({ page }) => {
   const name = await openWrite(page);
   await name.fill("루돌프");
   await page.getByRole("button", { name: "다음" }).click();
-  await page.getByRole("button", { name: "트리", exact: true }).click();
-  await page.getByRole("button", { name: "트리에 담기" }).click();
+  await page.getByRole("radio", { name: "눈사람", exact: true }).click();
+  await page.getByRole("button", { name: "눈사람 요정에게 보내기" }).click();
   await pickRegion(page, "마포", /서울 마포구/);
   await page.getByRole("button", { name: "마포구에서 보내기" }).click();
   const body = page.getByRole("textbox", { name: "커비에게 쓸 편지" });
@@ -32,8 +32,8 @@ test("4a. 방문자 쿠키 소실: 새 초안으로 복구되고 닉네임 · �
   await expect(page.getByRole("textbox", { name: "커비에게 쓸 편지" })).toHaveValue("쿠키를 잃어도 남아야 해요");
   await page.getByRole("button", { name: "뒤로" }).click(); // 위치
   await expect(page.getByRole("button", { name: /서울 마포구/ }).first()).toHaveAttribute("aria-pressed", "true");
-  await page.getByRole("button", { name: "뒤로" }).click(); // 오브제
-  await expect(page.getByRole("button", { name: "트리", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "뒤로" }).click(); // 마일로 고르기
+  await expect(page.getByRole("radio", { name: "눈사람", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.getByRole("button", { name: "뒤로" }).click(); // 닉네임
   await expect(page.getByRole("textbox", { name: "이름" })).toHaveValue("루돌프");
 });
@@ -43,9 +43,9 @@ test("4b. 복구는 최대 2회, 3번째는 복구하지 않고 에러 안내", 
   await name.fill("세번잃는산타");
 
   await loseSession(page);
-  await page.getByRole("button", { name: "다음" }).click(); // 1회차 복구 후 오브제 단계로
+  await page.getByRole("button", { name: "다음" }).click(); // 1회차 복구 후 마일로 고르기 단계로
   await expect(page.getByText(reconnected)).toBeVisible();
-  await page.getByRole("button", { name: "봉투에 담기" }).click();
+  await page.getByRole("button", { name: "마일로 요정에게 보내기" }).click();
 
   await pickRegion(page, "마포", /서울 마포구/);
   await loseSession(page);
@@ -74,13 +74,13 @@ test("닉네임: 직접 적은 이름이 저장되고, 랜덤 뽑기로 새 이�
   await name.fill("눈사람");
   await expect(page.getByText("커비에게 “From. 눈사람”로 보여요")).toBeVisible();
   await page.getByRole("button", { name: "다음" }).click();
-  await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible();
-  await page.getByRole("button", { name: "마일로", exact: true }).click();
-  await page.getByRole("button", { name: "마일로에 담기" }).click();
+  await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible();
+  await page.getByRole("radio", { name: "루돌프", exact: true }).click();
+  await page.getByRole("button", { name: "루돌프 요정에게 보내기" }).click();
   await pickRegion(page, "마포", /서울 마포구/);
   await page.getByRole("button", { name: "마포구에서 보내기" }).click();
-  // 고른 오브제의 편지지가 나와요
-  await expect(page.locator('article[data-paper="MILO"]')).toBeVisible();
+  // 고른 옷의 편지지가 나와요 (루돌프 → 선물 편지지)
+  await expect(page.locator('article[data-paper="GIFT"]')).toBeVisible();
   // 편지지 글씨는 손글씨 Milero/Letter 22/28
   const body = page.getByRole("textbox", { name: "커비에게 쓸 편지" });
   expect(await body.evaluate((el) => [getComputedStyle(el).fontFamily, getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual([expect.stringContaining("Ownglyph UNZ"), "22px", "28px"]);
@@ -121,15 +121,15 @@ test("5. 봉인 후: 뒤로 한 번이면 C01 로 나가고, 봉인 · 위치 �
   expect(await calls(page, /\/api\/letters\/\d+\/nickname/)).toBe(0);
 });
 
-test("5b. 위치 단계에서 새로고침하면 그 단계로 다시 열리고, 뒤로 가면 오브제 단계예요", async ({ page }) => {
+test("5b. 위치 단계에서 새로고침하면 그 단계로 다시 열리고, 뒤로 가면 마일로 고르기 단계예요", async ({ page }) => {
   await openObjectStep(page);
-  await page.getByRole("button", { name: "봉투에 담기" }).click();
+  await page.getByRole("button", { name: "마일로 요정에게 보내기" }).click();
   await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeVisible(); // 위치 단계
   expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
   await page.reload();
   await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeVisible(); // 닉네임으로 돌아가지 않아요
   expect(await page.evaluate(() => history.state?.writeStep)).toBe("location");
   await page.goBack();
-  await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible(); // 오브제 단계
+  await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible(); // 마일로 고르기 단계
   expect(await page.evaluate(() => history.state?.writeStep)).toBe("object");
 });

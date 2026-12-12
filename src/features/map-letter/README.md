@@ -2,6 +2,7 @@
 
 - **흐름** (`/c/[mapId]/write`, Figma B 방문자): 닉네임 정하기 → B2 오브제 고르기 (→ B3 내 사진 스티커) → B4 보내는 위치 → B5 편지 쓰기 → B6 봉인 → B7 완료
   - 닉네임: 처음엔 서버가 뽑은 `senderNickname`. 직접 고치면 「다음」 때 `PATCH { senderNickname }`(1~10자), 「랜덤 뽑기」는 `POST …/nickname`(서버가 뽑고 바로 저장). 직접 정하기 칸은 backend 에 요청해 둔 상태라 그 전에는 서버가 무시할 수 있어요
+  - B2: 3D 마일로 옷 고르기(#102). 마일로 모형은 `seasons/christmas/milo-3d.ts`, 무대는 `lib/milo-stage.ts`(three 는 이 화면에서만 받아요). 새 옷은 `milo-3d.ts` OUTFITS 와 `objects.ts` MILO_OUTFITS 에 하나씩 더하고, 2D 그림(512 webp)을 같은 모형으로 렌더해 넣어요
   - B2 → B5: 고른 오브제의 편지지(편지지-v2)가 자동으로 나와요. 테두리 색은 `seasons/christmas/theme.css` `--letter-frame-*`, 고르는 규칙은 `objects.ts` `letterPaper`(그림 `envelopeArt` 와 같은 규칙). 사진 스티커면 마지막 편지지(커스텀 사진)
   - B5: 편지지 위 오브제 그림 · 출발 지역 · To. · 본문 · 글자 수 · 사진 1장(선택, 16:9 드래그로 위치 조정) · From. 닉네임. 한마디 입력은 없어요(§7-⑤)
   - B4: `entities/sigungu/ui` 선택기. 서버에는 `sigunguCode`만. 버튼은 「마포구에서 보내기」. 위치 가져오기 실패 → 토스트 후 직접 선택

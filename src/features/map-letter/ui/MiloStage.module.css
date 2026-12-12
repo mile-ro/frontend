@@ -1,0 +1,12 @@
+/* 화면 전체 3D 무대: 밤하늘 그라데이션 위에 투명 캔버스. 끌기 · 두 손가락 당기기는 캔버스가 받아요 */
+.stage { position: absolute; inset: 0; background: var(--sky-gradient); }
+.canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab;
+  opacity: 0; transition: opacity 240ms ease;
+}
+.canvas:active { cursor: grabbing; }
+.stage[data-ready] .canvas { opacity: 1; }
+
+/* 3D 가 뜨기 전 · WebGL 이 없을 때의 2D 그림 (섬이 있을 화면 가운데) */
+.fallback { position: absolute; inset: 0; display: grid; place-items: center; }
+.fallback img { width: 200px; height: 200px; object-fit: contain; }

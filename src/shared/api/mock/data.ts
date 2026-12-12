@@ -1,7 +1,7 @@
 /**
  * 목업 데이터와 메모리 저장소. 새로고침하면 처음 상태로 돌아가요.
  * 모양은 backend docs/milemap-api.md 계약서를 그대로 따라요.
- * envelopeDesign 값은 Figma A03 오브제 코드(MILO · ENVELOPE · BUNGEOPPANG · TREE · GIFT)와 사진 스티커 PHOTO 예요.
+ * envelopeDesign 값은 3D 마일로 옷 코드(MILO_SANTA 등, #102), 예전 오브제 코드(MILO · ENVELOPE · BUNGEOPPANG · TREE · GIFT), 사진 스티커 PHOTO 예요.
  */
 import { publicEnv } from "@/shared/config/public-env";
 
