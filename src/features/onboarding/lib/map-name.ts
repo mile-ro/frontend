@@ -1,4 +1,4 @@
-/** 마일맵 이름 = 닉네임. 서버 규칙: 앞뒤 공백 뺀 1~20자 (POST /api/milemaps 400) */
+/** 마일섬 이름 = 닉네임. 서버 규칙: 앞뒤 공백 뺀 1~20자 (POST /api/milemaps 400) */
 export const MAP_NAME_MAX = 20;
 
 export type MapNameProblem = "empty" | "tooLong";

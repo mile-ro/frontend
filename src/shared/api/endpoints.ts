@@ -4,8 +4,8 @@
 const id = (v: string | number) => encodeURIComponent(String(v));
 
 export const endpoints = {
-  // 마일맵 (POST /api/milemaps 만들기는 A07 #17 에서 더해요)
-  milemap: (milemapId: string) => `/api/milemaps/${id(milemapId)}`, // GET 마일맵 보기 (주인 · 친구 공용)
+  // 마일섬 (POST /api/milemaps 만들기는 A07 #17 에서 더해요)
+  milemap: (milemapId: string) => `/api/milemaps/${id(milemapId)}`, // GET 마일섬 보기 (주인 · 친구 공용)
   milemapSessions: "/api/milemaps/sessions", // POST { token } 관리 링크로 주인 세션 받기
   manageLink: (milemapId: string) => `/api/milemaps/${id(milemapId)}/manage-link`, // POST 관리 링크 새로 받기
   // 편지

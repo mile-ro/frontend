@@ -58,10 +58,13 @@ export function ScreenTitle({ children, sub, center, hero }: { children: ReactNo
  * 남은 시간 계산은 serverNow() 쓰는 쪽에서
  */
 export function Countdown({ label = "오픈까지", value, plain }: { label?: string; value: string; plain?: boolean }) {
+  // value 는 「DD:HH:MM:SS」. 화면엔 「02 : 14 : 03 : 22」처럼 띄워 쓰고, 스크린 리더엔 「2일 14시간 3분 22초」로 읽혀요
+  const parts = value.split(":");
+  const spoken = parts.length === 4 ? parts.map((n, i) => `${Number(n)}${["일", "시간", "분", "초"][i]}`).join(" ") : value;
   return (
-    <div className={styles.countdown} data-plain={plain || undefined} role="timer" aria-label={`${label} ${value}`}>
+    <div className={styles.countdown} data-plain={plain || undefined} role="timer" aria-label={`${label} ${spoken}`}>
       <span className={styles.countdownLabel}>{label}</span>
-      <span className={styles.countdownValue}>{value}</span>
+      <span className={styles.countdownValue} aria-hidden><span className={styles.countdownDots}>{parts.join(" : ")}</span></span>
     </div>
   );
 }

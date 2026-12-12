@@ -14,7 +14,7 @@ const MINE_SPOT = [81, 129] as const;
 
 /**
  * B7 전송 완료 (Figma 3293:51036). 화면만 그려요. 팝업 · 토스트를 언제 띄울지는 app 에서 정해요.
- * - 지도 조각: 친구 마일맵에 내 편지가 다른 편지들 사이에 떴다는 걸 보여 주는 그림이에요.
+ * - 지도 조각: 친구 마일섬에 내 편지가 다른 편지들 사이에 떴다는 걸 보여 주는 그림이에요.
  *   Figma 처럼 동네 지도 그림 위에 다른 편지 스티커(최대 2) + 내 스티커(Mine 골드 이름표)를 둬요
  */
 export function SentStep({ mapName, mine, others, onImageExpired, onClose, onMakeMine, onOneOnOne, children }: {
@@ -48,7 +48,7 @@ export function SentStep({ mapName, mine, others, onImageExpired, onClose, onMak
         <Marker mark={{ ...mine, name: `${mine.name} · 나` }} spot={MINE_SPOT} mine onExpired={onImageExpired} />
       </div>
       <div className={styles.head}>
-        <h1 className={styles.title}>{`${mapName}의 마일맵에\n내 편지가 떴어요`}</h1>
+        <h1 className={styles.title}>{`${mapName}의 마일섬에\n내 편지가 떴어요`}</h1>
         <p className={styles.sub}>12월 25일 0시에 열려요!</p>
       </div>
       <div className={styles.overlays}>{children}</div>

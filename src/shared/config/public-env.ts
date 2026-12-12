@@ -15,7 +15,7 @@ export const publicEnv = {
   mapTilesUrl: process.env.NEXT_PUBLIC_MAP_TILES_URL || "https://tiles.openfreemap.org/planet",
   /** "1"이면 백엔드 대신 shared/api/mock 이 응답해요 (로컬 개발 전용) */
   apiMock: process.env.NEXT_PUBLIC_API_MOCK === "1",
-  /** 목업 상황: default(주인 + 친구 마일맵) · new-user(마일맵 없음) · no-session(쿠키 없음) · empty(받은 편지 0통) */
+  /** 목업 상황: default(주인 + 친구 마일섬) · new-user(마일섬 없음) · no-session(쿠키 없음) · empty(받은 편지 0통) */
   apiMockScenario: process.env.NEXT_PUBLIC_API_MOCK_SCENARIO ?? "default",
   /** 목업 서버 시각(ISO). 예: 2026-12-25T09:00:00+09:00 → 12/25 이후 화면 확인 */
   apiMockNow: process.env.NEXT_PUBLIC_API_MOCK_NOW,

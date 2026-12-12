@@ -11,7 +11,7 @@ import styles from "./ManageLinkSheet.module.css";
 export type ManageLinkSaved = "copied";
 
 /**
- * A5 관리 링크 저장 카드 (Figma 3293:49647 다음 카드). 마일맵을 만든 직후(A4 온보딩 다음)와 새로 받은 직후(renewed)에 써요.
+ * A5 관리 링크 저장 카드 (Figma 3293:49647 다음 카드). 마일섬을 만든 직후(A4 온보딩 다음)와 새로 받은 직후(renewed)에 써요.
  * 관리 링크 원본은 이 카드에서만 볼 수 있어요(서버엔 해시만). 그래서 복사가 확인되기 전에는 딤 · Esc 로 닫히지 않고
  * 「링크를 복사하면 닫을 수 있어요」를 알려요.
  * - 「카카오톡 나에게 보내기」: 카카오는 실제로 보냈는지 알려 주지 않아요. 그래서 공유창을 연 뒤에도 카드를 그대로 두고 복사를 기다려요.
@@ -44,7 +44,7 @@ export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, on
   };
 
   const kakao = () => {
-    const message = opened ? "내 마일맵 관리 링크예요. 이 링크로 내 마일맵과 받은 편지를 열어요." : "내 마일맵 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.";
+    const message = opened ? "내 마일섬 관리 링크예요. 이 링크로 내 마일섬과 받은 편지를 열어요." : "내 마일섬 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.";
     if (!sendToKakao(manageUrl, message)) void copy(true);
   };
 
@@ -54,7 +54,7 @@ export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, on
       onClose={() => (canClose ? onClose() : setNudge(true))}
       art={<Image src="/seasons/christmas/objects/tree.webp" alt="" width={120} height={120} />}
       title={opened ? "새 관리 링크로\n언제든 열어요" : renewed ? "새 관리 링크로\n12월 25일에 열어요" : "12월 25일,\n이 링크로 열어요"}
-      description={opened ? "링크를 기억하기 쉬운 곳에 저장하고\n내 마일맵과 편지를 다시 보러와요" : "링크를 기억하기 쉬운 곳에 저장하고\n크리스마스에 편지를 보러와요"}
+      description={opened ? "링크를 기억하기 쉬운 곳에 저장하고\n내 마일섬과 편지를 다시 보러와요" : "링크를 기억하기 쉬운 곳에 저장하고\n크리스마스에 편지를 보러와요"}
     >
       {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
       <div className={styles.link}><LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} /></div>

@@ -19,7 +19,7 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   onFocus: (letterId: number) => void; // 지금 보는 편지가 바뀔 때 (지도를 그 위치로)
   onClose: () => void;
   onSessionLost: () => void;
-  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일맵을 다시 받아요
+  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일섬을 다시 받아요
 }) {
   const n = letters.length;
   const [index, setIndex] = useState(Math.min(start, n - 1));

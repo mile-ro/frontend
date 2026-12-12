@@ -13,7 +13,8 @@
   --map-road: #1d4534;
   --map-label: rgba(246, 239, 223, 0.45);
   --gold: #f2c063; /* 창문 · 가로등 · 카운트다운 숫자 */
-  --gold-glow: 0 0 18px rgba(242, 192, 99, 0.45);
+  --gold-haze: rgba(242, 192, 99, 0.45); /* 금색 빛 번짐 색: 카운트다운 숫자 뒤 */
+  --gold-glow: 0 0 18px var(--gold-haze);
   --lamp: #ffc95c; /* 마커 뒤 빛 · 새 편지 점 · +N 배지 */
   --night-ground: #0a1820;
   --night-surface: #12241d;

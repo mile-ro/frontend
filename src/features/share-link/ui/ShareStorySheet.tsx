@@ -29,7 +29,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
     if (!open || !box.current) return;
     let url = "";
     let gone = false;
-    drawStoryCard({ eyebrow: `${name}의 마일맵`, title: "크리스마스 편지를\n남겨 주세요", imageSrc: "/seasons/christmas/welcome-letter.png" }, box.current)
+    drawStoryCard({ eyebrow: `${name}의 마일섬`, title: "크리스마스 편지를\n남겨 주세요", imageSrc: "/seasons/christmas/welcome-letter.png" }, box.current)
       .then((blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);
@@ -93,7 +93,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
         <div ref={box} className={styles.preview}>
           {/* blob 주소라 next/image 최적화를 거치지 않아요. 공유가 안 되는 브라우저는 눌러서 캡처용 크게 보기로 */}
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          {card && <img src={card.url} alt={`${name}의 마일맵 스토리 이미지`} onClick={canShare ? undefined : () => void showFull()} />}
+          {card && <img src={card.url} alt={`${name}의 마일섬 스토리 이미지`} onClick={canShare ? undefined : () => void showFull()} />}
         </div>
         {copied === false && (
           <>
@@ -112,7 +112,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
       {open && full && card && (
         <CaptureView
           src={card.url}
-          alt={`${name}의 마일맵 스토리 이미지`}
+          alt={`${name}의 마일섬 스토리 이미지`}
           hint="이미지를 캡쳐하고 아무곳을 눌러 나올 수 있어요"
           onClose={() => setFull(false)}
         />

@@ -17,9 +17,9 @@ const MAX_ZOOM = 13; // 길 · 건물을 안 그려서 더 들어가도 볼 게 
 const MIN_ZOOM = 5.5; // 가장 멀리 봐도 우리나라까지
 /** 지도를 끌어도 우리나라 밖으로 안 나가요 (제주 · 울릉도 · 독도 포함) [서남, 동북] */
 const KOREA: [[number, number], [number, number]] = [[123.5, 32.5], [132.5, 39.2]];
-const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
+const START_ZOOM = 10.5; // 처음엔 마일섬 위치의 시(市) 하나가 화면에 들어오게
 const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대하면 묶음이 다 풀려요 (같은 구 편지도 흩어 둬서 MAX_ZOOM 에서 안 겹쳐요)
-const PADDING = { top: 200, bottom: 120 }; // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
+const PADDING = { top: 200, bottom: 120 }; // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일섬 위치
 const SEOUL: [number, number] = [126.978, 37.5665];
 
 type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: MapPin; more: number; clusterId?: number };
@@ -27,8 +27,8 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
 /**
  * 크리스마스 밤 지도 (MapLibre GL). 주인 C03 · 친구 C01 이 같이 써요.
  * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §5-6).
- * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
- * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
+ * - 처음 화면: 마일섬 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
+ * - homeMarker: 마일섬 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
  * - 핀: 출발 시군구 가운데. 같은 구에서 온 편지는 가운데 둘레에 흩어 둬요(lib/pins).
  *   중심끼리 110px 보다 가까우면 묶고(클러스터, 마커가 이름표까지 약 105px 라서 그보다 넓게), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
@@ -107,7 +107,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterI
         return;
       }
       map.touchZoomRotate.disableRotation();
-      map.setPadding({ ...PADDING, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
+      map.setPadding({ ...PADDING, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일섬 위치
       mapRef.current = map;
       setLayer(map.getCanvasContainer());
 

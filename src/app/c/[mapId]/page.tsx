@@ -6,7 +6,7 @@ import { VisitorMapPage } from "./VisitorMapPage";
  * C01 공유 링크(스토리)로 들어온 방문자. 인앱 그대로, 로그인 없음
  * - 세션 주인(isOwner)이면 /map 으로
  * - 쿠키를 잃은 주인도 여기로 온다 → 「이미 있어요」 → /map (C09)
- * - 마일맵 불러오기와 버튼 동작은 브라우저에서 (VisitorMapPage). 주소의 mapId 는 요청 때만 알 수 있어서
+ * - 마일섬 불러오기와 버튼 동작은 브라우저에서 (VisitorMapPage). 주소의 mapId 는 요청 때만 알 수 있어서
  *   Suspense 로 감싸고, 그 전에는 빈 밤 지도 바탕만 먼저 보여 줘요
  * 담당: features/christmas-map (VisitorMapScreen)
  */

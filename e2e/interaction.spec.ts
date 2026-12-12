@@ -11,10 +11,10 @@ const save = (page: Page) => page.locator("[data-status][role=status]");
 
 test("15. 시트 접근성: 포커스 이동 · 배경 inert · 닫힘 뒤 포커스 복귀 · 300ms 더블탭 보호", async ({ page }) => {
   await page.goto("/map");
-  const trigger = page.getByRole("button", { name: "내 마일맵 메뉴" });
+  const trigger = page.getByRole("button", { name: "내 마일섬 메뉴" });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  const sheet = page.getByRole("dialog", { name: "내 마일맵 메뉴" });
+  const sheet = page.getByRole("dialog", { name: "내 마일섬 메뉴" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toBeFocused();
   // 배경은 inert, 시트 자신은 아니에요. Tab 을 눌러도 배경 버튼으로 못 나가요
@@ -32,7 +32,7 @@ test("15. 시트 접근성: 포커스 이동 · 배경 inert · 닫힘 뒤 포�
 
   // 더블탭: 연 직후(300ms 안) 딤 클릭은 무시, 그 뒤에는 닫혀요. 한 번의 evaluate 안에서 눌러야 지연에 안 흔들려요
   await page.evaluate(() => new Promise<void>((done) => {
-    (document.querySelector('[aria-label="내 마일맵 메뉴"]') as HTMLElement).click();
+    (document.querySelector('[aria-label="내 마일섬 메뉴"]') as HTMLElement).click();
     setTimeout(() => { (document.querySelector("[role=dialog]")!.previousElementSibling as HTMLElement).click(); done(); }, 50);
   }));
   await expect(sheet).toBeVisible();
@@ -251,13 +251,13 @@ test.describe("20. 에러 경계", () => {
     expect(seen.n).toBe(1);
   });
 
-  test("없는 mapId → not-found 화면, 「내 마일맵 만들기」 · 「관리 링크로 열기」", async ({ page }) => {
+  test("없는 mapId → not-found 화면, 「내 마일섬 만들기」 · 「관리 링크로 열기」", async ({ page }) => {
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "찾을 수 없는 페이지예요" })).toBeVisible();
     await page.getByRole("button", { name: "관리 링크로 열기" }).click();
     await expect(page).toHaveURL(/\/map$/);
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
-    await page.getByRole("button", { name: "내 마일맵 만들기" }).click();
+    await page.getByRole("button", { name: "내 마일섬 만들기" }).click();
     await expect(page).not.toHaveURL(/\/c\//);
   });
 
@@ -273,11 +273,11 @@ test.describe("21. 오프라인 · 타임아웃", () => {
     // 목업은 브라우저 안에서 응답해서 context.setOffline 이 API 에 닿지 않아요. 같은 NETWORK_ERROR 를 failNext 훅으로 만들어요
     await page.addInitScript(() => { (window as unknown as { __fail: { re: string; n: number }[] }).__fail.push({ re: "/api/(me|milemaps)", n: 99 }); });
     await page.goto("/map");
-    await expect(page.getByRole("heading", { name: /마일맵을\s*불러오지 못했어요/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: /마일섬을\s*불러오지 못했어요/ })).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => { (window as unknown as { __fail: unknown[] }).__fail.length = 0; });
     await page.getByRole("button", { name: "다시 불러오기" }).click();
-    await expect(page.getByRole("heading", { name: /마일맵을\s*불러오지 못했어요/ })).toBeHidden();
-    await expect(page.getByRole("button", { name: "내 마일맵 메뉴" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /마일섬을\s*불러오지 못했어요/ })).toBeHidden();
+    await expect(page.getByRole("button", { name: "내 마일섬 메뉴" })).toBeVisible();
   });
 
   test.skip("15초 타임아웃 → TIMEOUT 문구", () => {

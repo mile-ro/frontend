@@ -23,13 +23,13 @@ import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
- * /map/open = 12/25 0시 이후 주인 화면. 마일맵 상태로 고르고, 시트 · 토스트도 여기서 정해요.
+ * /map/open = 12/25 0시 이후 주인 화면. 마일섬 상태로 고르고, 시트 · 토스트도 여기서 정해요.
  * - READY_TO_OPEN: C05 오픈. 편지를 다 열 때까지 계속 여기로 와서 열다 만 편지도 이어서 열어요
  *   편지 0통이면 C05 「도착한 편지가 없어요」. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - OPENED: C07 다 읽은 뒤. 한 번 보면 그 뒤로는 /map 지도로 가요
  * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
  * - 「스토리에 자랑하기」 → C06-s 화면. 「닫기」 는 C05 로
- * - 「편지 열기」 → C06 편지 보기. 마지막 편지에서 넘기면 마일맵을 다시 받아 C07 로, 「X」 는 C05 로
+ * - 「편지 열기」 → C06 편지 보기. 마지막 편지에서 넘기면 마일섬을 다시 받아 C07 로, 「X」 는 C05 로
  */
 export function OpenPage() {
   const router = useRouter();
@@ -66,17 +66,17 @@ export function OpenPage() {
   useEffect(() => { // C10: 관리 링크로 열고 /map 을 거쳐 넘어왔어요. 한 번만 알리고 주소에서 지워요
     if (!recovered || !map.data || recoveredShown.current) return;
     recoveredShown.current = true;
-    show("내 마일맵을 찾았어요", { done: true });
+    show("내 마일섬을 찾았어요", { done: true });
     router.replace("/map/open");
   }, [recovered, map.data, show, router]);
 
-  // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일맵이 있으면 재조회가 실패해도 읽던 화면을 지키고, 알림은 뷰어가 띄워요
+  // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일섬이 있으면 재조회가 실패해도 읽던 화면을 지키고, 알림은 뷰어가 띄워요
   if (me.error || (map.error && !map.data)) {
     const retry = () => (me.error ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="sky"
-        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일섬을\n불러오지 못했어요"}</ScreenTitle>}
         cta={<Button onClick={retry}>다시 불러오기</Button>}
       />
     );
@@ -138,7 +138,7 @@ export function OpenPage() {
         onSessionLost={sessionLost}
         onPreviewExpired={() => void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) })}
         onDone={async () => {
-          // 다 넘겼으면 마일맵을 다시 받아 OPENED → C07 로 가요.
+          // 다 넘겼으면 마일섬을 다시 받아 OPENED → C07 로 가요.
           // 다 받은 뒤에 닫아야 그 사이 C05(아직 READY_TO_OPEN)가 잠깐 보이지 않아요
           await qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) }, { throwOnError: true }); // 실패하면 뷰어가 토스트를 띄워요
           track("open_all_read");

@@ -10,7 +10,7 @@ export const createdMapSchema = z.object({
 export type CreatedMap = z.infer<typeof createdMapSchema>;
 
 /**
- * GET /api/milemaps/{milemapId} 마일맵 보기 (backend docs/milemap-api.md). 로그인 없이 주인 · 친구가 같이 써요.
+ * GET /api/milemaps/{milemapId} 마일섬 보기 (backend docs/milemap-api.md). 로그인 없이 주인 · 친구가 같이 써요.
  * - 친구(쿠키 없음 · 쿠키를 잃은 주인 포함): isOwner=false, shareUrl=null, pins[].letterId=null
  * - pins · letterCount 에는 봉인된 편지만 들어 있어요
  */

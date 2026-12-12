@@ -7,7 +7,7 @@ import { MapHeader } from "./MapHeader";
 import styles from "./VisitorMapScreen.module.css";
 
 /**
- * C01 친구 마일맵 (Figma v3.3 3293:50575). 밤 지도 + 아래 고정 시트(딤 없음).
+ * C01 친구 마일섬 (Figma v3.3 3293:50575). 밤 지도 + 아래 고정 시트(딤 없음).
  * 화면만 그려요. 데이터 · 이동은 app/c/[mapId] 에서 조합해요.
  * - 지도 바닥 · 편지 핀은 entities/christmas-map/ui/MapCanvas 를 app 에서 map 슬롯에 넣어요
  * - closed: 12/25 0시가 지나 새 편지를 못 남길 때(MAILBOX_CLOSED). 「편지 쓰기」를 숨겨요

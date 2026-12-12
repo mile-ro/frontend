@@ -63,8 +63,8 @@
   --shadow-primary: 0 1px 18px -4px var(--primary-shadow);
   --shadow-sticker: drop-shadow(0 4px 12px rgba(28, 58, 46, 0.12));
 
-  /* 글꼴: UI 는 Pretendard, 편지지 안 글씨는 손글씨(온글잎 언즈체) */
-  --font-ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 글꼴: UI 는 도스이야기 굵은체(app/layout.tsx 의 next/font), 편지지 안 글씨는 손글씨(온글잎 언즈체) */
+  --font-ui: var(--font-dos-iyagi), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-letter: "Ownglyph UNZ", var(--font-ui);
   /* Figma 텍스트 스타일 Milero/Letter 22/28 (Ownglyph UNZ Regular, 자간 -0.3%) */
   --letter-size: 22px;
