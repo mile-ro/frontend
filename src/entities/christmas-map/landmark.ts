@@ -3,6 +3,8 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const names = ["산타의 통나무집", "목도리 눈사람", "성탄 종탑", "별빛 가로등"];
 
+export const landmarkName=(code:string)=>names[(Number(code) ^ (Number(code) >>> 4)) % names.length];
+
 // Bake the colored pieces into one mesh so each district adds one draw call.
 export function christmasLandmark(code: string) {
   const parts: T.BufferGeometry[] = [];

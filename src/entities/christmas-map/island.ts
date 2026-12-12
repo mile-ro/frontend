@@ -33,27 +33,34 @@ function model(kind: "tree" | "gift" | "mail") {
   if(kind==="tree"){
     part(new T.CylinderGeometry(.075,.095,.3,12),0x885335,0,.15);
     for(let i=0;i<3;i++){
-      part(new T.ConeGeometry(.34-i*.071,.42,16),[0x377858,0x499778,0x73ad8e][i],0,.43+i*.21);
+      part(new T.LatheGeometry([[.018,0],[.93,0],[1,.045],[.98,.12],[.72,.42],[.39,.75],[.08,.98],[0,1]].map(([r,h])=>new T.Vector2(r*(.34-i*.071),h*.42-.21)),24),[0x69a567,0x78af70,0x88b87d][i],0,.43+i*.21);
       for(let j=0;j<5;j++){
         const a=j*1.257+i;
         part(ball(.032),j%2?0xffdb80:0xcd6651,Math.cos(a)*(.24-i*.055),.32+i*.21,Math.sin(a)*(.24-i*.055));
       }
     }
-    part(new T.OctahedronGeometry(.085),0xffce65,0,1.1);
+    const star=new T.Shape();
+    for(let i=0;i<10;i++){
+      const angle=Math.PI/2+i*Math.PI/5,r=i%2?.047:.099;
+      if(i===0)star.moveTo(r*Math.cos(angle),r*Math.sin(angle));
+      else star.lineTo(r*Math.cos(angle),r*Math.sin(angle));
+    }
+    star.closePath();
+    part(new T.ExtrudeGeometry(star,{depth:.035,bevelSize:.012,bevelThickness:.012,bevelSegments:2}),0xffcc55,0,1.1);
   }else if(kind==="gift"){
     part(box(.46,.38,.41),0xe2a149,0,.22);
     part(box(.49,.10,.44),0xf5bb65,0,.42);
-    part(box(.077,.45,.45),0xffe8b0,0,.25);
-    part(box(.49,.45,.065),0xffe8b0,0,.25);
+    part(box(.077,.45,.45),0xffead3,0,.25);
+    part(box(.49,.45,.065),0xffead3,0,.25);
     for(const sign of [-1,1]){
-      const loop=part(new T.TorusGeometry(.082,.022,8,20),0xffdd93,sign*.073,.52);
+      const loop=part(new T.TorusGeometry(.082,.022,8,20),0xffe9d3,sign*.073,.52);
       loop.scale.y=.65; loop.rotation.z=sign*.45;
     }
   }else{
     part(box(.57,.40,.17),0xc63844,0,.26);
     const flap=new T.CatmullRomCurve3([new T.Vector3(-.245,.41,.096),new T.Vector3(0,.24,.11),new T.Vector3(.245,.41,.096)]);
-    part(new T.TubeGeometry(flap,24,.019,8,false),0xffe9ce);
-    part(ball(.046),0xe6ae4d,0,.235,.118);
+    part(new T.TubeGeometry(flap,24,.036,8,false),0xffe9ce);
+    part(ball(.017),0xffebdf,0,.235,.118);
   }
   return group;
 }
@@ -67,6 +74,14 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     code:d.code,x:d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48,
     z:d.name==="울릉군"?-2.45:(36-d.latitude)*1.84
   }));
+  function districtAt(x:number,z:number){
+    let best=0, distance=Infinity;
+    centers.forEach((c,i)=>{
+      const d=(c.x-x)**2+(c.z-z)**2;
+      if(d<distance){distance=d;best=i;}
+    });
+    return best;
+  }
   function relief(x:number,z:number){
     const distance=clearings.reduce((min,p)=>Math.min(min,Math.hypot(x-p.x,z-p.z)),Infinity);
     const mask=T.MathUtils.smoothstep(distance,.42,.88);
@@ -74,12 +89,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     const back=Math.exp(-((x-1.4)**2/.95+(z+1.42)**2/.55));
     const peak=.36*(ridge*(.83+.22*Math.cos(z*2.7))+back*1.2)*mask;
     const drifts = .5 + .5*Math.sin(2.8*x-z + Math.sin(3*z));
-    const nearest=centers.reduce((best,c)=>{
-      const squared=(c.x-x)**2+(c.z-z)**2;
-      return squared<best.squared?{code:c.code,squared}:best;
-    },{code:"",squared:Infinity});
-    const clearing= codes.has(nearest.code) || nearest.code===ownerCode;
-    const snow = clearing ? 0 : (.84+.16*drifts)*T.MathUtils.smoothstep(distance,.23,.43);
+    const snow=.84+.16*drifts;
     return { y:.09+.052*Math.sin(2*x+z)+peak+.045*drifts*snow, snow };
   }
   const vertices:number[]=[], colors:number[]=[], uvs:number[]=[];
@@ -90,9 +100,9 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     return vertices.length/3-1;
   }
   for(const [x,z] of coast.vertices){
-    const {y,snow}=relief(x,z);
+    const {y}=relief(x,z);
     const mottling=1+.08*Math.sin(7*x+3*z)*Math.cos(9*z-x);
-    vertex(x,y,z,meadow.clone().lerp(shadedGrass,.5+.5*Math.sin(x*1.8+z)).lerp(frost,snow).multiplyScalar(mottling));
+    vertex(x,y,z,meadow.clone().lerp(shadedGrass,.5+.5*Math.sin(x*1.8+z)).multiplyScalar(mottling));
   }
   // Bedrock and topsoil follow each coastline, including Jeju and offshore islands.
   for(const boundary of coast.coasts){
@@ -144,6 +154,33 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const land=new T.Mesh(geometry,new T.MeshStandardMaterial({
     vertexColors:true,map:texture,bumpMap:texture,bumpScale:.024,roughness:.9,side:T.DoubleSide
   }));
+  // A shared region mask resolves dense city districts even inside one terrain triangle.
+  const width=256,height=384, maskBytes=new Uint8Array(width*height*4);
+  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+    const index=districtAt(-4+(col+.5)*8/width,-6+(row+.5)*12/height);
+    const offset=(row*width+col)*4;
+    maskBytes[offset]=index%256;maskBytes[offset+1]=Math.floor(index/256);
+    maskBytes[offset+2]=codes.has(centers[index].code)||centers[index].code===ownerCode?0:255;
+    maskBytes[offset+3]=255;
+  }
+  const maskTexture=new T.DataTexture(maskBytes,width,height);
+  maskTexture.needsUpdate=true;
+  const selected={value:-1};
+  const top=new Float32Array(vertices.length/3);
+  top.fill(1,0,coast.vertices.length);
+  geometry.setAttribute("surfaceTop",new T.BufferAttribute(top,1));
+  land.material.onBeforeCompile=shader=>{
+    Object.assign(shader.uniforms,{regionMask:{value:maskTexture},selectedRegion:selected,snowTint:{value:frost}});
+    shader.vertexShader="attribute float surfaceTop; varying float vTop; varying vec2 vGround;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vTop=surfaceTop;vGround=position.xz;");
+    shader.fragmentShader="uniform sampler2D regionMask;uniform float selectedRegion;uniform vec3 snowTint;varying float vTop;varying vec2 vGround;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      if(vTop>.99){
+        vec4 district=texture2D(regionMask,(vGround+vec2(4.,6.))/vec2(8.,12.));
+        float id=floor(district.r*255.+.5)+256.*floor(district.g*255.+.5);
+        diffuseColor.rgb=mix(diffuseColor.rgb,snowTint,district.b*(.84+.06*sin(4.*vGround.x-vGround.y)));
+        if(abs(id-selectedRegion)<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.68,.065),.76);
+      }`);
+  };
+  land.material.addEventListener("dispose",()=>maskTexture.dispose());
   land.userData.terrain=true;land.receiveShadow=true;group.add(land);
   if(owner){const tree=model("tree");tree.userData.home=ownerCode;tree.position.set(owner.x,relief(owner.x,owner.z).y,owner.z);group.add(tree);}
   for(const code of codes){
@@ -173,7 +210,35 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     group.add(landmark);
     occupied.push(landmark.position);
   }
+  const expanded=new T.Group();
+  group.add(expanded);
+  function select(code:string|null){
+    selected.value=centers.findIndex(d=>d.code===code);
+    for(const marker of group.children){
+      if(marker.userData.region)marker.visible=marker.userData.region!==code;
+    }
+    expanded.traverse(o=>{
+      if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose();}
+    });
+    expanded.clear();
+    const anchor=code?point(code):null;
+    if(!anchor)return null;
+    let order=0;
+    pins.forEach((pin,index)=>{
+      if(pin.departureSigunguCode!==code)return;
+      const radius=.39*Math.sqrt(order), angle=order*Math.PI*(3-Math.sqrt(5));
+      order++;
+      const x=anchor.x+radius*Math.cos(angle), z=anchor.z+radius*Math.sin(angle);
+      const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
+      const object=model(kind);
+      object.scale.setScalar(.55);
+      object.position.set(x,relief(x,z).y+.16,z);
+      object.traverse(part=>{part.userData.pinIndex=index;});
+      expanded.add(object);
+    });
+    return new T.Vector3(anchor.x,relief(anchor.x,anchor.z).y,anchor.z);
+  }
   const railway=postRailway((x,z)=>relief(x,z).y);
   group.add(railway.group);
-  return {group,animate:railway.animate};
+  return {group,animate:railway.animate,select};
 }

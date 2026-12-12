@@ -17,3 +17,7 @@
 .regionLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .regionLabels span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border-radius:12px;padding:3px 8px;color:#fff9e9;background:#123b2bdd;font-size:11px}
 .landmarkBack{position:absolute;z-index:2;left:50%;bottom:15%;transform:translateX(-50%);white-space:nowrap;padding:10px 16px;border:1px solid #ffffff35;border-radius:22px;background:#193e32ed;color:#fff9e9}
+.gallery{position:absolute;bottom:calc(82px + env(safe-area-inset-bottom));left:12px;right:12px;display:flex;gap:6px;overflow-x:auto;z-index:1;scrollbar-width:thin}
+.gallery button{display:flex;align-items:center;gap:5px;flex:none;padding:5px 9px 5px 3px;color:#fff6e3;background:#193d30ed;border:1px solid #d5cc9d45;border-radius:14px;text-align:left;font-size:12px}
+.gallery small{display:block;color:#dbd4ab;font-size:11px;margin-top:3px}
+.landmarkBack{bottom:calc(146px + env(safe-area-inset-bottom))}

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
+import { landmarkName as nameOfLandmark } from "@/entities/christmas-map/landmark";
 import { createIsland } from "@/entities/christmas-map/island";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
@@ -25,11 +26,13 @@ export default function MapScene(){
   const [start,setStart]=useState<number|null>(null);
   const [focus,setFocus]=useState<number|null>(null);
   const [landmarkName,setLandmarkName]=useState<string|null>(null);
+  const chooseRegion=useRef<(code:string|null)=>void>(()=>{});
+  const gallery=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
   const received=data.pins.flatMap(pin=>pin.letterId===null?[]:[{...pin,letterId:pin.letterId}]);
   const readable=data.isOwner && ["OPENED","CLOSED","READY_TO_OPEN"].includes(data.status);
-  const close=useCallback(()=>{setStart(null);setFocus(null);},[]);
+  const close=useCallback(()=>{setStart(null);setFocus(null);chooseRegion.current(null);},[]);
   useEffect(()=>{
     focusCamera.current(data.pins.find(pin=>pin.letterId===focus)?.departureSigunguCode??null);
   },[data,focus]);
@@ -42,7 +45,7 @@ export default function MapScene(){
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select}=createIsland(data.ownerSigunguCode,data.pins);
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
     sun.position.set(-4,7,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun);
@@ -68,6 +71,30 @@ export default function MapScene(){
         camera.position.copy(cameraHome).add(controls.target);camera.zoom=1.5;}
       camera.updateProjectionMatrix();controls.update();
     };
+    chooseRegion.current=code=>{
+      const center=select(code);
+      if(!center || !code){focusCamera.current(null);return;}
+      controls.target.copy(center);
+      camera.position.copy(cameraHome).add(center);
+      camera.zoom=2.8;camera.updateProjectionMatrix();controls.update();
+      setLandmarkName(regionLabel(code));
+    };
+    // Render shelf thumbnails from the same meshes that stand on the map.
+    const iconScene=new THREE.Scene();
+    iconScene.add(new THREE.HemisphereLight(0xfff5df,0xa69279,2));
+    const key=new THREE.DirectionalLight(0xffecd7,2);key.position.set(-2,4,3);iconScene.add(key);
+    const iconCamera=new THREE.OrthographicCamera(-.58,.58,.58,-.58,.01,10);
+    iconCamera.position.set(.55,1.1,2.2);iconCamera.lookAt(0,.46,0);
+    const icons=new Map<string,string>();
+    renderer.setSize(64,64,false);
+    for(const landmark of island.children.filter(o=>o.userData.landmark)){
+      if(!icons.has(landmark.name)){
+        const copy=landmark.clone();copy.position.set(0,0,0);iconScene.add(copy);
+        renderer.render(iconScene,iconCamera);icons.set(copy.name,canvas.toDataURL());iconScene.remove(copy);
+      }
+      const img=gallery.current?.querySelector<HTMLImageElement>(`img[data-code="${landmark.userData.landmark}"]`);
+      if(img)img.src=icons.get(landmark.name)!;
+    }
     let start:{id:number;x:number;y:number}|null=null;
     function down(e:PointerEvent){
       start=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
@@ -85,19 +112,17 @@ export default function MapScene(){
       const hit=ray.intersectObject(island,true)[0];
       if(!hit)return;
       const landmark=hit.object;
-      if(landmark.userData.landmark){
-        controls.target.copy(landmark.position);
-        controls.target.y+=.35;
-        camera.position.copy(cameraHome).add(controls.target);
-        camera.zoom=3;camera.updateProjectionMatrix();controls.update();
-        setLandmarkName(regionLabel(landmark.userData.landmark)+" · "+landmark.name);
+      const pinIndex=landmark.userData.pinIndex;
+      if(typeof pinIndex==="number"){
+        const id=data.pins[pinIndex].letterId;
+        const index=data.pins.filter(pin=>pin.letterId!==null).findIndex(pin=>pin.letterId===id);
+        if(readable && index>=0)setStart(index);
         return;
       }
-      const code=hit.object.userData.region;
+      const code=landmark.userData.landmark??landmark.userData.region??landmark.parent?.userData.home;
       if(code){
         picked.tag.hidden=true;picked.tag.textContent="";
-        const index=data.pins.filter(pin=>pin.letterId!==null).findIndex(pin=>pin.departureSigunguCode===code);
-        if(readable && index>=0)setStart(index);
+        chooseRegion.current(code);
       }else if(hit.object.userData.terrain){
         const p=island.worldToLocal(hit.point.clone());
         const nearest=SIGUNGU.reduce((best,d)=>{
@@ -106,6 +131,7 @@ export default function MapScene(){
           const dist=(p.x-dx)**2+(p.z-dz)**2;
           return dist<best.dist?{dist,code:d.code}:best;
         },{dist:Infinity,code:""});
+        chooseRegion.current(nearest.code);
         picked.marker.position.copy(p);
         picked.tag.textContent=regionLabel(nearest.code);
         picked.tag.hidden=false;
@@ -144,9 +170,16 @@ export default function MapScene(){
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통</p></div></header>
     {!query.data && <div className={styles.caption}>{query.isPending?"마일맵 불러오는 중":query.isError?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
-    {landmarkName && <button className={styles.landmarkBack} onClick={()=>focusCamera.current(null)}>
+    {landmarkName && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)}>
       {landmarkName} · 전체 지도 보기
     </button>}
+    <div ref={gallery} className={styles.gallery} aria-label="열린 지역 랜드마크">
+      {[...new Set(data.pins.map(pin=>pin.departureSigunguCode))].map(code=><button key={code} onClick={()=>chooseRegion.current(code)}>
+        {/* Generated locally from the corresponding Three.js mesh. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img data-code={code} alt="" width="40" height="40"/><span>{regionLabel(code)}<small>{nameOfLandmark(code)}</small></span>
+      </button>)}
+    </div>
     <div ref={labels} className={styles.regionLabels} />
     <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>setStart(0)}>편지함 · {data.letterCount}</button>
     {start!==null && readable && received.length>0 && <QueryClientProvider client={client}>
