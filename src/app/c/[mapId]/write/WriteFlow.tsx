@@ -15,7 +15,7 @@ import { createLetterRecovery } from "@/features/map-letter/api/letter-recovery"
 import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
-import { NICKNAME_MAX, useSaveNickname } from "@/features/map-letter/api/use-save-nickname";
+import { NICKNAME_MAX, nicknameErrorMessage, useSaveNickname } from "@/features/map-letter/api/use-save-nickname";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
@@ -526,7 +526,7 @@ export function WriteFlow() {
               onSuccess: () => { setNickEdited(null); go("object"); },
               onError: (e) => fail(
                 e,
-                isApiError(e, "INVALID_NICKNAME") ? `닉네임은 ${NICKNAME_MAX}자까지 적어 주세요` : "저장하지 못했어요. 다시 눌러 주세요",
+                nicknameErrorMessage(e) ?? "저장하지 못했어요. 다시 눌러 주세요",
                 retry ? (id) => save(id, false) : undefined,
                 letterId,
               ),
