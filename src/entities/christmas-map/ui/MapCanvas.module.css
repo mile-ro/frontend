@@ -41,6 +41,7 @@ button.marker { pointer-events: auto; }
   background: var(--night-glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--night-line);
   font-size: 12px; line-height: 17px; color: var(--on-dark);
 }
+.tag[data-mine] { background: var(--lamp); border-color: var(--lamp); backdrop-filter: none; color: var(--night-ground); } /* 내 편지 = 골드 이름표 */
 
 /* MapLibre 출처 표시: 접힌 (i) 버튼, 밤 지도에 어울리게 흐리게 */
 .canvas :global(.maplibregl-ctrl-attrib) { background: var(--night-glass); color: var(--on-dark-sub); }

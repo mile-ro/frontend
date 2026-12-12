@@ -37,10 +37,13 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
  * - focusLetterId: 그 편지의 핀을 가운데(focusTop 이 있으면 그 높이)에 두고 묶음이 풀리는 줌까지 확대해요
  * - onPinClick: 주어지면 낱개 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기). 누른 편지 하나를 넘겨요
+ * - focusIndex · mineIndex: 친구 화면은 letterId 가 없어서 pins 순서로 가리켜요 (B7 전송 완료: 내 편지로 확대 · 골드 「나」 이름표)
  */
-export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterId, focusTop }: {
+export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterId, focusIndex, mineIndex, focusTop }: {
   pins: MapPin[]; homeCode: string; homeMarker?: ReactNode; onPinClick?: (pins: MapPin[]) => void;
   focusLetterId?: number | null; // 이 편지의 핀으로 지도를 옮겨 확대해요 (편지를 돌려 볼 때)
+  focusIndex?: number | null; // focusLetterId 대신 pins 순서로
+  mineIndex?: number | null; // 내 편지 (이름표를 골드로)
   focusTop?: number; // 핀을 화면 위에서 몇 px 자리에 둘지 (팝업에 안 가리게). 없으면 지도 가운데
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -144,8 +147,8 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterI
 
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || focusLetterId == null || failed) return;
-    const idx = pins.findIndex((p) => p.letterId === focusLetterId);
+    if (!map || (focusLetterId == null && focusIndex == null) || failed) return;
+    const idx = focusIndex ?? pins.findIndex((p) => p.letterId === focusLetterId);
     const at = pinFeatures(pins, [homeLng, homeLat]).features[idx]?.geometry.coordinates;
     if (!at) return;
     const height = map.getContainer().clientHeight;
@@ -153,7 +156,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterI
     map.easeTo({ center: at, zoom: MAX_ZOOM, offset: [0, focusTop === undefined ? 0 : focusTop - padded], duration: 900 });
     // pins 는 일부러 뺐어요: 스티커 주소가 바뀌어 다시 받을 때마다 지도가 되돌아가면 안 돼요
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusLetterId, focusTop, failed, layer, homeLng, homeLat]);
+  }, [focusLetterId, focusIndex, focusTop, failed, layer, homeLng, homeLat]);
 
   const zoomInto = async (item: Item) => {
     const map = mapRef.current;
@@ -189,6 +192,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterI
           key={it.key}
           pin={it.pin}
           more={it.more}
+          mine={mineIndex != null && it.pin === pins[mineIndex]}
           style={{ transform: `translate3d(${it.x}px, ${it.y}px, 0)` }}
           onClick={it.clusterId !== undefined ? () => zoomInto(it) : onPinClick ? () => openPin(it.pin) : undefined}
         />
