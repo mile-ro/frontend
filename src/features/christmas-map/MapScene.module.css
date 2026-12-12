@@ -21,3 +21,12 @@
 .gallery button{display:flex;align-items:center;gap:5px;flex:none;padding:5px 9px 5px 3px;color:#fff6e3;background:#193d30ed;border:1px solid #d5cc9d45;border-radius:14px;text-align:left;font-size:12px}
 .gallery small{display:block;color:#dbd4ab;font-size:11px;margin-top:3px}
 .landmarkBack{bottom:calc(146px + env(safe-area-inset-bottom))}
+.inventory{position:absolute;z-index:2;bottom:calc(82px + env(safe-area-inset-bottom));left:12px;right:12px;padding:9px 10px;border-radius:16px;color:#fff6e3;background:#16372eee}
+.inventory strong{display:block;font-size:13px;margin-bottom:6px}
+.inventory .gallery{position:static}
+.gallery img[data-locked=true]{filter:grayscale(1);opacity:.5}
+.gallery button[aria-pressed=true]{border-color:#f4cf81}
+.editor{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:8px;font-size:13px}
+.editor select,.editor button{font:inherit;padding:6px;border-radius:8px;border:1px solid #abc3ab;color:#173b2d;background:#f6f0dc}
+.inventory~.cta{z-index:2}
+.landmarkBack{top:18%;bottom:auto}

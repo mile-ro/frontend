@@ -1,12 +1,12 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const names = ["산타의 통나무집", "목도리 눈사람", "성탄 종탑", "별빛 가로등"];
+export const landmarkNames = ["산타의 통나무집", "목도리 눈사람", "성탄 종탑", "별빛 가로등"];
 
-export const landmarkName=(code:string)=>names[(Number(code) ^ (Number(code) >>> 4)) % names.length];
+export const landmarkKind=(code:string)=>(Number(code) ^ (Number(code) >>> 4)) % landmarkNames.length;
 
 // Bake the colored pieces into one mesh so each district adds one draw call.
-export function christmasLandmark(code: string) {
+export function christmasLandmark(kind: number) {
   const parts: T.BufferGeometry[] = [];
   function piece(shape:T.BufferGeometry, hex:number, x:number, y:number, z:number, tilt=0) {
     const geometry = shape.index ? shape.toNonIndexed() : shape;
@@ -21,7 +21,6 @@ export function christmasLandmark(code: string) {
   const box=(w:number,h:number,d:number)=>new T.BoxGeometry(w,h,d);
   const sphere=(r:number)=>new T.SphereGeometry(r,12,10);
   const cylinder=(a:number,b:number,h:number)=>new T.CylinderGeometry(a,b,h,12);
-  const kind = (Number(code) ^ (Number(code) >>> 4)) % names.length;
   const snow=0xfff4de, red=0xb23541, wood=0x754732, gold=0xffce68, pine=0x245842;
   if(kind===0){
     piece(box(.48,.36,.4),wood,0,.18,0);
@@ -60,8 +59,7 @@ export function christmasLandmark(code: string) {
   const geometry=mergeGeometries(parts)!;
   parts.forEach(part=>part.dispose());
   const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({vertexColors:true,roughness:.78}));
-  mesh.userData.landmark=code;
-  mesh.name=names[kind];
+  mesh.name=landmarkNames[kind];
   mesh.castShadow=true;
   return mesh;
 }

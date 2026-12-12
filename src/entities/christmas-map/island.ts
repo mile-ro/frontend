@@ -192,23 +192,33 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     marker.traverse(part=>{part.userData.region=code;});marker.rotation.y=-.22;group.add(marker);
   }
   // Reserve the letter and home footprints before placing any scenery.
-  const occupied=group.children.filter(o=>o.userData.region || o.userData.home).map(o=>o.position);
-  for(const code of [...codes].sort()){
-    const anchor=point(code);
-    if(!anchor)continue;
-    const nearby=coast.vertices.filter(([x,z])=>Math.hypot(x-anchor.x,z-anchor.z)<.88);
-    let bestScore=-Infinity;
-    let position=anchor;
-    for(const [x,z] of nearby){
-      const room=Math.min(.64,...occupied.map(p=>Math.hypot(x-p.x,z-p.z)));
-      const score=room-.35*Math.hypot(x-anchor.x,z-anchor.z);
-      if(score>bestScore){bestScore=score;position={x,z};}
+  const scenery=new T.Group();
+  group.add(scenery);
+  function placeLandmarks(placements:Record<string,string>){
+    for(const mesh of scenery.children){
+      if(mesh instanceof T.Mesh){mesh.geometry.dispose();mesh.material.dispose();}
     }
-    const landmark=christmasLandmark(code);
-    landmark.position.set(position.x,relief(position.x,position.z).y,position.z);
-    landmark.rotation.y=.24;
-    group.add(landmark);
-    occupied.push(landmark.position);
+    scenery.clear();
+    const occupied=group.children.filter(o=>o.userData.region || o.userData.home).map(o=>o.position);
+    for(const [kind,code] of Object.entries(placements)){
+      if(!codes.has(code) && code!==ownerCode)continue;
+      const anchor=point(code);
+      if(!anchor)continue;
+      const nearby=coast.vertices.filter(([x,z])=>Math.hypot(x-anchor.x,z-anchor.z)<.88);
+      let bestScore=-Infinity;
+      let position=anchor;
+      for(const [x,z] of nearby){
+        const room=Math.min(.64,...occupied.map(p=>Math.hypot(x-p.x,z-p.z)));
+        const score=room-.35*Math.hypot(x-anchor.x,z-anchor.z);
+        if(score>bestScore){bestScore=score;position={x,z};}
+      }
+      const landmark=christmasLandmark(Number(kind));
+      landmark.position.set(position.x,relief(position.x,position.z).y,position.z);
+      landmark.rotation.y=.24;
+      landmark.userData.landmark=code;
+      scenery.add(landmark);
+      occupied.push(landmark.position);
+    }
   }
   const expanded=new T.Group();
   group.add(expanded);
@@ -241,5 +251,5 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   }
   const railway=postRailway((x,z)=>relief(x,z).y);
   group.add(railway.group);
-  return {group,animate:railway.animate,select};
+  return {group,animate:railway.animate,select,placeLandmarks};
 }

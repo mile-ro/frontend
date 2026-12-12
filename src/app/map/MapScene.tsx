@@ -1,12 +1,12 @@
 "use client";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
-import { landmarkName as nameOfLandmark } from "@/entities/christmas-map/landmark";
+import { landmarkNames, landmarkKind, christmasLandmark } from "@/entities/christmas-map/landmark";
 import { createIsland } from "@/entities/christmas-map/island";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
@@ -20,9 +20,37 @@ export default function MapScene(){
   const [client]=useState(()=>new QueryClient());
   const query=useQuery({queryKey:["my-milemap"],retry:false,refetchInterval:30000,queryFn:async({signal})=>{
     const me=await api(endpoints.me,z.object({milemapId:z.string().nullable()}),signal);
-    return me.milemapId?api(endpoints.map(me.milemapId),schema,signal):null;
+    return me.milemapId?{mapId:me.milemapId,map:await api(endpoints.map(me.milemapId),schema,signal)}:null;
   }},client);
-  const data=query.data??preview;
+  const current=query.data;
+  return <MapView key={current?.mapId??"preview"} data={current?.map??preview}
+    mapId={current?.mapId} client={client} pending={query.isPending} failed={query.isError} refresh={()=>void query.refetch()}/>;
+}
+
+function MapView({data,mapId,client,pending,failed,refresh}:{
+  data:z.infer<typeof schema>;mapId?:string;client:QueryClient;pending:boolean;failed:boolean;refresh:()=>void;
+}){
+  const storageKey=mapId?"milemap:landmarks:v1:"+mapId:null;
+  const [placements,setPlacements]=useState<Record<string,string>>(()=>{
+    try{
+      const raw=storageKey?localStorage.getItem(storageKey):null;
+      return raw?z.record(z.string().regex(/^[0-3]$/),z.string().regex(/^\d{5}$/)).parse(JSON.parse(raw)):{};
+    }catch{return {};}
+  });
+  const [editing,setEditing]=useState<number|null>(null);
+  const [destination,setDestination]=useState(data.ownerSigunguCode);
+  const [saveError,setSaveError]=useState(false);
+  const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
+  const destinations=[...new Set([data.ownerSigunguCode,...regions])];
+  const placeOnMap=useRef<(values:Record<string,string>)=>void>(()=>{});
+  function save(kind:number,code:string|null){
+    if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
+    const next={...placements};
+    if(code)next[kind]=code;else delete next[kind];
+    setPlacements(next);setEditing(null);
+    try{if(storageKey)localStorage.setItem(storageKey,JSON.stringify(next));setSaveError(false);}
+    catch{setSaveError(true);}
+  }
   const [start,setStart]=useState<number|null>(null);
   const [focus,setFocus]=useState<number|null>(null);
   const [landmarkName,setLandmarkName]=useState<string|null>(null);
@@ -32,7 +60,7 @@ export default function MapScene(){
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
   const received=data.pins.flatMap(pin=>pin.letterId===null?[]:[{...pin,letterId:pin.letterId}]);
   const readable=data.isOwner && ["OPENED","CLOSED","READY_TO_OPEN"].includes(data.status);
-  const close=useCallback(()=>{setStart(null);setFocus(null);chooseRegion.current(null);},[]);
+  function close(){setStart(null);setFocus(null);chooseRegion.current(null);}
   useEffect(()=>{
     focusCamera.current(data.pins.find(pin=>pin.letterId===focus)?.departureSigunguCode??null);
   },[data,focus]);
@@ -45,7 +73,8 @@ export default function MapScene(){
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,placeLandmarks}=createIsland(data.ownerSigunguCode,data.pins);
+    placeOnMap.current=placeLandmarks;
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
     sun.position.set(-4,7,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun);
@@ -85,16 +114,14 @@ export default function MapScene(){
     const key=new THREE.DirectionalLight(0xffecd7,2);key.position.set(-2,4,3);iconScene.add(key);
     const iconCamera=new THREE.OrthographicCamera(-.58,.58,.58,-.58,.01,10);
     iconCamera.position.set(.55,1.1,2.2);iconCamera.lookAt(0,.46,0);
-    const icons=new Map<string,string>();
     renderer.setSize(64,64,false);
-    for(const landmark of island.children.filter(o=>o.userData.landmark)){
-      if(!icons.has(landmark.name)){
-        const copy=landmark.clone();copy.position.set(0,0,0);iconScene.add(copy);
-        renderer.render(iconScene,iconCamera);icons.set(copy.name,canvas.toDataURL());iconScene.remove(copy);
-      }
-      const img=gallery.current?.querySelector<HTMLImageElement>(`img[data-code="${landmark.userData.landmark}"]`);
-      if(img)img.src=icons.get(landmark.name)!;
-    }
+    landmarkNames.forEach((_,kind)=>{
+      const copy=christmasLandmark(kind);iconScene.add(copy);
+      renderer.render(iconScene,iconCamera);
+      const img=gallery.current?.querySelector<HTMLImageElement>(`img[data-kind="${kind}"]`);
+      if(img)img.src=canvas.toDataURL();
+      iconScene.remove(copy);copy.geometry.dispose();copy.material.dispose();
+    });
     let start:{id:number;x:number;y:number}|null=null;
     function down(e:PointerEvent){
       start=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
@@ -167,24 +194,48 @@ export default function MapScene(){
       if(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
     });sun.shadow.dispose();renderer.dispose();};
   },[data,readable]);
+  useEffect(()=>{
+    const unlocked=new Set(data.pins.map(p=>landmarkKind(p.departureSigunguCode)));
+    placeOnMap.current(Object.fromEntries(Object.entries(placements).filter(([kind])=>unlocked.has(Number(kind)))));
+  },[data,placements]);
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통</p></div></header>
-    {!query.data && <div className={styles.caption}>{query.isPending?"마일맵 불러오는 중":query.isError?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
+    {!mapId && <div className={styles.caption}>{pending?"마일맵 불러오는 중":failed?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
     {landmarkName && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)}>
       {landmarkName} · 전체 지도 보기
     </button>}
-    <div ref={gallery} className={styles.gallery} aria-label="열린 지역 랜드마크">
-      {[...new Set(data.pins.map(pin=>pin.departureSigunguCode))].map(code=><button key={code} onClick={()=>chooseRegion.current(code)}>
-        {/* Generated locally from the corresponding Three.js mesh. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img data-code={code} alt="" width="40" height="40"/><span>{regionLabel(code)}<small>{nameOfLandmark(code)}</small></span>
-      </button>)}
-    </div>
+    <section className={styles.inventory} aria-label="랜드마크 보관함">
+      <strong>랜드마크 보관함</strong>
+      <div ref={gallery} className={styles.gallery}>
+        {landmarkNames.map((name,kind)=>{
+          const unlocked=regions.some(code=>landmarkKind(code)===kind);
+          const placed=placements[kind];
+          return <button key={name} aria-pressed={editing===kind} onClick={()=>{
+            setEditing(editing===kind?null:kind);setDestination(placed??data.ownerSigunguCode);
+          }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img data-kind={kind} data-locked={!unlocked} alt="" width="40" height="40"/>
+            <span>{name}<small>{!unlocked?"잠김":placed?"배치됨 · "+regionLabel(placed):"열림 · 미배치"}</small></span>
+          </button>;
+        })}
+      </div>
+      {editing!==null && <div className={styles.editor}>
+        {regions.some(code=>landmarkKind(code)===editing)?<>
+          <label>배치할 지역 <select value={destination} onChange={e=>setDestination(e.target.value)}>
+            {destinations.map(code=><option key={code} value={code}>{regionLabel(code)}</option>)}
+          </select></label>
+          <button disabled={!data.isOwner} onClick={()=>save(editing,destination)}>{placements[editing]?"위치 변경":"배치하기"}</button>
+          {placements[editing] && data.isOwner && <button onClick={()=>save(editing,null)}>회수</button>}
+        </>:<p>{regionLabel(SIGUNGU.find(d=>landmarkKind(d.code)===editing)!.code)} 등 이 모델을 가진 지역에서 첫 편지가 오면 열려요.</p>}
+        <button onClick={()=>setEditing(null)} aria-label="보관함 상세 닫기">닫기</button>
+      </div>}
+      {saveError && <small role="status">기기 저장 공간을 사용할 수 없어 이번 화면에만 배치했어요.</small>}
+    </section>
     <div ref={labels} className={styles.regionLabels} />
     <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>setStart(0)}>편지함 · {data.letterCount}</button>
     {start!==null && readable && received.length>0 && <QueryClientProvider client={client}>
       <LetterPopup letters={received} start={start} onFocus={setFocus} onClose={close}
-        onSessionLost={()=>{close();void query.refetch();}} onPreviewExpired={()=>void query.refetch()}/>
+        onSessionLost={()=>{close();refresh();}} onPreviewExpired={refresh}/>
     </QueryClientProvider>}
   </main>;
 }
