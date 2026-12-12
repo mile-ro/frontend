@@ -160,9 +160,11 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       }
       l.envelopeImageKey = key as string | null;
     }
-    if ("senderNickname" in body) { // 닉네임 직접 정하기 (backend 에 같은 칸을 요청해 둔 상태)
-      const n = typeof body.senderNickname === "string" ? body.senderNickname.trim() : "";
-      if (!n || n.length > 10) return fail(400, "INVALID_NICKNAME", "닉네임은 1~10자입니다.");
+    if (typeof body.senderNickname === "string") { // 닉네임 직접 정하기 (backend#74). null 은 그대로
+      const n = body.senderNickname.trim();
+      if (!n) return fail(400, "NICKNAME_REQUIRED", "닉네임은 필수입니다.");
+      if (n.length > 10) return fail(400, "NICKNAME_TOO_LONG", "닉네임은 10자 이하여야 합니다.");
+      if (/\p{Cc}/u.test(n)) return fail(400, "INVALID_NICKNAME", "닉네임에 쓸 수 없는 글자가 있습니다.");
       l.senderNickname = n;
     }
     if (typeof body.envelopeDesign === "string") l.envelopeDesign = body.envelopeDesign;
