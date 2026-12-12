@@ -38,6 +38,8 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       return raw?z.record(z.string().regex(/^[0-3]$/),z.string().regex(/^\d{5}$/)).parse(JSON.parse(raw)):{};
     }catch{return {};}
   });
+  const [inventoryOpen,setInventoryOpen]=useState(false);
+  const [canFit,setCanFit]=useState(true);
   const [editing,setEditing]=useState<number|null>(null);
   const [destination,setDestination]=useState(data.ownerSigunguCode);
   const [saveError,setSaveError]=useState(false);
@@ -47,6 +49,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const placeOnMap=useRef<(values:Record<string,string>,kind:number|null)=>void>(()=>{});
   function save(kind:number,code:string|null){
     if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
+    if(code && !canFit)return;
     const next={...placements};
     if(code)next[kind]=code;else delete next[kind];
     setPlacements(next);setEditing(null);
@@ -75,7 +78,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select,placeLandmarks}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,placeLandmarks,updateSightlines}=createIsland(data.ownerSigunguCode,data.pins);
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
@@ -85,16 +88,19 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     controls.enablePan=false;controls.enableDamping=true;controls.minZoom=.8;controls.maxZoom=4;
     controls.maxPolarAngle=Math.PI*.53;
     const cameraHome=camera.position.clone();
+    const refreshSightlines=()=>updateSightlines(camera);
+    controls.addEventListener("change",refreshSightlines);
     let previewing=false;
     placeOnMap.current=(values,kind)=>{
       const target=placeLandmarks(values,kind);
+      setCanFit(kind===null || target!==null);
       if(target){
         controls.target.copy(target);controls.target.y+=.18;
         camera.position.copy(cameraHome).add(controls.target);camera.zoom=2.8;
       }else if(previewing){
         controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
       }
-      previewing=!!target;camera.updateProjectionMatrix();controls.update();
+      previewing=!!target;camera.updateProjectionMatrix();controls.update();refreshSightlines();
     };
     const markers=island.children.filter(child=>child.userData.home || child.userData.region);
     const container=labels.current!;
@@ -149,7 +155,16 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       const rect=canvas!.getBoundingClientRect();
       const ray=new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
-      const hit=ray.intersectObject(island,true)[0];
+      const hits=ray.intersectObject(island,true).filter(({object})=>{
+        for(let node:THREE.Object3D|null=object;node;node=node.parent){
+          if(!node.visible)return false;
+        }
+        return true;
+      });
+      const front=hits[0]?.object;
+      const hit=front instanceof THREE.Mesh && front.userData.landmark && front.material.transparent
+        ? hits.find(({object})=>object.userData.region || object.userData.pinIndex!==undefined)??hits[0]
+        : hits[0];
       if(!hit)return;
       const landmark=hit.object;
       const pinIndex=landmark.userData.pinIndex;
@@ -219,7 +234,11 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     {landmarkName && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)}>
       {landmarkName} · 전체 지도 보기
     </button>}
-    <section className={styles.inventory} aria-label="랜드마크 보관함">
+    <button type="button" className={styles.inventoryToggle} aria-controls="landmark-inventory" aria-expanded={inventoryOpen}
+      onClick={()=>{setInventoryOpen(!inventoryOpen);setEditing(null);}}>
+      {inventoryOpen?"보관함 닫기":"랜드마크 보관함"}
+    </button>
+    <section id="landmark-inventory" hidden={!inventoryOpen} className={styles.inventory} aria-label="랜드마크 보관함">
       <strong>랜드마크 보관함 <small>{new Set(regions.map(landmarkKind)).size} / {landmarkNames.length} 열림</small></strong>
       <div ref={gallery} className={styles.gallery}>
         {landmarkNames.map((name,kind)=>{
@@ -248,8 +267,8 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
           <label>배치할 지역 <select value={destination} onChange={e=>setDestination(e.target.value)}>
             {destinations.map(code=><option key={code} value={code}>{regionLabel(code)}{code===data.ownerSigunguCode?" (내 지역)":""}</option>)}
           </select></label>
-          <p className={styles.previewHint} role="status">노란 원이 배치될 자리예요. 지도를 돌려 확인하세요.</p>
-          <button className={styles.confirm} onClick={()=>save(editing,destination)}>여기에 배치</button>
+          <p className={styles.previewHint} role="status">{canFit?"노란 원이 배치될 자리예요. 지도를 돌려 확인하세요.":"편지와 겹치지 않는 자리가 부족해요. 다른 지역을 골라 주세요."}</p>
+          <button className={styles.confirm} disabled={!canFit} onClick={()=>save(editing,destination)}>여기에 배치</button>
           {placements[editing] && <button onClick={()=>save(editing,null)}>회수</button>}
         </>}
         <button onClick={()=>setEditing(null)}>{previewKind!==null?"취소":"닫기"}</button>
@@ -257,7 +276,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       {saveError && <small role="status">기기 저장 공간을 사용할 수 없어 이번 화면에만 배치했어요.</small>}
     </section>
     <div ref={labels} className={styles.regionLabels} />
-    <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>setStart(0)}>편지함 · {data.letterCount}</button>
+    <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>{setEditing(null);setInventoryOpen(false);setStart(0);}}>편지함 · {data.letterCount}</button>
     {start!==null && readable && received.length>0 && <QueryClientProvider client={client}>
       <LetterPopup letters={received} start={start} onFocus={setFocus} onClose={close}
         onSessionLost={()=>{close();refresh();}} onPreviewExpired={refresh}/>

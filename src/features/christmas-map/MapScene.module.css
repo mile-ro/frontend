@@ -37,3 +37,5 @@
 .rule details p{max-height:72px;overflow:auto;color:#e6e3d8}
 .editor .confirm{background:#f2d798;font-weight:650}
 .previewHint{color:#efdfb6}
+.inventoryToggle{position:absolute;z-index:2;bottom:max(28px,env(safe-area-inset-bottom));left:16px;border:1px solid #d5cc9d60;border-radius:28px;padding:14px 18px;background:#193d30ed;color:#fff6e3;font-weight:650}
+.editor .confirm:disabled{opacity:.5;cursor:default}

@@ -1,3 +1,4 @@
+import { clearance, footprint } from "./landmark-spacing";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { postRailway } from "./post-train";
@@ -191,31 +192,63 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     marker.position.set(x,relief(x,p.z).y+.06,p.z);
     marker.traverse(part=>{part.userData.region=code;});marker.rotation.y=-.22;group.add(marker);
   }
+  // Reserve both the grouped marker and every position it can expand into.
+  function spread(code:string,order:number){
+    const anchor=point(code);
+    if(!anchor)return null;
+    const radius=.39*Math.sqrt(order),angle=order*Math.PI*(3-Math.sqrt(5));
+    const x=anchor.x+radius*Math.cos(angle),z=anchor.z+radius*Math.sin(angle);
+    return new T.Vector3(x,relief(x,z).y+.16,z);
+  }
+  const reserved=group.children.filter(o=>o.userData.region || o.userData.home)
+    .map(o=>footprint(new T.Box3().setFromObject(o)));
+  const orders=new Map<string,number>();
+  for(const pin of pins){
+    const code=pin.departureSigunguCode,order=orders.get(code)??0;
+    orders.set(code,order+1);
+    const at=spread(code,order);
+    if(at){
+      const height=pin.envelopeDesign==="TREE"?.67:.34;
+      reserved.push(footprint(new T.Box3(
+        at.clone().add(new T.Vector3(-.20,0,-.20)),at.clone().add(new T.Vector3(.20,height,.20)))));
+    }
+  }
   // Reserve the letter and home footprints before placing any scenery.
   const scenery=new T.Group();
   group.add(scenery);
   function placeLandmarks(placements:Record<string,string>,previewKind:number|null=null){
     let previewPosition:T.Vector3|null=null;
+    let fits=true;
     for(const mesh of scenery.children){
       if(mesh instanceof T.Mesh){mesh.geometry.dispose();mesh.material.dispose();}
     }
     scenery.clear();
-    const occupied=group.children.filter(o=>o.userData.region || o.userData.home).map(o=>o.position);
+    const occupied=[...reserved];
     for(const [kind,code] of Object.entries(placements)){
       if(!codes.has(code) && code!==ownerCode)continue;
       const anchor=point(code);
       if(!anchor)continue;
-      const nearby=coast.vertices.filter(([x,z])=>Math.hypot(x-anchor.x,z-anchor.z)<.88);
-      let bestScore=-Infinity;
-      let position=anchor;
-      for(const [x,z] of nearby){
-        const room=Math.min(.64,...occupied.map(p=>Math.hypot(x-p.x,z-p.z)));
-        const score=room-.35*Math.hypot(x-anchor.x,z-anchor.z);
-        if(score>bestScore){bestScore=score;position={x,z};}
-      }
       const landmark=christmasLandmark(Number(kind));
-      landmark.position.set(position.x,relief(position.x,position.z).y,position.z);
       landmark.rotation.y=.24;
+      const bounds=new T.Box3().setFromObject(landmark);
+      let bestScore=-Infinity;
+      let position:T.Vector3|null=null;
+      for(const [x,z] of coast.vertices){
+        const distance=Math.hypot(x-anchor.x,z-anchor.z);
+        if(distance>1.45)continue;
+        const at=new T.Vector3(x,relief(x,z).y,z);
+        const candidate=footprint(bounds.clone().translate(at));
+        let gap=Infinity;
+        for(const obstacle of occupied){
+          gap=Math.min(gap,clearance(candidate,obstacle));
+          if(gap<.07)break;
+        }
+        if(gap<.07)continue;
+        const score=Math.min(.32,gap)-distance*.62;
+        if(score>bestScore){bestScore=score;position=at;}
+      }
+      if(!position){fits=false;landmark.geometry.dispose();landmark.material.dispose();continue;}
+      landmark.position.copy(position);
       landmark.userData.landmark=code;
       if(Number(kind)===previewKind){
         previewPosition=landmark.position.clone();
@@ -226,10 +259,11 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
         scenery.add(ring);
       }
       scenery.add(landmark);
-      occupied.push(landmark.position);
+      occupied.push(footprint(bounds.clone().translate(position)));
     }
-    return previewPosition;
+    return fits?previewPosition:null;
   }
+  const groupedLetters=group.children.filter(o=>o.userData.region);
   const expanded=new T.Group();
   group.add(expanded);
   function select(code:string|null){
@@ -247,19 +281,40 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     let order=0;
     pins.forEach((pin,index)=>{
       if(pin.departureSigunguCode!==code)return;
-      const radius=.39*Math.sqrt(order), angle=order*Math.PI*(3-Math.sqrt(5));
-      order++;
-      const x=anchor.x+radius*Math.cos(angle), z=anchor.z+radius*Math.sin(angle);
+      const at=spread(pin.departureSigunguCode,order++)!;
       const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
       const object=model(kind);
       object.scale.setScalar(.55);
-      object.position.set(x,relief(x,z).y+.16,z);
+      object.position.copy(at);
       object.traverse(part=>{part.userData.pinIndex=index;});
       expanded.add(object);
     });
     return new T.Vector3(anchor.x,relief(anchor.x,anchor.z).y,anchor.z);
   }
+  // Keep letter art legible when a user rotates a landmark into the sightline.
+  const localBounds=new WeakMap<T.Object3D,T.Box3>();
+  function cameraBounds(object:T.Object3D,camera:T.Camera){
+    let box=localBounds.get(object);
+    if(!box){
+      box=new T.Box3().setFromObject(object).applyMatrix4(group.matrixWorld.clone().invert());
+      localBounds.set(object,box);
+    }
+    return box.clone().applyMatrix4(camera.matrixWorldInverse);
+  }
+  function updateSightlines(camera:T.Camera){
+    if(!scenery.children.length)return;
+    const letters=[...groupedLetters.filter(o=>o.visible),...expanded.children].map(o=>cameraBounds(o,camera));
+    for(const mesh of scenery.children){
+      if(!(mesh instanceof T.Mesh) || !mesh.userData.landmark)continue;
+      const box=cameraBounds(mesh,camera);
+      const obscures=letters.some(b=>box.max.z>b.min.z &&
+        box.min.x<b.max.x && box.max.x>b.min.x && box.min.y<b.max.y && box.max.y>b.min.y);
+      mesh.material.transparent=obscures;
+      mesh.material.opacity=obscures?.24:1;
+      mesh.material.depthWrite=!obscures;
+    }
+  }
   const railway=postRailway((x,z)=>relief(x,z).y);
   group.add(railway.group);
-  return {group,animate:railway.animate,select,placeLandmarks};
+  return {group,animate:railway.animate,select,placeLandmarks,updateSightlines};
 }
