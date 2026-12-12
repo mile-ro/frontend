@@ -8,7 +8,7 @@ export const metadata: Metadata = { robots: { index: false, follow: false }, ref
 
 /**
  * C10 관리 링크로 진입 → POST /api/milemaps/sessions { token }
- * - 성공: 새 화면 없이 /map?recovered=1 (C10 토스트 「내 마일맵을 찾았어요」)
+ * - 성공: 새 화면 없이 /map?recovered=1 (C10 토스트 「내 마일섬을 찾았어요」)
  * - 쓸 수 없는 링크(404 INVALID_MANAGE_TOKEN): C10-b 「만료된 링크예요」 + 붙여넣기
  * 주소의 토큰은 요청 때만 알 수 있어서 Suspense 로 감싸요. 담당: features/manage-link
  */

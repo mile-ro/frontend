@@ -23,7 +23,7 @@ test.describe("8. 관리 링크 붙여넣기 파서 (C09)", () => {
   ] as const) {
     test(`8. ${label} → 열려요`, async ({ page }) => {
       await paste(page, text);
-      await expect(page.getByText("내 마일맵을 찾았어요")).toBeVisible();
+      await expect(page.getByText("내 마일섬을 찾았어요")).toBeVisible();
       await expect(page).toHaveURL(/\/map$/);
     });
   }
@@ -102,7 +102,7 @@ test.describe("9. 온보딩(A4) → 관리 링크 카드(A5)", () => {
     await expect(page.getByRole("alertdialog", { name: /환영해요/ })).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/map$/);
-    // 목업은 새로고침하면 상태가 처음으로 돌아가요(new-user = 마일맵 없음). 여기서는 온보딩 · 카드가 다시 안 뜨는 것만 봐요 (토스트는 10번)
+    // 목업은 새로고침하면 상태가 처음으로 돌아가요(new-user = 마일섬 없음). 여기서는 온보딩 · 카드가 다시 안 뜨는 것만 봐요 (토스트는 10번)
     await expect(page.getByRole("alertdialog")).toHaveCount(0);
   });
 });
@@ -129,7 +129,7 @@ test.describe("11. 복구 토스트 (12/25 이후)", () => {
     const seen: string[] = [];
     page.on("framenavigated", (f) => f === page.mainFrame() && seen.push(f.url()));
     await page.goto(`/m/${TOKEN}`);
-    await expect(page.getByText("내 마일맵을 찾았어요")).toBeVisible();
+    await expect(page.getByText("내 마일섬을 찾았어요")).toBeVisible();
     await expect(page).toHaveURL(/\/map\/open$/);
     expect(seen.some((u) => u.includes("/map/open?recovered=1"))).toBe(true);
     await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible();

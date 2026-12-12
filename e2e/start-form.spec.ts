@@ -16,23 +16,23 @@ test("14a. 이름 20자: 이모지는 UTF-16 길이로 세서 10개 = 20 으로 
   await expect(page.getByRole("heading", { name: /기준 위치를 어디로 할까요/ })).toBeVisible();
 });
 
-test("14b. 이름 단계: 「이미 마일맵이 있으신가요?」 링크, 비어 있으면 안내", async ({ page }) => {
+test("14b. 이름 단계: 「이미 마일섬이 있으신가요?」 링크, 비어 있으면 안내", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("textbox", { name: "내 이름" }).press("Enter"); // 「다음」은 aria-disabled 라 클릭 대신 폼 제출
   await expect(page.getByText("이름을 써 주세요")).toBeVisible();
-  await page.getByRole("link", { name: "이미 마일맵이 있으신가요?" }).click();
+  await page.getByRole("link", { name: "이미 마일섬이 있으신가요?" }).click();
   await expect(page).toHaveURL(/\/map$/);
-  await expect(page.getByRole("heading", { name: /이 기기엔\s*마일맵이 없어요/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /이 기기엔\s*마일섬이 없어요/ })).toBeVisible();
 });
 
 test("14c. 위치 단계: 지역을 고르면 그 줄이 선택되고, 하드웨어 뒤로가기로 이름 단계로 돌아와요 @webkit", async ({ page }) => {
   await page.goto("/start");
   await page.getByRole("textbox", { name: "내 이름" }).fill("산타");
   await page.getByRole("button", { name: "다음" }).click();
-  await expect(page.getByRole("button", { name: "마일맵 만들기" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "마일섬 만들기" })).toBeVisible();
   await pickRegion(page, "마포", /서울 마포구/);
   await expect(page.getByRole("button", { name: /서울 마포구/ }).first()).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: "마일맵 만들기" })).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "마일섬 만들기" })).not.toHaveAttribute("aria-disabled", "true");
 
   await page.goBack(); // 안드로이드 뒤로 키 = popstate
   await expect(page).toHaveURL(/\/start$/);

@@ -27,7 +27,7 @@ function myLetter(letterId: string): MockLetter | Reply {
 /** 백엔드 판정 순서: 404 → 403(myLetter) → 409 ALREADY_SEALED → 409 MAILBOX_CLOSED(12/25 0시 정각부터) → 400 */
 function notEditable(l: MockLetter): Reply | null {
   if (l.status === "SEALED") return fail(409, "ALREADY_SEALED", "이미 봉인된 편지입니다.");
-  if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일맵입니다.");
+  if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일섬입니다.");
   return null;
 }
 const isReply = (v: MockLetter | Reply): v is Reply => "status" in v && !("letterId" in v);
@@ -47,14 +47,14 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     return ok({ milemapId: own ? OWNER_MAP_ID : null, hasMailbox: !!own, draftLetterId: draft?.letterId ?? null, emailVerified: false });
   }],
 
-  // ── 2. 마일맵 ──
+  // ── 2. 마일섬 ──
   ["POST", /^\/api\/milemaps$/, (_, body) => {
     if (!store.hasSession) return noSession();
     const name = typeof body?.name === "string" ? body.name.trim() : "";
     if (name.length < 1 || name.length > 20) return fail(400, "INVALID_REQUEST", "이름은 1~20자입니다.");
     const code = body?.sigunguCode;
     if (typeof code !== "string" || !/^\d{5}$/.test(code)) return fail(400, "INVALID_LOCATION", "지역을 다시 골라 주세요.");
-    if (store.maps.has(OWNER_MAP_ID)) return fail(409, "MAILBOX_ALREADY_EXISTS", "이미 마일맵이 있습니다.");
+    if (store.maps.has(OWNER_MAP_ID)) return fail(409, "MAILBOX_ALREADY_EXISTS", "이미 마일섬이 있습니다.");
     store.maps.set(OWNER_MAP_ID, { milemapId: OWNER_MAP_ID, name, ownerSigunguCode: code, isOwner: true });
     return ok({
       milemapId: OWNER_MAP_ID, name, shareUrl: `${ORIGIN}/c/${OWNER_MAP_ID}`,
@@ -73,14 +73,14 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["POST", /^\/api\/milemaps\/([^/]+)\/manage-link$/, ([mapId]) => {
     if (!store.hasSession) return noSession();
     const map = store.maps.get(mapId);
-    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일맵을 찾을 수 없습니다.");
-    if (!map.isOwner) return fail(403, "NOT_MAILBOX_OWNER", "내 마일맵이 아닙니다.");
+    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일섬을 찾을 수 없습니다.");
+    if (!map.isOwner) return fail(403, "NOT_MAILBOX_OWNER", "내 마일섬이 아닙니다.");
     store.manageToken = `mock-manage-token-${Date.now().toString(36)}`;
     return ok({ manageUrl: `${ORIGIN}/m/${store.manageToken}` }, 201);
   }],
   ["GET", /^\/api\/milemaps\/([^/]+)$/, ([mapId]) => {
     const map = store.maps.get(mapId);
-    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일맵을 찾을 수 없습니다.");
+    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일섬을 찾을 수 없습니다.");
     const isOwner = map.isOwner && store.hasSession; // 쿠키를 잃은 주인은 친구처럼 보여요
     const pins = countedLetters(mapId).map((l) => ({
       letterId: isOwner ? l.letterId : null,
@@ -100,11 +100,11 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   ["POST", /^\/api\/letters$/, (_, body) => {
     if (!store.hasSession) return noSession();
     const mapId = body?.milemapId;
-    if (typeof mapId !== "string") return fail(403, "DISTANCE_LETTER_CLOSED", "지금은 마일맵 없이 편지를 쓸 수 없습니다.");
+    if (typeof mapId !== "string") return fail(403, "DISTANCE_LETTER_CLOSED", "지금은 마일섬 없이 편지를 쓸 수 없습니다.");
     const map = store.maps.get(mapId);
-    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일맵을 찾을 수 없습니다.");
-    if (map.isOwner) return fail(403, "MAILBOX_OWNER_CANNOT_WRITE", "내 마일맵에는 편지를 쓸 수 없습니다.");
-    if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일맵입니다.");
+    if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일섬을 찾을 수 없습니다.");
+    if (map.isOwner) return fail(403, "MAILBOX_OWNER_CANNOT_WRITE", "내 마일섬에는 편지를 쓸 수 없습니다.");
+    if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일섬입니다.");
     if (typeof body?.content === "string" && body.content.length > 1000) return fail(400, "CONTENT_TOO_LONG", "본문은 1,000자까지입니다.");
     const draft = [...store.letters.values()].find((l) => l.mine && l.mapId === mapId && l.status === "DRAFT");
     if (draft) return ok({ letterId: draft.letterId, senderNickname: draft.senderNickname }, 200);

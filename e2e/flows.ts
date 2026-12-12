@@ -49,6 +49,6 @@ export async function createMap(page: Page, name = "산타") {
   await page.getByRole("textbox", { name: "내 이름" }).fill(name);
   await page.getByRole("button", { name: "다음" }).click();
   await pickRegion(page, "마포", /서울 마포구/);
-  await page.getByRole("button", { name: /마일맵 만들기/ }).click();
+  await page.getByRole("button", { name: /마일섬 만들기/ }).click();
   await expect(page).toHaveURL(/\/map/);
 }

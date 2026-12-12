@@ -9,7 +9,7 @@ import { queryKeys } from "@/shared/query/keys";
 const sessionSchema = z.object({ milemapId: z.string() });
 
 /**
- * C10 관리 링크로 내 마일맵 열기: POST /api/milemaps/sessions { token } → 200 { milemapId } + 주인 세션 쿠키.
+ * C10 관리 링크로 내 마일섬 열기: POST /api/milemaps/sessions { token } → 200 { milemapId } + 주인 세션 쿠키.
  * 성공하면 내 상태(me)를 다시 받게 해요. 실패는 isOpenFailure 로 「쓸 수 없는 링크」와 서버 오류를 나눠요.
  */
 export function useOpenWithToken() {

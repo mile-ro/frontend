@@ -6,7 +6,7 @@ import { Button, ScreenLayout, ScreenTitle, TopBar, useToast } from "@/shared/ui
 /**
  * A3 내 위치 등록 (주인) · A3-f 위치 실패 (Figma 3293:49483 · 3293:49563, A2 와 같은 배경 paper-dots). 내 동네는 만든 뒤 바꿀 수 없어요.
  * 지역을 고르기 전에는 버튼이 비활성이에요(누르면 「지역을 골라 주세요」).
- * 고른 지역은 부모(app/start)가 들고 있고, 「마일맵 만들기」를 누르면 onCreate 로 넘겨요.
+ * 고른 지역은 부모(app/start)가 들고 있고, 「마일섬 만들기」를 누르면 onCreate 로 넘겨요.
  */
 export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, onBack }: {
   name: string;
@@ -34,7 +34,7 @@ export function MapLocationStep({ name, code, onCodeChange, onCreate, creating, 
               onCreate(code, (message) => show(message, { error: true }));
             }}
           >
-            마일맵 만들기
+            마일섬 만들기
           </Button>
         </>
       }

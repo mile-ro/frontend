@@ -54,7 +54,7 @@ export type LetterPreview = Pick<MapPin, "envelopeDesign" | "envelopeImageUrl" |
  */
 export function PaperState({ error, closed, onRetry, preview, onPreviewExpired }: {
   error: boolean; closed?: boolean; onRetry: () => void; preview?: LetterPreview;
-  onPreviewExpired?: () => void; // 핀의 스티커 주소(5분 유효)가 깨지면 마일맵을 다시 받아 새 주소로
+  onPreviewExpired?: () => void; // 핀의 스티커 주소(5분 유효)가 깨지면 마일섬을 다시 받아 새 주소로
 }) {
   const message = !error ? (
     <p className={`${letterText.letter} ${styles.state}`}>편지를 여는 중이에요</p>

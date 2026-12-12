@@ -15,7 +15,7 @@ export function PinMarker({ pin, more, style, onClick }: { pin: MapPin; more: nu
   const name = more > 0 ? `${pin.senderNickname} 외` : pin.senderNickname;
   const sticker = (
     <span className={styles.sticker}>
-      {/* 사진 스티커는 5분 유효한 S3 주소라, 깨지면 마일맵을 다시 받아요 */}
+      {/* 사진 스티커는 5분 유효한 S3 주소라, 깨지면 마일섬을 다시 받아요 */}
       <RemoteImage src={envelopeArt(pin.envelopeDesign, pin.envelopeImageUrl)} alt="" draggable={false} onExpired={refresh} />
     </span>
   );

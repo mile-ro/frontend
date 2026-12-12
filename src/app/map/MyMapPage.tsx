@@ -30,7 +30,7 @@ import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
- * /map = 내 마일맵(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
+ * /map = 내 마일섬(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
  *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 A4 온보딩 → 「시작하기」 → A5 관리 링크 카드, 복사하면 A5-c 토스트
@@ -41,7 +41,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - 「편지 받기」: 스토리에 올리기 시트(A6-s)
  * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
  * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요
- * - 세션 · 마일맵이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
+ * - 세션 · 마일섬이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일섬을 찾았어요」
  */
 export function MyMapPage() {
   const router = useRouter();
@@ -96,7 +96,7 @@ export function MyMapPage() {
   useEffect(() => { // C10: 관리 링크로 열고 넘어왔어요. 지도가 뜬 뒤 한 번만 알려요
     if (!recovered || !map.data || toOpen || recoveredShown.current) return; // toOpen 이면 /map/open 이 대신 알려요
     recoveredShown.current = true;
-    show("내 마일맵을 찾았어요", { done: true });
+    show("내 마일섬을 찾았어요", { done: true });
     router.replace("/map");
   }, [recovered, map.data, toOpen, show, router]);
   useEffect(() => {
@@ -116,11 +116,11 @@ export function MyMapPage() {
     }
   };
 
-  // C09: 세션이 없거나(401) 마일맵이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
+  // C09: 세션이 없거나(401) 마일섬이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
   if ((me.isSuccess && !me.data?.milemapId) || (map.data && !map.data.isOwner)) {
     return (
       <ManageLinkEntry
-        title={"이 기기엔\n마일맵이 없어요"}
+        title={"이 기기엔\n마일섬이 없어요"}
         sub="관리 링크로 열어 주세요"
         hint="카톡 나와의 채팅을 찾아봐요"
         onOpen={(token) => open.mutate(token, {
@@ -142,7 +142,7 @@ export function MyMapPage() {
     return (
       <ScreenLayout
         theme="map"
-        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일섬을\n불러오지 못했어요"}</ScreenTitle>}
         cta={<Button onClick={retry}>다시 불러오기</Button>}
       />
     );

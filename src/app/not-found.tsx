@@ -12,7 +12,7 @@ function canGoBackInSite() {
   return document.referrer.startsWith(window.location.origin);
 }
 /**
- * E1 404 (Figma E: 기타). 없는 마일맵(/c/[mapId]) · 잘못된 주소.
+ * E1 404 (Figma E: 기타). 없는 마일섬(/c/[mapId]) · 잘못된 주소.
  * 「이전으로」는 이 사이트 안에 뒤로 갈 곳이 없으면(링크로 바로 들어옴) 첫 화면으로 가요.
  * history.length 는 쓰지 않아요: 인앱 브라우저는 링크로 바로 들어와도 1보다 커서, 뒤로 가면 사이트 밖으로 나가요
  */
@@ -22,13 +22,13 @@ export default function NotFound() {
   return (
     <ScreenLayout
       top={<Image src="/seasons/christmas/milo-sad.webp" alt="" width={98} height={86} className={styles.art} priority />}
-      title={<ScreenTitle center sub="주소가 바뀌었거나 지워진 마일맵일 수 있어요.">{"찾을 수 없는\n페이지예요"}</ScreenTitle>}
+      title={<ScreenTitle center sub="주소가 바뀌었거나 지워진 마일섬일 수 있어요.">{"찾을 수 없는\n페이지예요"}</ScreenTitle>}
       cta={
         <>
           <Button onClick={back}>이전으로</Button>
           <div className={styles.links}>
             <Button variant="text" onClick={() => router.push("/map")}>관리 링크로 열기</Button>
-            <Button variant="text" onClick={() => router.push("/")}>내 마일맵 만들기</Button>
+            <Button variant="text" onClick={() => router.push("/")}>내 마일섬 만들기</Button>
           </div>
         </>
       }

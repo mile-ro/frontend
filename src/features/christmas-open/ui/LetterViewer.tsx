@@ -27,9 +27,9 @@ const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가
 export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPreviewExpired }: {
   letters: (LetterPreview & { letterId: number })[]; // 지도 핀 (주인이라 letterId 가 있어요)
   onClose: () => void;
-  onDone: () => Promise<void>; // 마일맵을 다시 받아 와요. 실패하면 던져요
+  onDone: () => Promise<void>; // 마일섬을 다시 받아 와요. 실패하면 던져요
   onSessionLost: () => void; // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
-  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일맵을 다시 받아요
+  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일섬을 다시 받아요
 }) {
   const [index, setIndex] = useState(0);
   const letterIds = letters.map((l) => l.letterId);

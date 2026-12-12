@@ -354,7 +354,7 @@ export function WriteFlow() {
         others={others.map((p) => ({ name: p.senderNickname, imageUrl: envelopeArt(p.envelopeDesign, p.envelopeImageUrl) }))}
         onImageExpired={() => { refreshMaps(); void refreshDraftImages(); }}
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
-        onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
+        onMakeMine={() => (me.data?.milemapId ? show("이미 마일섬이 있어요") : router.push("/start"))}
         onOneOnOne={() => setOneOnOneOpen(true)}
       >
         <OneOnOneDialog open={oneOnOneOpen} onClose={() => setOneOnOneOpen(false)} />

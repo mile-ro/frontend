@@ -13,12 +13,12 @@ import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
- * /c/[mapId] = C01 친구 마일맵. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
+ * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
  * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
  * - 「편지 쓰기」: 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
- * - 「나도 받아 보기」: 이미 마일맵이 있으면 토스트, 없으면 /start (A02)
+ * - 「나도 받아 보기」: 이미 마일섬이 있으면 토스트, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
- * - 없는 마일맵(404) → not-found
+ * - 없는 마일섬(404) → not-found
  */
 export function VisitorMapPage() {
   const { mapId } = useParams<{ mapId: string }>();
@@ -50,7 +50,7 @@ export function VisitorMapPage() {
     return (
       <ScreenLayout
         theme="map"
-        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일섬을\n불러오지 못했어요"}</ScreenTitle>}
         cta={<Button onClick={() => map.refetch()}>다시 불러오기</Button>}
       />
     );
@@ -84,7 +84,7 @@ export function VisitorMapPage() {
       map={<MapCanvas pins={map.data.pins} homeCode={map.data.ownerSigunguCode} />}
       writing={writing}
       onWrite={onWrite}
-      onMakeMine={() => (me.data?.milemapId ? show("이미 마일맵이 있어요") : router.push("/start"))}
+      onMakeMine={() => (me.data?.milemapId ? show("이미 마일섬이 있어요") : router.push("/start"))}
       onMine={() => router.push("/map")}
       toast={toast}
     />
