@@ -137,7 +137,9 @@ export function MyMapPage() {
       />
     );
   }
-  if (me.error || map.error) { // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요
+  // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요.
+  // 이미 받은 마일섬이 있으면 재조회(스티커 새 주소 받기 등)가 실패해도 보던 화면을 지켜요
+  if (me.error || (map.error && !map.data)) {
     const retry = () => (me.error ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
