@@ -3,6 +3,7 @@
  * 화면 루트에 data-theme 를 달아 고른다. 없으면 라이트(globals.css).
  *   data-theme="map" : 크리스마스 밤 지도 (C00 · C01 · C03 · C08 · C10)
  *   data-theme="sky" : 눈 내리는 밤하늘 (A01 · C05)
+ *   data-theme="stage" : 편지 쓰기 3D 무대 위 투명 화면 (B2 ~ B6)
  * 배경 사진은 ScreenLayout backdrop → [data-backdrop="이름"] 토큰 (아래 「배경 사진」)
  * 지도 위 바텀시트 · 모달은 라이트 유리 그대로라 data-theme="light" 로 되돌린다.
  */
@@ -40,7 +41,8 @@
 
 /* 지도 · 밤하늘: 글자 역할 토큰만 바꿔 끼운다. 화면 구조는 그대로 */
 [data-season="christmas"] [data-theme="map"],
-[data-season="christmas"] [data-theme="sky"] {
+[data-season="christmas"] [data-theme="sky"],
+[data-season="christmas"] [data-theme="stage"] {
   --text: var(--on-dark);
   --text-sub: var(--on-dark-sub);
   --text-faint: var(--on-dark-faint);
@@ -54,6 +56,7 @@
   color: var(--text);
 }
 [data-season="christmas"] [data-theme="map"] { background: var(--map-ground); }
+[data-season="christmas"] [data-theme="stage"] { background: transparent; --fill: var(--night-glass); } /* 편지 쓰기: 뒤의 3D 무대(MiloStage)가 보여요 */
 [data-season="christmas"] [data-theme="sky"] {
   --primary: var(--dark-red);
   --shadow-primary: none;
@@ -98,4 +101,23 @@
   --letter-frame-tree: #a8c9a9;
   --letter-frame-gift: #382a1d;
   --letter-frame-photo: #eeede9;
+
+  /* 마일로 옷 편지지 (#106, entities/letter/ui/LetterSheet.module.css) */
+  --paper-elf: #24513f;
+  --paper-holly: #3f9353;
+  --paper-santa: #c23b36;
+  --paper-santa-deep: #9c2b28;
+  --paper-snow: #bfd9ea;
+  --paper-reindeer: #8a5a3a;
+  --paper-reindeer-deep: #74482d;
+  --paper-bungeo: #d9a25e;
+  --paper-bungeo-deep: #b47a3c;
+  --paper-cream: #fffaf0;
+  --paper-kraft: #f6ecdb;
+  --paper-ice: #f7fbfe;
+  --paper-sheen: rgba(255, 255, 255, 0.06);
+  --paper-rule-green: rgba(36, 81, 63, 0.13);
+  --paper-rule-red: rgba(194, 59, 54, 0.13);
+  --paper-rule-blue: rgba(70, 120, 160, 0.16);
+  --paper-rule-brown: rgba(116, 72, 45, 0.14);
 }
