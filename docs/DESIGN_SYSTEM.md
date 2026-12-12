@@ -61,7 +61,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 
 ## 3. 글꼴
 
-UI 는 Pretendard. 제목 SemiBold(600), 본문 Regular(400). 16px 미만 입력 금지(iOS 인앱 확대).
+UI 는 도스이야기 굵은체(DOSIyagiBoldface, [hurss/fonts](https://github.com/hurss/fonts), MIT · `src/app/fonts`). 굵기가 한 벌이라 제목 · 본문 모두 같은 굵기로 보여요. 편지지 본문은 손글씨(온글잎 언즈체). 16px 미만 입력 금지(iOS 인앱 확대).
 편지지 안 글씨(To. · 본문 · From.)만 손글씨 **온글잎 언즈체**(Ownglyph UNZ, `public/fonts/ownglyph-unz.woff2`, `--font-letter`). 원본 TTF 를 글자를 빼지 않고 woff2 로만 바꿨어요(파일 수정은 보이저엑스 사전 허가가 필요해서 서브셋하지 않아요).
 
 | 이름 | 크기/행간 | 굵기 | 쓰는 곳 |

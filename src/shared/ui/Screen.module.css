@@ -33,7 +33,28 @@
 }
 .countdown[data-plain] { padding: 0; background: none; backdrop-filter: none; border: 0; box-shadow: none; }
 .countdownLabel { font-size: 16px; line-height: 17px; color: var(--on-dark-sub); }
-.countdownValue { font-size: 32px; font-weight: 600; line-height: 40px; letter-spacing: -0.015em; color: var(--snow); font-variant-numeric: tabular-nums; }
+/*
+ * 숫자는 도스이야기(16×16 픽셀 글꼴)의 픽셀 하나하나를 동그란 점으로 그려요(전광판 느낌).
+ * --dot = 글꼴 픽셀 하나 = font-size / 16. line-height 를 1em 으로 두면 글자 픽셀 격자가 상자 왼쪽 위에서 딱 맞아요.
+ * 「DD : HH : MM : SS」 17칸 × 8픽셀 = 136점이 화면 폭에 들어가게 줄이고, 최대 3px.
+ * 빛(금색)은 바깥 span 의 filter 로: mask 가 filter 결과까지 자르기 때문에 점 마스크는 안쪽 span 에만 둬요.
+ */
+.countdownValue {
+  --dot: min(3px, calc((min(100vw, var(--app-max-width)) - 2 * var(--gutter)) / 136));
+  display: block; margin-top: 8px;
+  filter: drop-shadow(0 0 calc(var(--dot) * 2) var(--gold-haze)) drop-shadow(0 0 calc(var(--dot) * 6) var(--gold-haze));
+  animation: countdown-glow 3.2s ease-in-out infinite alternate;
+}
+.countdownDots {
+  display: inline-block; vertical-align: top; white-space: pre;
+  font-family: var(--font-ui); font-size: calc(var(--dot) * 16); font-weight: 400; line-height: 1; letter-spacing: 0;
+  color: var(--snow);
+  -webkit-mask: radial-gradient(circle closest-side, #000 82%, transparent 100%) 0 0 / var(--dot) var(--dot) repeat;
+  mask: radial-gradient(circle closest-side, #000 82%, transparent 100%) 0 0 / var(--dot) var(--dot) repeat;
+}
+/* 빛이 천천히 숨 쉬듯 밝아졌다 어두워져요. 동작 줄이기 설정이면 움직이지 않아요 */
+@keyframes countdown-glow { from { opacity: 0.86; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .countdownValue { animation: none; } }
 
 /*
  * 화면 전환 모션. 페이지 · 단계(A2 → A3 등)가 바뀌면 ScreenLayout 이 새로 그려져서 모든 화면에 같이 걸려요.
