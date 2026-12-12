@@ -32,6 +32,9 @@ export const findObject = (code: string | null | undefined): ChristmasObject | u
  * - PHOTO 이고 스티커 주소가 있으면 스티커
  * - 그 밖에는 고른 오브제 그림. 모르는 값 · 비어 있음 · 스티커 주소를 못 받음 → 기본 봉투
  */
+/** 사진 스티커를 못 불러올 때 대신 보여 줄 기본 오브제 그림 */
+export const DEFAULT_ART = findObject(DEFAULT_OBJECT)!.image;
+
 export function envelopeArt(design: string | null | undefined, stickerUrl: string | null | undefined): string {
   if (design === PHOTO_DESIGN && stickerUrl) return stickerUrl;
   return (findObject(design) ?? findObject(DEFAULT_OBJECT)!).image;

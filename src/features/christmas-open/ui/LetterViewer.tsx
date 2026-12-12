@@ -1,10 +1,11 @@
 "use client";
 
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { track } from "@/analytics/track";
 import { Snowfall } from "@/seasons/ui/Snowfall";
 import { Icon, ScreenLayout, useToast } from "@/shared/ui";
-import { openFailure, useOpenLetter } from "../api/use-open-letter";
+import { openFailure, openLetterQuery, useOpenLetter } from "../api/use-open-letter";
 import { LetterPaper, type LetterPreview, PaperState, usePreloadNeighbors } from "./LetterPaper";
 import styles from "./LetterViewer.module.css";
 
@@ -18,6 +19,8 @@ const TAP_GAP_MS = 250; // 두 번 톡톡 눌러 한 통을 안 보고 지나가
  * - 보이는 편지만 POST …/open 으로 열어요. 미리 열면 안 본 편지도 서버에서 읽음이 돼서 미리 열지 않아요
  * - 너무 빨리 넘기지 않게 넘긴 뒤 TAP_GAP_MS 동안은 탭을 받지 않아요 (스와이프 · 키보드는 그대로)
  * - 세션이 사라지면(401) onSessionLost. 403 · 404 · 409 는 「열 수 없는 편지예요」
+ * - 다음 편지는 먼저 열어 보고, 열리면 넘어가요. 서버 오류 · 네트워크로 못 열면 지금 편지에 남고 안내해요(다시 넘기면 다시 열어요).
+ *   다시 눌러도 안 열리는 편지(403 · 404 · 409)는 넘어가서 「열 수 없는 편지예요」를 보여요
  * - 마지막 편지에서 다음 → onDone (C07). 받는 동안은 더 안 눌리고, 실패하면 토스트. 「X」 → onClose (C05)
  * - 키를 누르고 있어도(e.repeat) 한 통만 넘어가요. Esc 는 닫기(C05). 위 진행 막대, 마지막 편지엔 안내 문구, 밀 때는 편지가 손가락을 따라가요
  * - 편지가 솟아오르는 움직임(480ms)만 넣었어요. 선물 상자 그림은 아직 없어요
@@ -56,13 +59,28 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPrevie
       setFinishing(false);
     }
   };
-  const next = () => {
-    if (finishing) return;
-    if (index + 1 < letterIds.length) setIndex(index + 1);
-    else void finish();
+  const qc = useQueryClient();
+  const [moving, setMoving] = useState(false); // 다음 편지를 여는 중
+  const movingRef = useRef(false); // 빠르게 두 번 넘겨도 한 번만 (setMoving 은 다음 렌더에야 바뀌어요)
+  const next = async () => {
+    if (finishing || movingRef.current) return;
+    if (index + 1 >= letterIds.length) return void finish();
+    const target = index + 1;
+    movingRef.current = true;
+    setMoving(true);
+    try {
+      await qc.fetchQuery(openLetterQuery(letterIds[target]));
+      setIndex(target);
+    } catch (e) {
+      if (openFailure(e) === "retry") show("다음 편지를 열지 못했어요. 다시 넘겨 주세요", { error: true });
+      else setIndex(target); // 세션 끊김은 onSessionLost, 열 수 없는 편지는 그 편지지에서 안내해요
+    } finally {
+      movingRef.current = false;
+      setMoving(false);
+    }
   };
   const prev = () => {
-    if (!finishing) setIndex(Math.max(0, index - 1));
+    if (!finishing && !moving) setIndex(Math.max(0, index - 1));
   };
 
   const counted = useRef(new Set<number>()); // 편지마다 한 번 (사진 주소 새로고침 재조회로 다시 세지 않게)
@@ -82,7 +100,7 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPrevie
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") return onClose(); // 누르고 있어도 닫기는 한 번이면 돼요
       if (e.repeat) return;
-      if (e.key === "ArrowRight") next();
+      if (e.key === "ArrowRight") void next();
       if (e.key === "ArrowLeft") prev();
     };
     window.addEventListener("keydown", onKey);
@@ -115,7 +133,7 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPrevie
     const dx = e.clientX - s.x;
     if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < Math.abs(e.clientY - s.y)) return; // 세로로 민 건 스크롤
     swiped.current = true; // 밀고 뗀 손가락이 탭(click)으로 한 번 더 넘기지 않게
-    if (dx < 0) next();
+    if (dx < 0) void next();
     else prev();
   };
   const tap = (go: () => void) => () => {
@@ -151,7 +169,7 @@ export function LetterViewer({ letters, onClose, onDone, onSessionLost, onPrevie
     >
       <div className={styles.stage}>
         <button type="button" className={styles.prevZone} onClick={tap(prev)} aria-label="이전 편지" disabled={index === 0} />
-        <button type="button" className={styles.nextZone} onClick={() => tap(next)()} disabled={finishing} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
+        <button type="button" className={styles.nextZone} onClick={() => tap(() => void next())()} disabled={finishing || moving} aria-label={index + 1 < letterIds.length ? "다음 편지" : "다 읽었어요"} />
         <div ref={drag}>
           <div key={letterId ?? "none"} className={styles.rise} data-error={letter.isError || undefined}>
             {letter.data ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} /> : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={letters[index]} onPreviewExpired={onPreviewExpired} />}

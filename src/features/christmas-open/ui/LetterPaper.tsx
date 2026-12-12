@@ -4,7 +4,7 @@ import type { MapPin } from "@/entities/christmas-map/model";
 import type { OpenedLetter } from "@/entities/letter/model";
 import { LetterSheet, letterText } from "@/entities/letter/ui/LetterSheet";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
-import { envelopeArt, letterPaper } from "@/seasons/christmas/objects";
+import { DEFAULT_ART, envelopeArt, letterPaper } from "@/seasons/christmas/objects";
 import { RemoteImage } from "@/shared/ui";
 import styles from "./LetterPaper.module.css";
 
@@ -31,7 +31,7 @@ export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; 
     <PaperFrame
       paper={letterPaper(letter.envelopeDesign, letter.envelopeImageUrl)}
       region={region}
-      art={<RemoteImage src={envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl)} alt="" draggable={false} onExpired={onPhotoExpired} />}
+      art={<RemoteImage src={envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" draggable={false} onExpired={onPhotoExpired} />}
     >
       <h1 className={`${letterText.letter} ${letterText.to}`}>To. {letter.recipientName}</h1>
       <p className={`${letterText.letter} ${letterText.body} ${styles.body}`}>{letter.content}</p>
@@ -71,7 +71,7 @@ export function PaperState({ error, closed, onRetry, preview, onPreviewExpired }
     <PaperFrame
       paper={letterPaper(preview.envelopeDesign, preview.envelopeImageUrl)}
       region={preview.departureSigunguCode ? regionLabel(preview.departureSigunguCode) : null}
-      art={<RemoteImage src={envelopeArt(preview.envelopeDesign, preview.envelopeImageUrl)} alt="" draggable={false} onExpired={onPreviewExpired} />}
+      art={<RemoteImage src={envelopeArt(preview.envelopeDesign, preview.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" draggable={false} onExpired={onPreviewExpired} />}
     >
       {message}
       <p className={`${letterText.letter} ${letterText.from}`}>From. {preview.senderNickname}</p>
