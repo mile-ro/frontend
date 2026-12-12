@@ -1,61 +1,48 @@
 /*
- * 편지지-v2 (Figma 3454:20945, 한 장 333×528): 오브제마다 색이 다른 테두리(모서리 25) 안에 흰 종이(모서리 20).
- * 종이 안: 오브제 그림 → 출발 지역 → To. → 본문 → (글자 수) → 사진 → From.(오른쪽)
- * 쓰기(B5)와 보기(C2 · 지도 팝업)가 같이 써요
+ * 편지지 (#106). 마일로 옷마다 한 장: 테두리 무늬(--frame-pattern) + 안쪽 바느질 선(--stitch) + 종이색(--sheet-bg) + 줄 노트(--rule)
+ * + 꾸밈 하나(::before · ::after) + 오른쪽 위 출발 지역 소인(--stamp). 색은 theme.css --paper-*
+ * 종이 안: (오브제 그림) → To. → 본문 → (글자 수) → 사진 → From.(오른쪽). 글씨는 모두 도스이야기(--font-letter)
+ * 쓰기(B5)와 보기(C2 · 지도 팝업)가 같이 써요. 모르는 paper 는 기본(마일로) 편지지로 보여요
  */
 .paper {
-  --frame: var(--letter-frame-envelope);
-  width: 100%; padding: 10px; border-radius: 25px; background: var(--frame);
-  box-shadow: 0 18px 40px rgba(28, 58, 46, 0.14); color: var(--letter-ink);
+  --frame: var(--paper-elf); --stitch: var(--gold); --sheet-bg: var(--paper-cream); --rule: var(--paper-rule-green); --stamp: var(--paper-elf);
+  --frame-pattern: repeating-linear-gradient(45deg, transparent 0 10px, var(--paper-sheen) 10px 20px);
+  position: relative; width: 100%; padding: 14px; border-radius: 25px;
+  background: var(--frame-pattern), var(--frame); box-shadow: var(--shadow-glass-strong); color: var(--letter-ink);
 }
-.paper[data-paper="MILO"] { --frame: var(--letter-frame-milo); }
-.paper[data-paper="BUNGEOPPANG"] { --frame: var(--letter-frame-bungeoppang); }
-.paper[data-paper="TREE"] { --frame: var(--letter-frame-tree); }
-.paper[data-paper="GIFT"] { --frame: var(--letter-frame-gift); }
-.paper[data-paper="PHOTO"] { --frame: var(--letter-frame-photo); }
+.paper::before, .paper::after { content: ""; position: absolute; pointer-events: none; }
 
-.sheet { display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 22px; border-radius: 20px; background: var(--surface); }
+.sheet {
+  position: relative; display: flex; flex-direction: column; gap: 12px; padding: 20px 20px 22px;
+  border-radius: 16px; background: var(--sheet-bg);
+}
+.sheet::before { content: ""; position: absolute; inset: 6px; border: 1.5px dashed var(--stitch); border-radius: 12px; pointer-events: none; }
 
-.head { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.head { display: flex; flex-direction: column; align-items: center; min-height: 40px; }
 .art { display: block; width: 80px; height: 70px; }
 .art img { width: 100%; height: 100%; object-fit: contain; filter: var(--shadow-sticker); }
 
-/* 출발 지역도 손글씨 (Figma 편지지-v2 「부산시 수영구」). 핀 아이콘은 그대로 */
+/* 출발 지역 = 오른쪽 위 우체국 소인: 두 줄 테두리 안에 「보낸 곳」 · 지역 이름, 살짝 기울어져 찍혀요 */
 .region {
-  display: inline-flex; align-items: center; gap: 3px;
-  font-family: var(--font-letter); font-size: 15px; line-height: 18px; letter-spacing: var(--letter-tracking); color: var(--letter-sub);
+  position: absolute; top: 14px; right: 14px; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 1px;
+  max-width: 112px; padding: 4px 9px 5px; border: 1.5px solid var(--stamp); border-radius: 10px;
+  box-shadow: inset 0 0 0 2px var(--sheet-bg), inset 0 0 0 3px var(--stamp);
+  transform: rotate(-5deg); opacity: 0.82;
+  font-family: var(--font-letter); font-size: 12px; line-height: 16px; text-align: center; color: var(--stamp); overflow-wrap: anywhere;
 }
-.region svg { flex: none; }
+.regionLabel { padding-bottom: 1px; border-bottom: 1px dashed currentColor; font-size: 10px; line-height: 13px; letter-spacing: 0.08em; }
 
-/* To. · 본문 · From. 은 손글씨 Milero/Letter 22/28 */
+/* To. · 본문 · From. (도스이야기 16/28) */
 .letter { font-family: var(--font-letter); font-size: var(--letter-size); font-weight: 400; line-height: var(--letter-line); letter-spacing: var(--letter-tracking); }
 .to { margin-top: 6px; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }
-/* 줄 노트: 손글씨 줄 높이(28)마다 옅은 줄. 줄 색은 편지지마다(--rule), 예전 편지지는 줄 없음 */
-.paper { --rule: transparent; }
+.from { align-self: flex-end; margin-top: 4px; }
+/* 줄 노트: 줄 높이(28)마다 옅은 줄 */
 .body, .lined {
   background-image: repeating-linear-gradient(180deg, transparent 0 calc(var(--letter-line) - 1px), var(--rule) calc(var(--letter-line) - 1px) var(--letter-line));
 }
 
-/*
- * 마일로 옷 편지지 (#106). 테두리 무늬(--frame-pattern) + 안쪽 바느질 선(--stitch) + 종이색(--sheet-bg) + 줄(--rule) + 꾸밈 하나(::before · ::after)
- * 색은 theme.css --paper-*
- */
-.paper[data-paper^="MILO_"] {
-  position: relative; padding: 14px;
-  background: var(--frame-pattern, none), var(--frame); box-shadow: var(--shadow-glass-strong);
-}
-.paper[data-paper^="MILO_"] .sheet { position: relative; border-radius: 16px; background: var(--sheet-bg); }
-.paper[data-paper^="MILO_"] .sheet::before {
-  content: ""; position: absolute; inset: 6px; border: 1.5px dashed var(--stitch); border-radius: 12px; pointer-events: none;
-}
-.paper[data-paper^="MILO_"]::before, .paper[data-paper^="MILO_"]::after { content: ""; position: absolute; pointer-events: none; }
-
-/* 마일로(초록 엘프): 짙은 초록 + 사선 윤기, 금색 바느질, 왼쪽 위 호랑가시 잎 · 열매 */
-.paper[data-paper="MILO_ELF"] {
-  --frame: var(--paper-elf); --stitch: var(--gold); --sheet-bg: var(--paper-cream); --rule: var(--paper-rule-green);
-  --frame-pattern: repeating-linear-gradient(45deg, transparent 0 10px, var(--paper-sheen) 10px 20px);
-}
+/* 마일로(초록 엘프): 짙은 초록 + 사선 윤기, 금색 바느질, 왼쪽 위 호랑가시 잎 · 열매 (기본값 = 위 .paper) */
 .paper[data-paper="MILO_ELF"]::before {
   top: -10px; left: 14px; width: 56px; height: 34px;
   background:
@@ -68,7 +55,7 @@
 
 /* 산타: 빨간 옷감 + 위에 흰 털 장식, 흰 바느질, 아래 금색 벨트 버클 */
 .paper[data-paper="MILO_SANTA"] {
-  --frame: var(--paper-santa); --stitch: var(--snow); --sheet-bg: var(--paper-cream); --rule: var(--paper-rule-red);
+  --frame: var(--paper-santa); --stitch: var(--snow); --rule: var(--paper-rule-red); --stamp: var(--paper-santa);
   --frame-pattern: linear-gradient(180deg, transparent 0 calc(100% - 26px), var(--paper-santa-deep) calc(100% - 26px) calc(100% - 6px), transparent calc(100% - 6px));
   padding-top: 26px;
 }
@@ -85,7 +72,7 @@
 
 /* 눈사람: 하늘빛 + 눈송이 점, 흰 바느질, 왼쪽 위 빨강 · 초록 목도리 */
 .paper[data-paper="MILO_SNOWMAN"] {
-  --frame: var(--paper-snow); --stitch: var(--snow); --sheet-bg: var(--paper-ice); --rule: var(--paper-rule-blue);
+  --frame: var(--paper-snow); --stitch: var(--snow); --sheet-bg: var(--paper-ice); --rule: var(--paper-rule-blue); --stamp: var(--paper-snow-ink);
   --frame-pattern:
     radial-gradient(circle, var(--snow) 0 1.8px, transparent 2.2px) 0 0 / 18px 18px,
     radial-gradient(circle, var(--snow) 0 1px, transparent 1.4px) 9px 9px / 18px 18px;
@@ -102,7 +89,7 @@
 
 /* 루돌프: 갈색 뜨개 무늬, 크림 바느질, 위 가운데 빛나는 빨간 코 */
 .paper[data-paper="MILO_REINDEER"] {
-  --frame: var(--paper-reindeer); --stitch: var(--paper-kraft); --sheet-bg: var(--paper-kraft); --rule: var(--paper-rule-brown);
+  --frame: var(--paper-reindeer); --stitch: var(--paper-kraft); --sheet-bg: var(--paper-kraft); --rule: var(--paper-rule-brown); --stamp: var(--paper-reindeer);
   --frame-pattern:
     linear-gradient(135deg, var(--paper-reindeer-deep) 25%, transparent 25%) -8px 0 / 16px 16px,
     linear-gradient(225deg, var(--paper-reindeer-deep) 25%, transparent 25%) -8px 0 / 16px 16px;
@@ -113,14 +100,8 @@
   box-shadow: 0 0 16px var(--red);
 }
 
-/* 붕어빵: 노릇한 비늘 무늬, 갈색 바느질, 오른쪽 위 「따끈따끈」 도장 */
+/* 붕어빵: 노릇한 비늘 무늬, 갈색 바느질 */
 .paper[data-paper="MILO_BUNGEO"] {
-  --frame: var(--paper-bungeo); --stitch: var(--paper-bungeo-deep); --sheet-bg: var(--paper-cream); --rule: var(--paper-rule-brown);
+  --frame: var(--paper-bungeo); --stitch: var(--paper-bungeo-deep); --rule: var(--paper-rule-brown); --stamp: var(--paper-bungeo-deep);
   --frame-pattern: radial-gradient(circle at 50% 0, transparent 0 7px, var(--paper-bungeo-deep) 7.5px 8.5px, transparent 9px) 0 0 / 18px 11px;
 }
-.paper[data-paper="MILO_BUNGEO"]::after {
-  content: "따끈따끈"; top: 22px; right: 22px; padding: 3px 7px; transform: rotate(10deg);
-  border: 1.5px solid var(--dark-red); border-radius: 6px;
-  font-size: 11px; line-height: 14px; color: var(--dark-red); opacity: 0.75;
-}
-.from { align-self: flex-end; margin-top: 4px; }

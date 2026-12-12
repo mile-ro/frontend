@@ -84,11 +84,14 @@ test("닉네임: 이름표를 눌러 고친 이름이 저장되고, 🎲 로 새
   await page.getByRole("button", { name: "마포구에서 보내기" }).click();
   // 고른 옷의 편지지가 나와요 (루돌프 → 루돌프 편지지)
   await expect(page.locator('article[data-paper="MILO_REINDEER"]')).toBeVisible();
-  // 편지지 글씨는 손글씨 Milero/Letter 22/28
+  // 편지지 글씨도 앱 글씨(도스이야기) 16/28
   const body = page.getByRole("textbox", { name: "커비에게 쓸 편지" });
-  expect(await body.evaluate((el) => [getComputedStyle(el).fontFamily, getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual([expect.stringContaining("Ownglyph UNZ"), "22px", "28px"]);
+  const uiFont = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
+  expect(await body.evaluate((el) => [getComputedStyle(el).fontFamily, getComputedStyle(el).fontSize, getComputedStyle(el).lineHeight])).toEqual([uiFont, "16px", "28px"]);
   await expect(page.getByText("From. 눈사람")).toBeVisible();
-  await expect(page.getByText("서울 마포구")).toBeVisible();
+  const stamp = page.locator("article header p", { hasText: "서울 마포구" }); // 출발 지역 소인
+  await expect(stamp).toContainText("보낸 곳");
+  await expect(stamp.locator("svg")).toHaveCount(0); // 위치 아이콘은 뺐어요
 });
 
 test("전달: 봉투를 꾹 누르면 전달되고, 짧게 누르면 그대로예요. 완료 화면은 친구 마일섬 지도 + 시트", async ({ page }) => {

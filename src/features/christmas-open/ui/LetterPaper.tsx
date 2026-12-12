@@ -8,8 +8,8 @@ import { DEFAULT_ART, envelopeArt, letterPaper } from "@/seasons/christmas/objec
 import { RemoteImage } from "@/shared/ui";
 import styles from "./LetterPaper.module.css";
 
-/** C2 편지지 틀 (편지지-v2). 여는 중 · 못 열었을 때는 기본 봉투 편지지에 상태만 보여요 */
-export function PaperFrame({ paper = "ENVELOPE", art, region, children }: { paper?: string; art?: ReactNode; region?: string | null; children: ReactNode }) {
+/** C2 편지지 틀. 여는 중 · 못 열었을 때는 기본 마일로 편지지에 상태만 보여요 */
+export function PaperFrame({ paper = "MILO_ELF", art, region, children }: { paper?: string; art?: ReactNode; region?: string | null; children: ReactNode }) {
   return (
     <div className={styles.frame}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -22,14 +22,14 @@ export function PaperFrame({ paper = "ENVELOPE", art, region, children }: { pape
 
 /**
  * 받은 편지 한 통 (C2 편지 보기 · 지도에서 다시 보기가 같이 써요). 쓴 사람이 고른 오브제의 편지지(편지지-v2)로 보여요.
- * 오브제 그림 → 출발 지역 → To. → 본문 → 사진(있을 때만) → From. 모두 손글씨
+ * 오브제 그림 → 출발 지역 → To. → 본문 → 사진(있을 때만) → From. 모두 도스이야기
  * onPhotoExpired: 사진 · 스티커 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요
  */
 export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; onPhotoExpired?: () => void }) {
   const region = letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) : null;
   return (
     <PaperFrame
-      paper={letterPaper(letter.envelopeDesign, letter.envelopeImageUrl)}
+      paper={letterPaper(letter.envelopeDesign)}
       region={region}
       art={<RemoteImage src={envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" draggable={false} onExpired={onPhotoExpired} />}
     >
@@ -69,7 +69,7 @@ export function PaperState({ error, closed, onRetry, preview, onPreviewExpired }
   if (!preview) return <PaperFrame>{message}</PaperFrame>;
   return (
     <PaperFrame
-      paper={letterPaper(preview.envelopeDesign, preview.envelopeImageUrl)}
+      paper={letterPaper(preview.envelopeDesign)}
       region={preview.departureSigunguCode ? regionLabel(preview.departureSigunguCode) : null}
       art={<RemoteImage src={envelopeArt(preview.envelopeDesign, preview.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" draggable={false} onExpired={onPreviewExpired} />}
     >

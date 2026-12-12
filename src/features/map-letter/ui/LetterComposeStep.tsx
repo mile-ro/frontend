@@ -3,16 +3,16 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LETTER_MAX_LENGTH } from "@/entities/letter/model";
 import { LetterSheet, letterText } from "@/entities/letter/ui/LetterSheet";
-import type { EnvelopeChoice } from "@/seasons/christmas/objects";
+import type { MiloOutfitCode } from "@/seasons/christmas/objects";
 import { Button, ScreenLayout, TopBar } from "@/shared/ui";
 import type { SaveStatus } from "../lib/save-status";
 import styles from "./LetterComposeStep.module.css";
 
 /**
- * B5 편지 쓰기 (#106). 앞 단계에서 고른 마일로 옷의 크리스마스 편지지가 자동으로 나와요(엘프 · 산타 · 눈사람 · 루돌프 · 붕어빵).
+ * B5 편지 쓰기 (#106). 앞 단계에서 고른 마일로 옷의 크리스마스 편지지가 자동으로 나와요(마일로 · 산타 · 눈사람 · 루돌프 · 붕어빵).
  * 뒤에는 3D 무대가 그대로 있고, 마일로가 화면 위에서 편지지 너머로 내다봐요. 편지지는 아래에서 살짝 넘어오듯 들어와요.
- * 편지지 한 장: 출발 지역 → To. 주인 → 본문(줄 노트) → 글자 수 → 사진 칸 → From. 닉네임.
- * - paper: 오브제 code 또는 PHOTO(내 사진 스티커 편지지). 모양은 entities/letter/ui/LetterSheet
+ * 편지지 한 장: 출발 지역 소인 → To. 주인 → 본문(줄 노트) → 글자 수 → 사진 칸 → From. 닉네임. 글씨는 모두 도스이야기.
+ * - paper: 마일로 옷 code (objects.ts letterPaper). 모양은 entities/letter/ui/LetterSheet
  * - 화면만 그려요. 초안 · 자동 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 사진 칸은 photo 슬롯으로 받아요 (LetterPhoto)
  */
@@ -21,7 +21,7 @@ export function LetterComposeStep({
 }: {
   to: string;
   nickname: string;
-  paper: EnvelopeChoice;
+  paper: MiloOutfitCode;
   region: string | null; // 출발 지역 이름 ("서울 마포구")
   content: string;
   onContentChange: (content: string) => void;

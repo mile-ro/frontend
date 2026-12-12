@@ -15,20 +15,22 @@ export const MILO_OUTFITS = [
 
 /**
  * 예전 B2 오브제 (Figma 3293:50794). 이제 고르기에는 안 나오고, 이미 이 값으로 보낸 편지를 그릴 때만 써요.
- * image: Figma 의 3D 그림 원본(투명, 512×512 webp). 오브제마다 편지지 테두리 색이 있어요(theme.css --letter-frame-*)
+ * image: Figma 의 3D 그림 원본(투명, 512×512 webp). paper: 이 편지를 보여 줄 새 편지지(마일로 옷 code)
  */
 const LEGACY_OBJECTS = [
-  { code: "MILO", name: "마일로", image: "/seasons/christmas/objects/milo.webp" },
-  { code: "ENVELOPE", name: "봉투", image: "/seasons/christmas/objects/envelope.webp" },
-  { code: "BUNGEOPPANG", name: "붕어빵", image: "/seasons/christmas/objects/bungeoppang.webp" },
-  { code: "TREE", name: "트리", image: "/seasons/christmas/objects/tree.webp" },
-  { code: "GIFT", name: "선물상자", image: "/seasons/christmas/objects/gift.webp" },
-] as const satisfies readonly { code: string; name: string; image: string }[];
+  { code: "MILO", name: "마일로", image: "/seasons/christmas/objects/milo.webp", paper: "MILO_ELF" },
+  { code: "ENVELOPE", name: "봉투", image: "/seasons/christmas/objects/envelope.webp", paper: "MILO_SANTA" },
+  { code: "BUNGEOPPANG", name: "붕어빵", image: "/seasons/christmas/objects/bungeoppang.webp", paper: "MILO_BUNGEO" },
+  { code: "TREE", name: "트리", image: "/seasons/christmas/objects/tree.webp", paper: "MILO_SNOWMAN" },
+  { code: "GIFT", name: "선물상자", image: "/seasons/christmas/objects/gift.webp", paper: "MILO_REINDEER" },
+] as const satisfies readonly { code: string; name: string; image: string; paper: MiloOutfitCode }[];
 
 const ALL_OBJECTS = [...MILO_OUTFITS, ...LEGACY_OBJECTS];
 export type ChristmasObject = (typeof ALL_OBJECTS)[number];
 export type ObjectCode = ChristmasObject["code"];
 export type MiloOutfitObject = (typeof MILO_OUTFITS)[number];
+export type MiloOutfitCode = MiloOutfitObject["code"];
+const DEFAULT_PAPER: MiloOutfitCode = "MILO_ELF";
 
 /** A03 「사진」: 내 사진 스티커(A03-b)를 골랐다는 뜻. 스티커 파일은 envelopeImageKey 에 따로 있어요 */
 export const PHOTO_DESIGN = "PHOTO";
@@ -55,9 +57,9 @@ export function envelopeArt(design: string | null | undefined, stickerUrl: strin
   return (findObject(design) ?? findObject(DEFAULT_OBJECT)!).image;
 }
 
-/** 편지지 종류: 그림과 같은 규칙(envelopeArt)으로 고른 오브제 · 사진 스티커 중 하나. 마일로 옷은 옷마다 편지지가 있어요(#106) */
-export function letterPaper(design: string | null | undefined, stickerUrl: string | null | undefined): EnvelopeChoice {
-  if (design === PHOTO_DESIGN && stickerUrl) return PHOTO_DESIGN;
-  const o = findObject(design) ?? findObject(DEFAULT_OBJECT)!;
-  return o.code;
+/** 편지지 종류 = 마일로 옷 다섯 중 하나(#106). 예전 오브제는 정해 둔 옷의 편지지, 사진 스티커 · 모르는 값은 기본 마일로 편지지 */
+export function letterPaper(design: string | null | undefined): MiloOutfitCode {
+  const o = findObject(design);
+  if (!o) return DEFAULT_PAPER;
+  return "paper" in o ? o.paper : o.code;
 }

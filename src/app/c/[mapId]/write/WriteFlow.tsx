@@ -448,7 +448,7 @@ export function WriteFlow() {
       <LetterComposeStep
         to={map.data.name}
         nickname={letter.senderNickname}
-        paper={letterPaper(letter.envelopeDesign, letter.envelopeImageUrl)}
+        paper={letterPaper(letter.envelopeDesign)}
         region={letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) || null : null}
         content={content}
         onContentChange={setEdited}

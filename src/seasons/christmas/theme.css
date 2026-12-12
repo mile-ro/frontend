@@ -91,23 +91,15 @@
 }
 
 /*
- * 편지지-v2 (Figma 3454:20945). 고른 오브제마다 편지지 테두리 색이 달라요. 안쪽은 흰 종이 그대로
- * 마지막(PHOTO)은 내 사진 스티커 편지지
+ * 편지지 (#106, entities/letter/ui/LetterSheet.module.css). 마일로 옷마다 하나씩, 예전 오브제 · 사진 스티커 편지도 이 다섯 중 하나로 보여요
  */
 [data-season="christmas"] {
-  --letter-frame-milo: #1f4133;
-  --letter-frame-envelope: #511f26;
-  --letter-frame-bungeoppang: #d7cab8;
-  --letter-frame-tree: #a8c9a9;
-  --letter-frame-gift: #382a1d;
-  --letter-frame-photo: #eeede9;
-
-  /* 마일로 옷 편지지 (#106, entities/letter/ui/LetterSheet.module.css) */
   --paper-elf: #24513f;
   --paper-holly: #3f9353;
   --paper-santa: #c23b36;
   --paper-santa-deep: #9c2b28;
   --paper-snow: #bfd9ea;
+  --paper-snow-ink: #4f7fa3; /* 눈사람 편지지 소인 */
   --paper-reindeer: #8a5a3a;
   --paper-reindeer-deep: #74482d;
   --paper-bungeo: #d9a25e;
