@@ -66,9 +66,12 @@ function model(kind: "tree" | "gift" | "mail") {
   return group;
 }
 
+export type LandmarkPlacement = {code:string;site:number|null;turn:number};
+
 export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null}[]) {
   const group=new T.Group();
-  const owner=point(ownerCode);
+  const anchors=new Map([...new Set([ownerCode,...pins.map(pin=>pin.departureSigunguCode)])].map(code=>[code,point(code)]));
+  const owner=anchors.get(ownerCode);
   const codes=new Set(pins.map(p=>p.departureSigunguCode));
   const clearings=[...new Set([ownerCode,...codes])].map(point).filter(p=>p!==undefined);
   const centers=districts.map(d=>({
@@ -183,90 +186,149 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   };
   land.material.addEventListener("dispose",()=>maskTexture.dispose());
   land.userData.terrain=true;land.receiveShadow=true;group.add(land);
-  if(owner){const tree=model("tree");tree.userData.home=ownerCode;tree.position.set(owner.x,relief(owner.x,owner.z).y,owner.z);group.add(tree);}
+  const tree=owner?model("tree"):null;
+  let targetScale=1, previousTime:number|null=null;
+  if(tree && owner){
+    tree.userData.home=ownerCode;
+    tree.position.set(owner.x,relief(owner.x,owner.z).y,owner.z);
+    group.add(tree);
+  }
+  const offsetAnchors=new Map<string,{x:number;z:number}>();
+  const letterAnchors=new Map<string,{x:number;z:number}>();
   for(const code of codes){
     const p=point(code);if(!p)continue;
     const gift=pins.some(pin=>pin.departureSigunguCode===code && /gift|present/i.test(pin.envelopeDesign??""));
     const marker=model(gift?"gift":"mail");
-    const x=p.x+(code === ownerCode ? .43 : 0);
-    marker.position.set(x,relief(x,p.z).y+.06,p.z);
+    // Leave the district center available for its landmark. Keep the envelope on land.
+    const offset=coast.vertices.reduce((best,v)=>{
+      const d=Math.hypot(v[0]-p.x,v[1]-p.z);
+      const score=Math.abs(d-.68)+.2*Math.hypot(v[0]-p.x-.68,v[1]-p.z);
+      return score<best.score?{score,x:v[0],z:v[1]}:best;
+    },{score:Infinity,x:p.x,z:p.z});
+    offsetAnchors.set(code,offset);
+    letterAnchors.set(code,p);
+    marker.position.set(offset.x,relief(offset.x,offset.z).y+.06,offset.z);
     marker.traverse(part=>{part.userData.region=code;});marker.rotation.y=-.22;group.add(marker);
   }
   // Reserve both the grouped marker and every position it can expand into.
   function spread(code:string,order:number){
-    const anchor=point(code);
+    const anchor=letterAnchors.get(code);
     if(!anchor)return null;
-    const radius=.39*Math.sqrt(order),angle=order*Math.PI*(3-Math.sqrt(5));
+    const center=anchors.get(code)!;
+    const radius=.39*Math.sqrt(order);
+    const angle=Math.atan2(anchor.z-center.z,anchor.x-center.x)+(order-1)*Math.PI*(3-Math.sqrt(5));
     const x=anchor.x+radius*Math.cos(angle),z=anchor.z+radius*Math.sin(angle);
     return new T.Vector3(x,relief(x,z).y+.16,z);
   }
-  const reserved=group.children.filter(o=>o.userData.region || o.userData.home)
-    .map(o=>footprint(new T.Box3().setFromObject(o)));
-  const orders=new Map<string,number>();
-  for(const pin of pins){
-    const code=pin.departureSigunguCode,order=orders.get(code)??0;
-    orders.set(code,order+1);
-    const at=spread(code,order);
-    if(at){
-      const height=pin.envelopeDesign==="TREE"?.67:.34;
-      reserved.push(footprint(new T.Box3(
-        at.clone().add(new T.Vector3(-.20,0,-.20)),at.clone().add(new T.Vector3(.20,height,.20)))));
+  function letterFootprints(){
+    const reserved=groupedLetters
+      .map(o=>footprint(new T.Box3().setFromObject(o)));
+    const orders=new Map<string,number>();
+    for(const pin of pins){
+      const code=pin.departureSigunguCode,order=orders.get(code)??0;
+      orders.set(code,order+1);
+      const at=spread(code,order);
+      if(at){
+        const height=pin.envelopeDesign==="TREE"?.67:.34;
+        reserved.push(footprint(new T.Box3(
+          at.clone().add(new T.Vector3(-.20,0,-.20)),at.clone().add(new T.Vector3(.20,height,.20)))));
+      }
     }
+    return reserved;
   }
   // Reserve the letter and home footprints before placing any scenery.
   const scenery=new T.Group();
   group.add(scenery);
-  function placeLandmarks(placements:Record<string,string>,previewKind:number|null=null){
-    let previewPosition:T.Vector3|null=null;
-    let fits=true;
+  const sites=new Map<string,{id:number;position:T.Vector3}[]>();
+  function addSite(x:number,z:number,id:number){
+    const code=centers[districtAt(x,z)].code;
+    if(!codes.has(code))return;
+    const list=sites.get(code)??[];
+    list.push({id,position:new T.Vector3(x,relief(x,z).y,z)});
+    sites.set(code,list);
+  }
+  // Interior samples also give small urban districts a place on the map.
+  for(let i=0;i<coast.indices.length;i+=3){
+    const [a,b,c]=coast.indices.slice(i,i+3).map(index=>coast.vertices[index]);
+    addSite((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,i);
+    addSite(a[0]*.8+b[0]*.1+c[0]*.1,a[1]*.8+b[1]*.1+c[1]*.1,i+1);
+  }
+  coast.vertices.forEach(([x,z],i)=>addSite(x,z,coast.indices.length+i));
+  let homeFootprint:ReturnType<typeof footprint>|null=null;
+  if(tree){
+    tree.scale.setScalar(1.4);
+    homeFootprint=footprint(new T.Box3().setFromObject(tree));
+    tree.scale.setScalar(1);
+  }
+  function placeLandmarks(placements:Record<string,LandmarkPlacement>,previewKind:number|null,growth:number){
+    targetScale=1+.1*growth;
+    if(tree && previousTime===null)tree.scale.setScalar(targetScale);
     for(const mesh of scenery.children){
       if(mesh instanceof T.Mesh){mesh.geometry.dispose();mesh.material.dispose();}
     }
     scenery.clear();
-    const occupied=[...reserved];
-    for(const [kind,code] of Object.entries(placements)){
-      if(!codes.has(code) && code!==ownerCode)continue;
-      const anchor=point(code);
-      if(!anchor)continue;
-      const landmark=christmasLandmark(Number(kind));
-      landmark.rotation.y=.24;
-      const bounds=new T.Box3().setFromObject(landmark);
-      let bestScore=-Infinity;
-      let position:T.Vector3|null=null;
-      for(const [x,z] of coast.vertices){
-        const distance=Math.hypot(x-anchor.x,z-anchor.z);
-        if(distance>1.45)continue;
-        const at=new T.Vector3(x,relief(x,z).y,z);
-        const candidate=footprint(bounds.clone().translate(at));
-        let gap=Infinity;
-        for(const obstacle of occupied){
-          gap=Math.min(gap,clearance(candidate,obstacle));
-          if(gap<.07)break;
-        }
-        if(gap<.07)continue;
-        const score=Math.min(.32,gap)-distance*.62;
-        if(score>bestScore){bestScore=score;position=at;}
-      }
-      if(!position){fits=false;landmark.geometry.dispose();landmark.material.dispose();continue;}
-      landmark.position.copy(position);
-      landmark.userData.landmark=code;
-      if(Number(kind)===previewKind){
-        previewPosition=landmark.position.clone();
-        const ring=new T.Mesh(new T.RingGeometry(.37,.415,48),
-          new T.MeshBasicMaterial({color:0xffda72,side:T.DoubleSide,depthTest:false}));
-        ring.rotation.x=-Math.PI/2;
-        ring.position.copy(landmark.position);ring.position.y+=.012;
-        scenery.add(ring);
-      }
-      scenery.add(landmark);
-      occupied.push(footprint(bounds.clone().translate(position)));
+    const decorated=new Set(Object.values(placements).map(p=>p.code));
+    for(const marker of groupedLetters){
+      const code=marker.userData.region;
+      const center=anchors.get(code)!;
+      const at=decorated.has(code)?offsetAnchors.get(code)!:{x:center.x+(code===ownerCode ? .43 : 0),z:center.z};
+      letterAnchors.set(code,at);
+      marker.position.set(at.x,relief(at.x,at.z).y+.06,at.z);
+      localBounds.delete(marker);
     }
-    return fits?previewPosition:null;
+    if(selectedCode)select(selectedCode);
+    const occupied=letterFootprints();
+    if(homeFootprint)occupied.push(homeFootprint);
+    let target:T.Vector3|null=null, selectedSite:number|null=null;
+    let choices:number[]=[];
+    const entries=Object.entries(placements).sort(([a],[b])=>Number(Number(a)===previewKind)-Number(Number(b)===previewKind));
+    for(const [kind,{code,site,turn}] of entries){
+      const anchor=point(code);
+      if(!codes.has(code) || !anchor)continue;
+      const landmark=christmasLandmark(Number(kind));
+      landmark.rotation.y=.24+turn*Math.PI/2;
+      landmark.scale.setScalar(.65);
+      const bounds=new T.Box3().setFromObject(landmark);
+      const candidates=(sites.get(code)??[]).filter(({position})=>{
+        const candidate=footprint(bounds.clone().translate(position));
+        return occupied.every(obstacle=>clearance(candidate,obstacle)>=.035);
+      }).sort((a,b)=>Math.hypot(a.position.x-anchor.x,a.position.z-anchor.z)-Math.hypot(b.position.x-anchor.x,b.position.z-anchor.z));
+      const chosen=candidates.find(c=>c.id===site)??candidates[0];
+      if(!chosen){landmark.geometry.dispose();landmark.material.dispose();continue;}
+      if(Number(kind)===previewKind){
+        const visible=[candidates[0]];
+        for(const c of candidates){
+          if(visible.length>=3)break;
+          if(visible.every(v=>v.position.distanceTo(c.position)>.28))visible.push(c);
+        }
+        if(!visible.some(v=>v.id===chosen.id))visible[visible.length-1]=chosen;
+        choices=visible.map(c=>c.id);
+        selectedSite=chosen.id;
+        target=chosen.position.clone();
+        landmark.userData.preview=true;
+        for(const c of visible){
+          const ring=new T.Mesh(new T.RingGeometry(.105,.15,32),
+            new T.MeshBasicMaterial({color:c===chosen?0xffe49a:0xe6b24f,side:T.DoubleSide,depthTest:false}));
+          ring.userData.site=c.id;ring.rotation.x=-Math.PI/2;ring.renderOrder=2;
+          ring.position.copy(c.position);ring.position.y+=.015;scenery.add(ring);
+          const pad=new T.Mesh(new T.CircleGeometry(.15,32),new T.MeshBasicMaterial({
+            color:0xffdf90,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide
+          }));
+          pad.rotation.copy(ring.rotation);pad.position.copy(ring.position);pad.userData.site=c.id;scenery.add(pad);
+        }
+      }
+      landmark.position.copy(chosen.position);landmark.userData.landmark=code;
+      scenery.add(landmark);
+      occupied.push(footprint(bounds.clone().translate(chosen.position)));
+    }
+    return {target,selectedSite,choices};
   }
   const groupedLetters=group.children.filter(o=>o.userData.region);
   const expanded=new T.Group();
   group.add(expanded);
+  let selectedCode:string|null=null;
   function select(code:string|null){
+    selectedCode=code;
     // 받은 지역은 선택해도 풀밭 색을 유지하고 편지 오브젝트만 펼친다.
     selected.value=code && !codes.has(code) ? centers.findIndex(d=>d.code===code) : -1;
     for(const marker of group.children){
@@ -309,12 +371,20 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       const box=cameraBounds(mesh,camera);
       const obscures=letters.some(b=>box.max.z>b.min.z &&
         box.min.x<b.max.x && box.max.x>b.min.x && box.min.y<b.max.y && box.max.y>b.min.y);
-      mesh.material.transparent=obscures;
-      mesh.material.opacity=obscures?.24:1;
+      mesh.material.transparent=obscures || !!mesh.userData.preview;
+      mesh.material.opacity=obscures ? .24 : mesh.userData.preview ? .66 : 1;
       mesh.material.depthWrite=!obscures;
     }
   }
   const railway=postRailway((x,z)=>relief(x,z).y);
   group.add(railway.group);
-  return {group,animate:railway.animate,select,placeLandmarks,updateSightlines};
+  function animate(seconds:number){
+    railway.animate(seconds);
+    if(tree){
+      const dt=previousTime===null?0:Math.max(0,seconds-previousTime);
+      tree.scale.setScalar(T.MathUtils.damp(tree.scale.x,targetScale,5,dt));
+    }
+    previousTime=seconds;
+  }
+  return {group,animate,select,placeLandmarks,updateSightlines};
 }

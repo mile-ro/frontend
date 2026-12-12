@@ -7,7 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
 import { landmarkNames, landmarkKind, christmasLandmark } from "@/entities/christmas-map/landmark";
-import { createIsland } from "@/entities/christmas-map/island";
+import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import styles from "@/features/christmas-map/MapScene.module.css";
@@ -32,28 +32,45 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   data:z.infer<typeof schema>;mapId?:string;client:QueryClient;pending:boolean;failed:boolean;refresh:()=>void;
 }){
   const storageKey=mapId?"milemap:landmarks:v1:"+mapId:null;
-  const [placements,setPlacements]=useState<Record<string,string>>(()=>{
+  const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
+  const [collection,setCollection]=useState(()=>{
+    const district=z.string().regex(/^\d{5}$/);
+    const kind=z.string().regex(/^[0-3]$/);
+    const empty={placements:{} as Record<string,LandmarkPlacement>,grown:[] as string[]};
     try{
       const raw=storageKey?localStorage.getItem(storageKey):null;
-      return raw?z.record(z.string().regex(/^[0-3]$/),z.string().regex(/^\d{5}$/)).parse(JSON.parse(raw)):{};
-    }catch{return {};}
+      if(!raw)return empty;
+      const saved=JSON.parse(raw);
+      if(saved?.version===2)return z.object({
+        placements:z.record(kind,z.object({code:district,site:z.number().int().nonnegative().nullable(),turn:z.number().int().min(0).max(3)})),
+        grown:z.array(kind)
+      }).parse(saved);
+      const legacy=z.record(kind,district).parse(saved);
+      for(const [key,code] of Object.entries(legacy)){
+        if(regions.includes(code)){empty.placements[key]={code,site:null,turn:0};empty.grown.push(key);}
+      }
+    }catch{return empty;}
+    return empty;
   });
+  const {placements,grown}=collection;
   const [inventoryOpen,setInventoryOpen]=useState(false);
-  const [canFit,setCanFit]=useState(true);
+  const [options,setOptions]=useState<{selectedSite:number|null;choices:number[]}>({selectedSite:null,choices:[]});
+  const [site,setSite]=useState<number|null>(null);
+  const [turn,setTurn]=useState(0);
   const [editing,setEditing]=useState<number|null>(null);
   const [destination,setDestination]=useState(data.ownerSigunguCode);
   const [saveError,setSaveError]=useState(false);
-  const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
-  const destinations=[...new Set([data.ownerSigunguCode,...regions])];
+  const destinations=regions;
   const previewKind=data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
-  const placeOnMap=useRef<(values:Record<string,string>,kind:number|null)=>void>(()=>{});
+  const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number)=>void>(()=>{});
   function save(kind:number,code:string|null){
     if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
-    if(code && !canFit)return;
+    if(code && options.selectedSite===null)return;
     const next={...placements};
-    if(code)next[kind]=code;else delete next[kind];
-    setPlacements(next);setEditing(null);
-    try{if(storageKey)localStorage.setItem(storageKey,JSON.stringify(next));setSaveError(false);}
+    if(code)next[kind]={code,site:options.selectedSite,turn};else delete next[kind];
+    const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
+    setCollection(updated);setEditing(null);
+    try{if(storageKey)localStorage.setItem(storageKey,JSON.stringify({version:2,...updated}));setSaveError(false);}
     catch{setSaveError(true);}
   }
   const [start,setStart]=useState<number|null>(null);
@@ -91,16 +108,16 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     const refreshSightlines=()=>updateSightlines(camera);
     controls.addEventListener("change",refreshSightlines);
     let previewing=false;
-    placeOnMap.current=(values,kind)=>{
-      const target=placeLandmarks(values,kind);
-      setCanFit(kind===null || target!==null);
+    placeOnMap.current=(values,kind,growth)=>{
+      const {target,selectedSite,choices}=placeLandmarks(values,kind,growth);
+      setOptions({selectedSite,choices});
       if(target){
         controls.target.copy(target);controls.target.y+=.18;
         camera.position.copy(cameraHome).add(controls.target);camera.zoom=2.8;
       }else if(previewing){
         controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
       }
-      previewing=!!target;camera.updateProjectionMatrix();controls.update();refreshSightlines();
+      previewing=kind!==null;camera.updateProjectionMatrix();controls.update();refreshSightlines();
     };
     const markers=island.children.filter(child=>child.userData.home || child.userData.region);
     const container=labels.current!;
@@ -150,7 +167,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     }
     function cancel(){start=null;}
     function up(e:PointerEvent){
-      if(previewing || !start || start.id!==e.pointerId)return;
+      if(!start || start.id!==e.pointerId)return;
       start=null;
       const rect=canvas!.getBoundingClientRect();
       const ray=new THREE.Raycaster();
@@ -161,6 +178,11 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         }
         return true;
       });
+      if(previewing){
+        const spot=hits.find(({object})=>object.userData.site!==undefined);
+        if(spot)setSite(spot.object.userData.site);
+        return;
+      }
       const front=hits[0]?.object;
       const hit=front instanceof THREE.Mesh && front.userData.landmark && front.material.transparent
         ? hits.find(({object})=>object.userData.region || object.userData.pinIndex!==undefined)??hits[0]
@@ -210,7 +232,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       controls.update();island.position.y=.035*Math.sin(time*.001);renderer.render(scene,camera);
       const occupied:{x:number;y:number}[]=[];
       for(const {marker,tag} of (picked.tag.textContent?[picked,...tags]:tags)){
-        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker===picked.marker?.09:marker.userData.home?1.22:.65;v.project(camera);
+        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker===picked.marker?.09:marker.userData.home?1.22*marker.scale.y:.65;v.project(camera);
         const x=(1+v.x)*canvas.clientWidth/2,y=(1-v.y)*canvas.clientHeight/2;
         tag.hidden=occupied.some(p=>Math.abs(p.x-x)<75 && Math.abs(p.y-y)<22);
         if(!tag.hidden){tag.style.left=x+"px";tag.style.top=y+"px";occupied.push({x,y});}
@@ -224,12 +246,12 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   },[data,readable]);
   useEffect(()=>{
     const unlocked=new Set(data.pins.map(p=>landmarkKind(p.departureSigunguCode)));
-    const shown=Object.fromEntries(Object.entries(placements).filter(([kind])=>unlocked.has(Number(kind))));
-    if(previewKind!==null)shown[previewKind]=destination;
-    placeOnMap.current(shown,previewKind);
-  },[data,placements,previewKind,destination]);
+    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>unlocked.has(Number(kind)) && data.pins.some(pin=>pin.departureSigunguCode===p.code)));
+    if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
+    placeOnMap.current(shown,previewKind,grown.length);
+  },[data,placements,previewKind,destination,site,turn,grown]);
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
-    <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통</p></div></header>
+    <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통 · 내 트리 {grown.length+1}단계</p></div></header>
     {!mapId && <div className={styles.caption}>{pending?"마일맵 불러오는 중":failed?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
     {landmarkName && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)}>
       {landmarkName} · 전체 지도 보기
@@ -243,13 +265,14 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       <div ref={gallery} className={styles.gallery}>
         {landmarkNames.map((name,kind)=>{
           const unlocked=regions.some(code=>landmarkKind(code)===kind);
-          const placed=placements[kind];
+          const saved=placements[kind];
+          const placed=saved && regions.includes(saved.code)?saved:null;
           return <button key={name} aria-pressed={editing===kind} onClick={()=>{
-            setEditing(editing===kind?null:kind);setDestination(placed??data.ownerSigunguCode);
+            setEditing(editing===kind?null:kind);setDestination(placed?.code??regions[0]??"");setSite(placed?.site??null);setTurn(placed?.turn??0);
           }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img data-kind={kind} data-locked={!unlocked} alt="" width="40" height="40"/>
-            <span>{name}<small>{!unlocked?"잠김 · 해금 조건 보기":placed?"배치됨 · "+regionLabel(placed):"열림 · 미배치"}</small></span>
+            <span>{name}<small>{!unlocked?"잠김 · 해금 조건 보기":placed?"배치됨 · "+regionLabel(placed.code):"열림 · 미배치"}</small></span>
           </button>;
         })}
       </div>
@@ -264,11 +287,13 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
           </details>
         </div>
         {previewKind!==null && <>
-          <label>배치할 지역 <select value={destination} onChange={e=>setDestination(e.target.value)}>
+          <label>배치할 지역 <select value={destination} onChange={e=>{setDestination(e.target.value);setSite(null);}}>
             {destinations.map(code=><option key={code} value={code}>{regionLabel(code)}{code===data.ownerSigunguCode?" (내 지역)":""}</option>)}
           </select></label>
-          <p className={styles.previewHint} role="status">{canFit?"노란 원이 배치될 자리예요. 지도를 돌려 확인하세요.":"편지와 겹치지 않는 자리가 부족해요. 다른 지역을 골라 주세요."}</p>
-          <button className={styles.confirm} disabled={!canFit} onClick={()=>save(editing,destination)}>여기에 배치</button>
+          <p className={styles.previewHint} role="status">{options.choices.length?"금빛 자리를 고르고 방향을 맞춰 주세요.":"편지와 겹치지 않는 자리가 부족해요. 다른 지역을 골라 주세요."}</p>
+          {options.choices.map((id,i)=><button key={id} aria-pressed={options.selectedSite===id} onClick={()=>setSite(id)}>자리 {i+1}</button>)}
+          {options.choices.length>0 && <button onClick={()=>setTurn((turn+1)%4)}>회전 · {turn*90}°</button>}
+          <button className={styles.confirm} disabled={options.selectedSite===null} onClick={()=>save(editing,destination)}>여기에 배치</button>
           {placements[editing] && <button onClick={()=>save(editing,null)}>회수</button>}
         </>}
         <button onClick={()=>setEditing(null)}>{previewKind!==null?"취소":"닫기"}</button>
