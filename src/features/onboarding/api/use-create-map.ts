@@ -9,7 +9,7 @@ import { queryKeys } from "@/shared/query/keys";
 type Input = { name: string; sigunguCode: string };
 
 /**
- * A07 「마일맵 만들기」: 이름 + 시군구 코드로 마일맵을 만들어요.
+ * A07 「마일섬 만들기」: 이름 + 시군구 코드로 마일섬을 만들어요.
  * - 세션 없이 /start 로 바로 들어온 사람(401 NO_SESSION)은 세션을 만들고 한 번만 다시 보내요
  * - 응답의 관리 링크 원본은 쿼리 캐시(메모리)에만 둬요. C00 시트(/map?new=1)가 꺼내 저장하게 해요
  */
@@ -37,8 +37,8 @@ export function useCreateMap() {
 export function createMapErrorMessage(e: unknown) {
   if (e instanceof ApiError) {
     if (e.code === "INVALID_LOCATION") return "지역을 다시 골라 주세요";
-    if (e.code === "SEASON_CLOSED") return "마일맵은 12월에만 만들 수 있어요";
+    if (e.code === "SEASON_CLOSED") return "마일섬은 12월에만 만들 수 있어요";
     if (e.status === 400) return "이름을 다시 확인해 주세요";
   }
-  return "마일맵을 만들지 못했어요. 다시 눌러 주세요";
+  return "마일섬을 만들지 못했어요. 다시 눌러 주세요";
 }

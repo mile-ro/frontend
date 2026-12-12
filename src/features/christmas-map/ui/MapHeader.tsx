@@ -11,8 +11,8 @@ export function MapHeader({ name, letterCount, countdown, onMenu }: {
 }) {
   return (
     <header className={styles.header}>
-      {onMenu && <button type="button" className={styles.my} onClick={onMenu} aria-label="내 마일맵 메뉴"><Icon name="user" size={20} /></button>}
-      <h1 className={styles.name}>{onMenu && <Icon name="pin" size={24} className={styles.pin} />}{name}의 마일맵</h1>
+      {onMenu && <button type="button" className={styles.my} onClick={onMenu} aria-label="내 마일섬 메뉴"><Icon name="user" size={20} /></button>}
+      <h1 className={styles.name}>{onMenu && <Icon name="pin" size={24} className={styles.pin} />}{name}의 마일섬</h1>
       <p className={styles.count}>편지 {letterCount}통</p>
       {countdown && <Countdown value={countdown} plain label={onMenu ? "크리스마스 오픈까지" : undefined} />}
     </header>

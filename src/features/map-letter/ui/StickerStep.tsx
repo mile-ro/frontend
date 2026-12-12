@@ -7,13 +7,13 @@ import styles from "./StickerStep.module.css";
 export type StickerState =
   | { kind: "tap"; photoUrl: string; ready: boolean } // 주인공을 한 번 눌러 고르기. ready = 사진을 다 읽었는지
   | { kind: "making"; photoUrl: string } // S02 배경 지우는 중
-  | { kind: "done"; options: string[]; picked: number } // S03 성공 (A03-b). 누른 곳을 감싸는 크기별 후보 중 하나
+  | { kind: "done"; options: string[]; picked: number; canRetap: boolean } // S03 성공 (A03-b). 누른 곳을 감싸는 크기별 후보 중 하나
   | { kind: "failed" }; // S03-f 주인공을 못 찾음
 
 export const STICKER_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 
 /**
- * A03-b 내 사진 → 누끼 스티커 (Figma S02 · S03 · S03-f). 화면만 그려요. 만들기 · 올리기는 app/c/[mapId]/write 에서 해요.
+ * B3 사진 커스텀: 내 사진 → 누끼 스티커 (Figma 3293:50845 · S02 · S03-f). 이 스티커가 마지막 편지지(커스텀 사진)에 올라가요. 화면만 그려요. 만들기 · 올리기는 app/c/[mapId]/write 에서 해요.
  * - S03 의 버튼은 MVP 에 꾸미기가 없어서 「꾸미러 가기」 대신 A03-b 의 「이 스티커에 담기」예요
  * - 사진에 물건이 여럿이면 무엇을 딸지 모델이 알 수 없어서, 주인공을 한 번 누르게 해요(애플 「피사체 들어 올리기」와 같은 방식).
  *   누른 곳을 감싸는 후보(부분 · 물체 · 더 넓게)를 보여 주고 고르게 해요
@@ -53,6 +53,7 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
   if (state.kind === "failed") {
     return (
       <ScreenLayout
+      backdrop="paper-dots"
         top={<TopBar onBack={onBack} />}
         title={<ScreenTitle center sub={"배경과 물건이 잘 구분되는 사진으로\n다시 골라 주세요"}>물건을 찾지 못했어요</ScreenTitle>}
         cta={
@@ -80,6 +81,7 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
 
   return (
     <ScreenLayout
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub="흰 테두리를 둘러 붙였어요">스티커 완성</ScreenTitle>}
       cta={
@@ -106,7 +108,7 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
           ))}
         </ul>
       )}
-      <Button variant="text" onClick={onRetap} disabled={saving}>다른 곳 누르기</Button>
+      {state.canRetap && <Button variant="text" onClick={onRetap} disabled={saving}>다른 곳 누르기</Button>}
     </ScreenLayout>
   );
 }
@@ -153,6 +155,7 @@ function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; o
   }, []);
   return (
     <ScreenLayout
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub={slow ? "오래 걸리면 기본 스티커로 해도 괜찮아요" : "보통 2~3초면 끝나요"}>배경을 지우고 있어요</ScreenTitle>}
       cta={

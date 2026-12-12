@@ -14,9 +14,9 @@ import { ApiError } from "@/shared/api/http";
 type Step = "name" | "location";
 
 /**
- * /start = A02 내 이름 → A07 내 위치 → 마일맵 만들기 → /map?new=1 (C00 관리 링크 저장 시트)
+ * /start = A02 내 이름 → A07 내 위치 → 마일섬 만들기 → /map?new=1 (C00 관리 링크 저장 시트)
  * 단계 · 이름 · 고른 지역은 이 컴포넌트 상태예요(저장 전 입력). 뒤로 가도 그대로 남아요.
- * 이미 마일맵이 있는 사람은 /map 으로 보내요(마일맵 두 개 방지). 401(처음 온 사람)이나 오류면 그대로 머물러요.
+ * 이미 마일섬이 있는 사람은 /map 으로 보내요(마일섬 두 개 방지). 401(처음 온 사람)이나 오류면 그대로 머물러요.
  */
 export function StartFlow() {
   const router = useRouter();
@@ -29,8 +29,13 @@ export function StartFlow() {
   const [code, setCode] = useState<string | null>(null);
 
   const hasMap = Boolean(me.data?.milemapId);
+  // 만든 뒤 /map 으로 갔다가 뒤로 가기로 돌아온 경우. cacheComponents 라 이 화면은 숨겨졌다 다시 보일 뿐이라
+  // create.isSuccess 가 그대로 true 고 busy 도 잠겨 있어서, 「마일섬 만들기」가 반응 없이 멈춰요. 숨겨질 때 표시해 두고 다시 보이면 /map 으로
+  const leftAfterCreate = useRef(false);
+  useEffect(() => () => { if (create.isSuccess) leftAfterCreate.current = true; }, [create.isSuccess]);
   useEffect(() => {
-    if (hasMap && !create.isSuccess) router.replace("/map");
+    // 만든 직후(아직 이 화면)엔 /map?new=1 로 가는 중이라 /map 으로 덮지 않아요
+    if (hasMap && (!create.isSuccess || leftAfterCreate.current)) router.replace("/map");
   }, [hasMap, create.isSuccess, router]);
 
   // 단계마다 history 한 칸: 안드로이드 뒤로 키가 A07 에서 A02 로 돌아오게 해요

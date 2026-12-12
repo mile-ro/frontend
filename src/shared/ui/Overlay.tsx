@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useBackToClose } from "@/shared/lib/back-to-close";
 import styles from "./Overlay.module.css";
 import { cx } from "./cx";
 
@@ -74,6 +75,7 @@ export function SheetActions({ stack, children }: { stack?: boolean; children: R
  */
 export function BottomSheet({ open, onClose, dim = true, label, children, className }: OverlayProps & { dim?: boolean; label: string }) {
   useEscape(open, onClose);
+  useBackToClose(open && dim, onClose); // 딤 없는 시트(C01 방문자)는 늘 떠 있는 화면이라 뒤로 가기를 막지 않아요
   const closeFromDim = useGuardedClose(open, onClose);
   const panel = useRef<HTMLElement>(null);
   const dimRef = useRef<HTMLDivElement>(null);
@@ -93,6 +95,7 @@ export function BottomSheet({ open, onClose, dim = true, label, children, classN
 /** 센터 모달. 되돌릴 수 없는 확인과 안내에만 (폭 311 · 모서리 20). art 는 제목 위 그림 자리(A4 · A5 · A8) */
 export function Dialog({ open, onClose, title, description, art, children, className }: OverlayProps & { title: ReactNode; description?: ReactNode; art?: ReactNode }) {
   useEscape(open, onClose);
+  useBackToClose(open, onClose);
   const id = useId();
   const closeFromDim = useGuardedClose(open, onClose);
   const panel = useRef<HTMLElement>(null);

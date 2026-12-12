@@ -13,7 +13,7 @@ const sealSchema = z.object({ shareUrl: z.string().nullable() });
 /**
  * A08 봉인하기 (POST /api/letters/{id}/seal). 딱 한 번 보내고, 봉인하면 고칠 수 없어요.
  * 이미 봉인된 편지(409 ALREADY_SEALED)는 앞서 보낸 요청이 성공한 것이라 성공으로 봐요.
- * 성공하면 초안 캐시도 SEALED 로 바꾸고, 마일맵을 다시 받게 해요(30초 안에 C01 로 가도 편지 수가 맞게).
+ * 성공하면 초안 캐시도 SEALED 로 바꾸고, 마일섬을 다시 받게 해요(30초 안에 C01 로 가도 편지 수가 맞게).
  */
 export function useSealLetter(milemapId: string) {
   const qc = useQueryClient();

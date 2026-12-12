@@ -1,31 +1,16 @@
-/* Figma v3.3 C06 (3293:51285) 편지지. C02 편지지와 같은 모양이지만 feature 끼리 import 못 해서 따로 둬요 */
+/* C2 편지 보기 (Figma C2). 편지지 모양은 entities/letter/ui/LetterSheet (B5 편지 쓰기와 같아요). 여기는 보기에만 있는 것 */
 
-/* 편지지 315 · 1.5도 기울기 · 모서리 4 · 위 캔디 스트라이프 6 · 안쪽 좌우 22 (C02 편지지와 같은 모양) */
-.paper {
-  display: flex; flex-direction: column; width: 315px; max-width: 100%; margin: 0 auto; overflow: hidden; border-radius: 4px;
-  padding-bottom: 22px; transform: rotate(1.5deg);
-  background: var(--paper); box-shadow: var(--shadow-glass-strong); color: var(--letter-ink);
-}
-.stripe { height: 6px; background: repeating-linear-gradient(135deg, var(--red) 0 5px, var(--paper) 5px 10px); }
-.inner { display: flex; flex-direction: column; gap: 14px; padding: 32px 22px 0; }
+/* 편지지 폭 333 (Figma 편지지-v2 한 장), 좁은 화면에서는 화면 폭에 맞춰요 */
+.frame { width: 333px; max-width: 100%; margin: 0 auto; }
 
-.head { display: flex; flex-direction: column; gap: 4px; }
-.to { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; }
-.from { font-size: 12px; line-height: 17px; color: var(--letter-sub); }
+/* 본문은 비어 있어도 몇 줄 자리를 둬요 (쓰기 화면 textarea 와 같은 높이) */
+.body { min-height: 112px; }
 
-/* 본문: 줄 간격 28, 줄은 각 줄 25px 아래 (Figma Rule). 세 줄은 늘 깔아요 */
-.body {
-  min-height: 84px; white-space: pre-wrap; overflow-wrap: anywhere;
-  background: repeating-linear-gradient(to bottom, transparent 0 25px, var(--paper-line) 25px 26px, transparent 26px 28px);
-  font-size: 16px; line-height: 28px; letter-spacing: -0.003em;
-}
-
-/* 사진 16:9 (모서리 3). 위치 · 확대는 C02 에서 정한 그대로 */
-.photo { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 3px; background: var(--paper-line); }
+/* 사진 16:9 (모서리 12). 위치 · 확대는 쓸 때 정한 그대로 */
+.photo { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
 .photo img { display: block; }
 
-.sender { align-self: flex-end; font-size: 16px; font-weight: 500; line-height: 24px; letter-spacing: -0.005em; }
-
 /* 여는 중 · 못 열었을 때 (편지지 안) */
-.state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 0 26px; font-size: 14px; line-height: 21px; color: var(--letter-sub); text-align: center; }
-.retry { padding: 6px 12px; border-radius: var(--r-chip); background: var(--paper-line); color: var(--letter-ink); font-size: 14px; line-height: 21px; }
+/* 글자는 손글씨(letterText.letter). 본문 자리(112)만큼 높이를 둬서 열린 뒤에 편지지가 덜 출렁여요 */
+.state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 112px; color: var(--letter-sub); text-align: center; }
+.retry { padding: 6px 12px; font-family: var(--font-letter); border-radius: var(--r-chip); background: var(--fill); color: var(--letter-ink); font-size: 14px; line-height: 21px; }

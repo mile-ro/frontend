@@ -38,7 +38,7 @@
 
 ## 화면 녹화
 
-[사진 6장으로 스티커 만들기 (MP4, 약 36초)](results/sticker-demo.mp4)
+[사진 6장으로 스티커 만들기 (MP4, 약 41초)](results/sticker-demo.mp4)
 
 목업 서버에서 데스크톱 Chromium을 모바일 화면 크기(390×844)로 설정하고 실제 MobileSAM 모델로 테스트했어요. 사진을 읽는 대기 시간은 일부 잘라냈어요.
 

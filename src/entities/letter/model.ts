@@ -43,7 +43,7 @@ export type Letter = z.infer<typeof letterSchema>;
  */
 export const openedLetterSchema = z.object({
   senderNickname: z.string(),
-  recipientName: z.string(), // 마일맵 주인 이름
+  recipientName: z.string(), // 마일섬 주인 이름
   envelopeDesign: z.string().nullable(),
   envelopeImageUrl: z.string().nullable(),
   content: z.string().nullable(),

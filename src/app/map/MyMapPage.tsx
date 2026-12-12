@@ -23,13 +23,14 @@ import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
 import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui/ManageLinkSheet";
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
+import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
 import { hasSeen, markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 /**
- * /map = 내 마일맵(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
+ * /map = 내 마일섬(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
  * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
  *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 A4 온보딩 → 「시작하기」 → A5 관리 링크 카드, 복사하면 A5-c 토스트
@@ -40,7 +41,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - 「편지 받기」: 스토리에 올리기 시트(A6-s)
  * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
  * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요
- * - 세션 · 마일맵이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일맵을 찾았어요」
+ * - 세션 · 마일섬이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일섬을 찾았어요」
  */
 export function MyMapPage() {
   const router = useRouter();
@@ -54,8 +55,10 @@ export function MyMapPage() {
   const [arrivalClosed, setArrivalClosed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [rereadIds, setRereadIds] = useState<number[] | null>(null); // 지도에서 다시 볼 편지들
+  const [rereadStart, setRereadStart] = useState<number | null>(null); // 지도에서 다시 볼 편지 (받은 편지 목록에서 몇 번째부터)
+  const [focusId, setFocusId] = useState<number | null>(null); // 지금 보는 편지 → 지도가 그 핀으로
   const [renewOpen, setRenewOpen] = useState(false);
+  useBackToClose(rereadStart !== null, () => { setRereadStart(null); setFocusId(null); }); // 지도 위 편지 팝업
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
   const recoveredShown = useRef(false);
@@ -76,8 +79,11 @@ export function MyMapPage() {
   );
 
   const lostOriginal = useRef(false);
+  // 시트를 닫아서 원본을 지운 거예요(잃은 게 아니에요). closeSheet 가 ?new=1 을 지우는 건 시트의 history 칸을 걷은 뒤라,
+  // 그 사이 잠깐 isNew 가 true 인 채로 manageUrl 이 비어요
+  const sheetClosed = useRef(false);
   useEffect(() => {
-    if (isNew && !manageUrl) {
+    if (isNew && !manageUrl && !sheetClosed.current) {
       lostOriginal.current = true; // 새로고침 등으로 원본이 사라졌어요. 서버엔 해시만 있어 되돌릴 수 없어요
       router.replace("/map");
     }
@@ -90,7 +96,7 @@ export function MyMapPage() {
   useEffect(() => { // C10: 관리 링크로 열고 넘어왔어요. 지도가 뜬 뒤 한 번만 알려요
     if (!recovered || !map.data || toOpen || recoveredShown.current) return; // toOpen 이면 /map/open 이 대신 알려요
     recoveredShown.current = true;
-    show("내 마일맵을 찾았어요", { done: true });
+    show("내 마일섬을 찾았어요", { done: true });
     router.replace("/map");
   }, [recovered, map.data, toOpen, show, router]);
   useEffect(() => {
@@ -99,19 +105,22 @@ export function MyMapPage() {
 
   const closeSheet = (saved?: ManageLinkSaved) => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
+    sheetClosed.current = true;
     setManageUrl(null);
-    router.replace("/map"); // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요
+    // 새로고침해도 시트가 다시 안 뜨게 ?new=1 을 지워요. 시트의 history 칸을 걷은 뒤 그 아래 칸 주소를 바꿔요.
+    // state 를 null 로 넘겨야 Next 가 자기 내부 상태를 복사하고 주소(useSearchParams)도 따라가요. __NA 가 든 state 를 넘기면 Next 가 무시해요
+    afterOverlayClose(() => window.history.replaceState(null, "", "/map"));
     if (saved === "copied") {
       track("manage_link_copy", { method: "copy" });
       show("관리용 링크를 복사했어요", { done: true });
     }
   };
 
-  // C09: 세션이 없거나(401) 마일맵이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
+  // C09: 세션이 없거나(401) 마일섬이 없는 사람, 또는 쿠키를 잃어 isOwner=false 로 내려온 주인. 관리 링크를 붙여넣어 열어요
   if ((me.isSuccess && !me.data?.milemapId) || (map.data && !map.data.isOwner)) {
     return (
       <ManageLinkEntry
-        title={"이 기기엔\n마일맵이 없어요"}
+        title={"이 기기엔\n마일섬이 없어요"}
         sub="관리 링크로 열어 주세요"
         hint="카톡 나와의 채팅을 찾아봐요"
         onOpen={(token) => open.mutate(token, {
@@ -128,12 +137,14 @@ export function MyMapPage() {
       />
     );
   }
-  if (me.error || map.error) { // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요
+  // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요.
+  // 이미 받은 마일섬이 있으면 재조회(스티커 새 주소 받기 등)가 실패해도 보던 화면을 지켜요
+  if (me.error || (map.error && !map.data)) {
     const retry = () => (me.error ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="map"
-        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"마일섬을\n불러오지 못했어요"}</ScreenTitle>}
         cta={<Button onClick={retry}>다시 불러오기</Button>}
       />
     );
@@ -188,10 +199,12 @@ export function MyMapPage() {
     markSeen(seenKeys.seasonEnd(milemapId));
     setSeasonEndClosed(true);
   };
+  const received = pins.flatMap((p) => (p.letterId === null ? [] : [{ ...p, letterId: p.letterId }])); // 주인일 때만 letterId 가 와요
   const openLetters = (picked: MapPin[]) => {
-    const ids = picked.flatMap((p) => (p.letterId === null ? [] : [p.letterId])); // 주인일 때만 letterId 가 와요
-    if (ids.length > 0) setRereadIds(ids);
+    const at = received.findIndex((p) => p.letterId === picked[0]?.letterId);
+    if (at >= 0) setRereadStart(at);
   };
+  const closeReread = () => { setRereadStart(null); setFocusId(null); };
   const creating = isNew && manageUrl !== null;
   // A8: 다른 카드 · 시트 · 토스트를 띄울 일이 없을 때만. 팝업 하나만 보여 줘요
   const arrival = status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
@@ -211,6 +224,8 @@ export function MyMapPage() {
           pins={pins}
           homeCode={ownerSigunguCode}
           onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
+          focusLetterId={focusId}
+          focusTop={190}
         />
       }
       onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
@@ -231,12 +246,15 @@ export function MyMapPage() {
         }}
       />
       {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
-      {rereadIds && (
+      {rereadStart !== null && (
         <LetterPopup
-          letterIds={rereadIds}
-          onClose={() => setRereadIds(null)}
+          letters={received}
+          start={rereadStart}
+          onFocus={setFocusId}
+          onClose={closeReread}
+          onPreviewExpired={refreshMaps}
           onSessionLost={() => { // 쿠키가 사라졌어요 → C09
-            setRereadIds(null);
+            closeReread();
             void qc.invalidateQueries({ queryKey: queryKeys.me });
           }}
         />

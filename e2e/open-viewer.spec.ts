@@ -53,7 +53,7 @@ test("12b. 마지막 편지 안내 · 다 읽기 · 마지막 다음 대기 중 
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("ArrowRight"); // 받는 중에 또 눌러도 무시
   await page.keyboard.press("ArrowLeft"); // 이전으로도 안 가요
-  await expect(page.getByRole("heading", { name: new RegExp(`${total}통,\\s*다 읽었어요`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /메리 크리스마스!\s*도착한 편지를 다 읽었어요/ })).toBeVisible();
   expect(await calls(page, MAP) - before).toBe(1);
 });
 
@@ -66,7 +66,7 @@ test("12c. 마지막 다음을 받다 실패하면 토스트, 다시 누르면 �
   await expect(page.getByText("확인하지 못했어요. 다시 눌러 주세요")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", String(total)); // 뷰어에 남아요
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("heading", { name: new RegExp(`${total}통,\\s*다 읽었어요`) })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /메리 크리스마스!\s*도착한 편지를 다 읽었어요/ })).toBeVisible();
 });
 
 test("13c. 개봉 편지는 4분 안에는 다시 열지 않고, 지나면 다시 받아요 (가짜 시계)", async ({ page }) => {

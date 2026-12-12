@@ -1,6 +1,6 @@
 # 마일로 frontend
 
-크리스마스에 한꺼번에 열리는 친구들의 편지, 마일로의 웹 화면입니다. MVP는 크리스마스 1:N 마일맵만 다룹니다. (조직: pr-obably-fine, 영역 접두어 `FE`)
+크리스마스에 한꺼번에 열리는 친구들의 편지, 마일로의 웹 화면입니다. MVP는 크리스마스 1:N 마일섬만 다룹니다. (조직: pr-obably-fine, 영역 접두어 `FE`)
 
 - 구조와 설계 이유, 확정이 필요한 것: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - 이 레포 규칙과 용어: [CLAUDE.md](CLAUDE.md)

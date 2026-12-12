@@ -2,25 +2,30 @@
 
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { LETTER_MAX_LENGTH } from "@/entities/letter/model";
-import { Button, Icon, ScreenLayout, TopBar } from "@/shared/ui";
+import { LetterSheet, letterText } from "@/entities/letter/ui/LetterSheet";
+import type { EnvelopeChoice } from "@/seasons/christmas/objects";
+import { Button, RemoteImage, ScreenLayout, TopBar } from "@/shared/ui";
 import type { SaveStatus } from "../lib/save-status";
 import styles from "./LetterComposeStep.module.css";
 
 /**
- * C02 편지 쓰기 (Figma v3.3 3293:50709). 편지지 한 장: To. 주인 → 본문(줄 노트) → 사진 칸 → From. 닉네임 · 다시 뽑기.
- * 화면만 그려요. 초안 · 자동 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
- * - 닉네임은 서버가 준 이름 그대로 (풀 25개에서 무작위, 번호 없음)
+ * B5 편지 쓰기 (Figma 3434:16903 · 편지지-v2 3454:20945). 앞 단계에서 고른 오브제의 편지지가 자동으로 나와요.
+ * 편지지 한 장: 오브제 그림 → 출발 지역 → To. 주인 → 본문 → 글자 수 → 사진 칸 → From. 닉네임.
+ * - paper: 오브제 code 또는 PHOTO(내 사진 스티커 편지지). 테두리 색은 theme.css --letter-frame-*
+ * - 화면만 그려요. 초안 · 자동 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  * - 사진 칸은 photo 슬롯으로 받아요 (LetterPhoto)
  */
 export function LetterComposeStep({
-  to, nickname, content, onContentChange, onReroll, rerolling, photo, notice, onBack, onDone, doneBlocked, saveStatus, onRetrySave, toast,
+  to, nickname, paper, art, onArtExpired, region, content, onContentChange, photo, notice, onBack, onDone, doneBlocked, saveStatus, onRetrySave, toast,
 }: {
   to: string;
   nickname: string;
+  paper: EnvelopeChoice;
+  art: string; // 편지지 위 오브제 · 스티커 그림
+  onArtExpired?: () => void;
+  region: string | null; // 출발 지역 이름 ("서울 마포구")
   content: string;
   onContentChange: (content: string) => void;
-  onReroll: () => void;
-  rerolling: boolean;
   photo: ReactNode;
   notice?: ReactNode;
   onBack: () => void;
@@ -40,7 +45,7 @@ export function LetterComposeStep({
 
   return (
     <ScreenLayout
-      background={<div className={styles.glow} />}
+      backdrop="paper-dots"
       top={<TopBar onBack={onBack} title={`${to}에게`} />}
       cta={
         <>
@@ -49,35 +54,23 @@ export function LetterComposeStep({
         </>
       }
     >
-      <article className={styles.paper}>
-        <div className={styles.stripe} aria-hidden />
-        <div className={styles.inner}>
-          <header>
-            <p className={styles.to}>To. {to}</p>
-            <p className={styles.opens}>12.25에 열려요</p>
-          </header>
-          <textarea
-            aria-label={`${to}에게 쓸 편지`}
-            ref={area}
-            className={styles.body}
-            value={content}
-            onChange={(e) => onContentChange(e.target.value)}
-            maxLength={LETTER_MAX_LENGTH}
-            rows={5}
-            placeholder={`${to}에게 하고 싶은 말을 적어 주세요`}
-          />
-          {photo}
-          <footer className={styles.from}>
-            <p className={styles.nickname}>From. {nickname}</p>
-            <button type="button" className={styles.reroll} onClick={onReroll} aria-busy={rerolling || undefined}>
-              <Icon name="shuffle" size={14} />
-              다시 뽑기
-            </button>
-          </footer>
-        </div>
-      </article>
-      <div className={styles.meta}>
+      <LetterSheet paper={paper} region={region} art={<RemoteImage src={art} alt="" draggable={false} onExpired={onArtExpired} />}>
+        <p className={`${letterText.letter} ${letterText.to}`}>To. {to}</p>
+        <textarea
+          aria-label={`${to}에게 쓸 편지`}
+          ref={area}
+          className={`${letterText.letter} ${styles.body}`}
+          value={content}
+          onChange={(e) => onContentChange(e.target.value)}
+          maxLength={LETTER_MAX_LENGTH}
+          rows={4}
+          placeholder={`${to}에게 하고 싶은 말을 적어 주세요`}
+        />
         <p className={styles.count} aria-live="polite">{content.length} / {LETTER_MAX_LENGTH}</p>
+        {photo}
+        <p className={`${letterText.letter} ${letterText.from}`}>From. {nickname}</p>
+      </LetterSheet>
+      <div className={styles.meta}>
         <p className={styles.save} data-status={saveStatus} role="status">
           {saveStatus === "saving" && "저장 중…"}
           {saveStatus === "saved" && "저장됨"}

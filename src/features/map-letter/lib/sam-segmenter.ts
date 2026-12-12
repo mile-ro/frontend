@@ -98,10 +98,3 @@ export async function candidatesAt(embedding: PhotoEmbedding, x: number, y: numb
   }
   return { masks, scores: [scores[1], scores[2], scores[3]] };
 }
-
-/** A03 에 들어오면 미리 받아 둬요(엔진 + 모델 약 34MB). 데이터 절약 모드 · 실패는 조용히 넘기고, 진짜 만들 때 다시 시도해요 */
-export function preloadSegmenter() {
-  const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-  if (conn?.saveData) return;
-  getEngine().catch(() => {});
-}

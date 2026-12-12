@@ -1,0 +1,32 @@
+/* 화면 맨 위 레이어(눈과 같은 높이). 터치는 아래로 통과 */
+.fireworks { position: absolute; inset: 0; z-index: 30; overflow: hidden; pointer-events: none; }
+.burst { position: absolute; width: 0; height: 0; }
+
+/* 터지는 순간 가운데가 잠깐 밝아져요 */
+.flash {
+  position: absolute; left: -22px; top: -22px; width: 44px; height: 44px; border-radius: 50%;
+  background: radial-gradient(circle, var(--on-dark) 0%, rgba(255, 255, 255, 0) 70%);
+  opacity: 0; animation: flash 420ms ease-out var(--delay) both;
+}
+
+/* 불꽃: 가운데에서 바깥으로 퍼지다가 조금 떨어지며 사라져요 */
+.spark {
+  position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--c); box-shadow: 0 0 10px var(--c), 0 0 2px var(--c);
+  opacity: 0; animation: spark 1300ms cubic-bezier(0.12, 0.75, 0.3, 1) var(--delay) both;
+}
+
+@keyframes flash {
+  0% { opacity: 0; transform: scale(0.4); }
+  30% { opacity: 0.9; }
+  100% { opacity: 0; transform: scale(1.6); }
+}
+@keyframes spark {
+  0% { opacity: 1; transform: translate(0, 0) scale(1.2); }
+  65% { opacity: 1; transform: translate(var(--x), var(--y)) scale(0.9); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30px)) scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fireworks { display: none; }
+}

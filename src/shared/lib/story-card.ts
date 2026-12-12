@@ -80,7 +80,7 @@ export const STORY_SITE_LABEL = "milero.kr";
 export type ArrivalCard = { count: number; name: string; imageSrc: string };
 
 /**
- * C06-s 「편지 N통 · ○○의 마일맵에 도착했어요」 카드 (Figma v3.3 3293:51389).
+ * C06-s 「편지 N통 · ○○의 마일섬에 도착했어요」 카드 (Figma v3.3 3293:51389).
  * Figma 카드 216×384 를 그대로 5배(1080×1920)로 그려요. 편지 내용은 넣지 않아요
  */
 export async function drawArrivalCard(card: ArrivalCard, themeEl: Element): Promise<Blob> {
@@ -123,7 +123,7 @@ export async function drawArrivalCard(card: ArrivalCard, themeEl: Element): Prom
   };
   text("Merry Christmas", 26, 13, 18, 500, v("--lamp"), -0.2);
   text(`편지 ${card.count}통`, 262, 26, 35, 600, v("--on-dark"), -0.52);
-  text(`${card.name}의 마일맵에 도착했어요`, 300, 14, 21, 400, v("--on-dark-sub"), -0.042);
+  text(`${card.name}의 마일섬에 도착했어요`, 300, 14, 21, 400, v("--on-dark-sub"), -0.042);
   text(STORY_SITE_LABEL, 350, 12, 17, 400, v("--on-dark-faint"));
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob 실패"))), "image/png"));

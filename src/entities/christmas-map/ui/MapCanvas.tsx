@@ -17,8 +17,9 @@ const MAX_ZOOM = 13; // 길 · 건물을 안 그려서 더 들어가도 볼 게 
 const MIN_ZOOM = 5.5; // 가장 멀리 봐도 우리나라까지
 /** 지도를 끌어도 우리나라 밖으로 안 나가요 (제주 · 울릉도 · 독도 포함) [서남, 동북] */
 const KOREA: [[number, number], [number, number]] = [[123.5, 32.5], [132.5, 39.2]];
-const START_ZOOM = 10.5; // 처음엔 마일맵 위치의 시(市) 하나가 화면에 들어오게
+const START_ZOOM = 10.5; // 처음엔 마일섬 위치의 시(市) 하나가 화면에 들어오게
 const CLUSTER_MAX_ZOOM = 12; // 이보다 더 확대하면 묶음이 다 풀려요 (같은 구 편지도 흩어 둬서 MAX_ZOOM 에서 안 겹쳐요)
+const PADDING = { top: 200, bottom: 120 }; // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일섬 위치
 const SEOUL: [number, number] = [126.978, 37.5665];
 
 type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: MapPin; more: number; clusterId?: number };
@@ -26,18 +27,21 @@ type Item = { key: string; x: number; y: number; lngLat: [number, number]; pin: 
 /**
  * 크리스마스 밤 지도 (MapLibre GL). 주인 C03 · 친구 C01 이 같이 써요.
  * 엔진을 바꿀 때는 이 파일만 바꿔요 (docs/ARCHITECTURE.md §5-6).
- * - 처음 화면: 마일맵 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
- * - homeMarker: 마일맵 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
+ * - 처음 화면: 마일섬 위치를 가운데에 두고 시 단위 줌(START_ZOOM)으로 고정
+ * - homeMarker: 마일섬 위치에 띄울 것 (편지 0통일 때 시작하기 편지 등)
  * - 핀: 출발 시군구 가운데. 같은 구에서 온 편지는 가운데 둘레에 흩어 둬요(lib/pins).
  *   중심끼리 110px 보다 가까우면 묶고(클러스터, 마커가 이름표까지 약 105px 라서 그보다 넓게), 묶음을 누르면 확대해요
  * - 마커는 HTML(React)로 그려서 CSS 토큰을 그대로 써요. 지도는 MapLibre, 마커 위치만 지도에서 받아요
  *   마커 층은 MapLibre 캔버스 칸(getCanvasContainer) 안에 넣어서, 핀 위에서 휠 · 드래그 · 두 손가락 확대를 해도 지도가 받아요
  *   (MapLibre 기본 마커와 같은 방식). 끌다가 놓은 건 누른 걸로 치지 않아요
  * - maplibre-gl 은 이 화면에서만 불러와요 (dynamic import)
+ * - focusLetterId: 그 편지의 핀을 가운데(focusTop 이 있으면 그 높이)에 두고 묶음이 풀리는 줌까지 확대해요
  * - onPinClick: 주어지면 낱개 핀을 누를 수 있어요 (개봉 뒤 주인 지도에서 편지 다시 보기). 누른 편지 하나를 넘겨요
  */
-export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
+export function MapCanvas({ pins, homeCode, homeMarker, onPinClick, focusLetterId, focusTop }: {
   pins: MapPin[]; homeCode: string; homeMarker?: ReactNode; onPinClick?: (pins: MapPin[]) => void;
+  focusLetterId?: number | null; // 이 편지의 핀으로 지도를 옮겨 확대해요 (편지를 돌려 볼 때)
+  focusTop?: number; // 핀을 화면 위에서 몇 px 자리에 둘지 (팝업에 안 가리게). 없으면 지도 가운데
 }) {
   const box = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -103,7 +107,7 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
         return;
       }
       map.touchZoomRotate.disableRotation();
-      map.setPadding({ top: 200, bottom: 120, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일맵 위치
+      map.setPadding({ ...PADDING, left: 0, right: 0 }); // 위 헤더 · 아래 버튼을 뺀 자리의 가운데에 마일섬 위치
       mapRef.current = map;
       setLayer(map.getCanvasContainer());
 
@@ -137,6 +141,19 @@ export function MapCanvas({ pins, homeCode, homeMarker, onPinClick }: {
       setLayer(null);
     };
   }, [homeLng, homeLat, attempt]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || focusLetterId == null || failed) return;
+    const idx = pins.findIndex((p) => p.letterId === focusLetterId);
+    const at = pinFeatures(pins, [homeLng, homeLat]).features[idx]?.geometry.coordinates;
+    if (!at) return;
+    const height = map.getContainer().clientHeight;
+    const padded = PADDING.top + (height - PADDING.top - PADDING.bottom) / 2; // 가운데로 둔 핀이 실제로 서는 높이
+    map.easeTo({ center: at, zoom: MAX_ZOOM, offset: [0, focusTop === undefined ? 0 : focusTop - padded], duration: 900 });
+    // pins 는 일부러 뺐어요: 스티커 주소가 바뀌어 다시 받을 때마다 지도가 되돌아가면 안 돼요
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusLetterId, focusTop, failed, layer, homeLng, homeLat]);
 
   const zoomInto = async (item: Item) => {
     const map = mapRef.current;

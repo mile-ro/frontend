@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { calls, expect, failNext, test } from "./fixtures";
-import { startWriting } from "./flows";
+import { openObjectStep, startWriting } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("default") });
@@ -11,10 +11,10 @@ const save = (page: Page) => page.locator("[data-status][role=status]");
 
 test("15. 시트 접근성: 포커스 이동 · 배경 inert · 닫힘 뒤 포커스 복귀 · 300ms 더블탭 보호", async ({ page }) => {
   await page.goto("/map");
-  const trigger = page.getByRole("button", { name: "내 마일맵 메뉴" });
+  const trigger = page.getByRole("button", { name: "내 마일섬 메뉴" });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  const sheet = page.getByRole("dialog", { name: "내 마일맵 메뉴" });
+  const sheet = page.getByRole("dialog", { name: "내 마일섬 메뉴" });
   await expect(sheet).toBeVisible();
   await expect(sheet).toBeFocused();
   // 배경은 inert, 시트 자신은 아니에요. Tab 을 눌러도 배경 버튼으로 못 나가요
@@ -32,7 +32,7 @@ test("15. 시트 접근성: 포커스 이동 · 배경 inert · 닫힘 뒤 포�
 
   // 더블탭: 연 직후(300ms 안) 딤 클릭은 무시, 그 뒤에는 닫혀요. 한 번의 evaluate 안에서 눌러야 지연에 안 흔들려요
   await page.evaluate(() => new Promise<void>((done) => {
-    (document.querySelector('[aria-label="내 마일맵 메뉴"]') as HTMLElement).click();
+    (document.querySelector('[aria-label="내 마일섬 메뉴"]') as HTMLElement).click();
     setTimeout(() => { (document.querySelector("[role=dialog]")!.previousElementSibling as HTMLElement).click(); done(); }, 50);
   }));
   await expect(sheet).toBeVisible();
@@ -100,10 +100,7 @@ test.describe("17. 사진 업로드 403", () => {
 test.describe("18. 누끼 지연 · 실패", () => {
   /** 오브제 단계에서 「사진」 고르고 주인공 누르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
-    await startWriting(page).then((b) => b.fill("스티커 편지"));
-    await page.getByRole("button", { name: "다 썼어요" }).click();
-    await page.getByRole("button", { name: "봉투에 담기" }).waitFor();
-    await page.getByRole("button", { name: "봉투에 담기" }).isVisible();
+    await openObjectStep(page);
     await page.locator("label input[type=file]").setInputFiles(PNG);
     // 엔진 받기가 바로 실패하면 누르기 화면이 눈에 띄기 전에 지나가요
     if (!expectMaking) return;
@@ -111,6 +108,27 @@ test.describe("18. 누끼 지연 · 실패", () => {
     await page.getByRole("button", { name: "사진에서 스티커로 만들 곳 누르기" }).click(); // 사진을 읽는 중에도 누를 수 있어요
     await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
   };
+
+  test("투명 PNG는 모델을 받지 않고 바로 스티커로 저장해요", async ({ page }) => {
+    const models: string[] = [];
+    await page.route("**/models/mobile-sam/**", route => {
+      models.push(route.request().url());
+      return route.abort();
+    });
+    await openObjectStep(page);
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 100;
+      canvas.getContext("2d")!.fillRect(20, 20, 60, 60);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await page.getByLabel("내 사진으로 만들기").setInputFiles({ ...PNG, buffer: Buffer.from(png, "base64") });
+    await expect(page.getByAltText("내 사진 스티커")).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 곳 누르기" })).toBeHidden();
+    await page.getByRole("button", { name: "이 스티커에 담기" }).click();
+    await expect(page.getByRole("heading", { name: "스티커 완성" })).toBeHidden();
+    expect(models).toEqual([]);
+  });
 
   test("엔진을 못 받으면(지연) 8초 뒤 「기본 스티커로」, 30초에 시간 제한 토스트 (가짜 시계)", async ({ page }) => {
     await page.route("**/cdn.jsdelivr.net/**", () => {}); // 응답 안 줌 = 영영 받는 중
@@ -146,7 +164,7 @@ test.describe("18. 누끼 지연 · 실패", () => {
     await page.clock.fastForward(9_000);
     await page.getByRole("button", { name: "기본 스티커로 할게요" }).click();
     await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeHidden();
-    await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible();
   });
 });
 
@@ -256,14 +274,20 @@ test.describe("20. 에러 경계", () => {
     expect(seen.n).toBe(1);
   });
 
-  test("없는 mapId → not-found 화면, 「내 마일맵 만들기」 · 「관리 링크로 열기」", async ({ page }) => {
+  test("없는 mapId → not-found 화면, 「내 마일섬 만들기」 · 「관리 링크로 열기」", async ({ page }) => {
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
     await expect(page.getByRole("heading", { name: "찾을 수 없는 페이지예요" })).toBeVisible();
     await page.getByRole("button", { name: "관리 링크로 열기" }).click();
     await expect(page).toHaveURL(/\/map$/);
     await page.goto("/c/00000000-0000-4000-8000-000000000000");
-    await page.getByRole("button", { name: "내 마일맵 만들기" }).click();
+    await page.getByRole("button", { name: "내 마일섬 만들기" }).click();
     await expect(page).not.toHaveURL(/\/c\//);
+  });
+
+  test("404 「이전으로」: 링크로 바로 들어왔으면 사이트 밖이 아니라 첫 화면으로", async ({ page }) => {
+    await page.goto("/c/00000000-0000-4000-8000-000000000000");
+    await page.getByRole("button", { name: "이전으로" }).click();
+    await expect(page).not.toHaveURL(/\/c\//); // 첫 화면(/)으로 가요. 이 서버는 내 마일맵이 있어 /map 으로 이어져요
   });
 });
 
@@ -272,11 +296,11 @@ test.describe("21. 오프라인 · 타임아웃", () => {
     // 목업은 브라우저 안에서 응답해서 context.setOffline 이 API 에 닿지 않아요. 같은 NETWORK_ERROR 를 failNext 훅으로 만들어요
     await page.addInitScript(() => { (window as unknown as { __fail: { re: string; n: number }[] }).__fail.push({ re: "/api/(me|milemaps)", n: 99 }); });
     await page.goto("/map");
-    await expect(page.getByRole("heading", { name: /마일맵을\s*불러오지 못했어요/ })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: /마일섬을\s*불러오지 못했어요/ })).toBeVisible({ timeout: 15_000 });
     await page.evaluate(() => { (window as unknown as { __fail: unknown[] }).__fail.length = 0; });
     await page.getByRole("button", { name: "다시 불러오기" }).click();
-    await expect(page.getByRole("heading", { name: /마일맵을\s*불러오지 못했어요/ })).toBeHidden();
-    await expect(page.getByRole("button", { name: "내 마일맵 메뉴" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /마일섬을\s*불러오지 못했어요/ })).toBeHidden();
+    await expect(page.getByRole("button", { name: "내 마일섬 메뉴" })).toBeVisible();
   });
 
   test.skip("15초 타임아웃 → TIMEOUT 문구", () => {

@@ -19,3 +19,12 @@ test("GA 로 나가는 어떤 hit 에도 /m/<토큰> 이 없어요", async ({ pa
   expect(all.join("\n")).not.toContain(token);
   expect(all.join("\n")).toContain("/m/[token]");
 });
+
+test("유입 경로(?from=·utm)는 남기고 다른 쿼리는 버려요", async ({ page }) => {
+  await page.route("**/googletagmanager.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await page.goto("/?from=story&utm_source=instagram&secret=abc#x");
+  await page.waitForFunction(() => (window.dataLayer ?? []).some((x) => (x as ArrayLike<unknown>)[1] === "page_view"));
+  const all = (await hits(page)).join("\n");
+  expect(all).toContain("/?from=story&utm_source=instagram");
+  expect(all).not.toContain("secret");
+});

@@ -13,13 +13,14 @@ type ToastData = { message: string } & ToastOptions;
 const ERROR_MS = 5000; // 오류는 읽을 시간을 더 줘요
 
 /**
- * 토스트 한 줄 (Glass Strong, 모든 화면 공통). 지도 · 밤하늘 위에서도 라이트 유리로 떠요(data-theme="light").
+ * 토스트 한 줄 (Figma Toast). 밝은 화면은 Light(Glass Strong), 밤 지도 · 밤하늘 위는 Night(Night Glass)로 떠요.
+ * 따로 고르지 않고, 토스트를 그린 자리의 data-theme 를 따라가요 (지도 위 시트 안이면 Light).
  * 아이콘은 icon 으로 바꿀 수 있어요. 안 주면 done → 체크(초록), error → 느낌표, 그 밖엔 없음
  */
 export function Toast({ message, done, error, icon }: ToastData) {
   const name = icon === undefined ? (done ? "check" : error ? "alert" : null) : icon;
   return (
-    <div className={styles.toast} data-theme="light" data-icon={name ?? undefined} role={error ? "alert" : undefined}>
+    <div className={styles.toast} data-icon={name ?? undefined} role={error ? "alert" : undefined}>
       {name && <Icon name={name} size={20} />}
       <span>{message}</span>
     </div>

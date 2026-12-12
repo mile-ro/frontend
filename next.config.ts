@@ -13,6 +13,7 @@ const nextConfig: NextConfig = {
   // blue → green 전환 직후 옛 버전 탭이 새 서버에 붙으면 하드 리로드로 자산 불일치를 막는다
   deploymentId: process.env.DEPLOYMENT_VERSION || undefined,
   poweredByHeader: false,
+  devIndicators: false, // 개발 서버 왼쪽 아래 N 배지가 버튼을 가려 e2e 클릭이 막혀요
   // e2e 전용: 시나리오별 dev 서버를 한 폴더에서 동시에 띄우려고 빌드 폴더와 tsconfig(Next 가 자동 수정함)를 나눠요. playwright.config.ts 참고
   distDir: process.env.NEXT_DIST_DIR || undefined,
   typescript: process.env.NEXT_TSCONFIG ? { tsconfigPath: process.env.NEXT_TSCONFIG } : undefined,

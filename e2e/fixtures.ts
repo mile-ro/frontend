@@ -107,7 +107,7 @@ export const calls = (page: Page, re: RegExp) =>
 export const failNext = (page: Page, re: RegExp, n = 1) =>
   page.evaluate(([src, count]) => { (window as unknown as Hooks).__fail.push({ re: src as string, n: count as number }); }, [re.source, n]);
 
-/** 마일맵 응답의 핀을 전부 사진 스티커(PHOTO)로 바꿔요 */
+/** 마일섬 응답의 핀을 전부 사진 스티커(PHOTO)로 바꿔요 */
 export const photoPins = (page: Page) => page.addInitScript(() => { (window as unknown as Hooks).__photoPins = true; });
 
 /** 사진 주소가 든 다음 응답 n 개의 그림 주소를 깨뜨려요(만료 흉내). 그 뒤 응답은 정상 주소. goto 전에 불러도 돼요 */

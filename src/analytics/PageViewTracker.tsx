@@ -11,7 +11,7 @@ export function PageViewTracker() {
   useEffect(() => {
     if (analyticsOff) return;
     try {
-      const path = maskPath(pathname);
+      const path = maskPath(pathname + location.search); // usePathname 에는 쿼리가 없어서 ?from= 은 location 에서 읽어요
       // set 은 이후의 모든 hit(향상된 측정의 scroll · user_engagement · 클릭 포함)에 붙어서 /m/<토큰> 이 나가지 않아요
       const page_location = location.origin + path;
       window.gtag?.("set", { page_location });

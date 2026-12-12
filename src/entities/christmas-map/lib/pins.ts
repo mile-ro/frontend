@@ -27,13 +27,13 @@ export function spreadAround([lng, lat]: LngLat, k: number): LngLat {
 }
 
 /**
- * 편지 핀 → GeoJSON. 위치는 출발 시군구 가운데(구 단위까지만). 출발 위치가 없으면 마일맵 위치에 둬요.
+ * 편지 핀 → GeoJSON. 위치는 출발 시군구 가운데(구 단위까지만). 출발 위치가 없으면 마일섬 위치에 둬요.
  * 같은 자리 편지는 한 점에 겹쳐서, 보낸 시각 순으로 번호를 붙여 가운데 둘레에 흩어 둬요(spreadAround).
  * 화면에서만 나누는 자리라 실제 위치가 아니에요. 순서로 정해서 새로고침해도 같고, 새 편지는 뒤에 붙어 원래 핀은 안 움직여요.
  * idx 는 pins 배열 순서(클러스터 대표 편지를 고를 때 씀)
  */
 export function pinFeatures(pins: MapPin[], home: LngLat): { type: "FeatureCollection"; features: PinFeature[] } {
-  // 가운데 좌표로 묶어요. 출발 위치 없는 편지(마일맵 위치)와 주인 동네 편지도 같은 자리라 한 줄로 세워서 안 겹쳐요
+  // 가운데 좌표로 묶어요. 출발 위치 없는 편지(마일섬 위치)와 주인 동네 편지도 같은 자리라 한 줄로 세워서 안 겹쳐요
   const groups = new Map<string, { center: LngLat; idxs: number[] }>();
   pins.forEach((p, idx) => {
     const center = lngLatOf(p.departureSigunguCode) ?? home;

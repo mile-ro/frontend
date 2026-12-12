@@ -60,7 +60,7 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
   if (view === "failed") { // 서버에 닿지 못함 (5xx · 네트워크)
     return (
       <ScreenLayout
-        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"내 마일맵을\n불러오지 못했어요"}</ScreenTitle>}
+        title={<ScreenTitle sub="잠시 뒤 다시 열어 주세요">{"내 마일섬을\n불러오지 못했어요"}</ScreenTitle>}
         cta={<Button onClick={() => { setView("opening"); run(lastToken.current); }}>다시 열기</Button>}
       />
     );

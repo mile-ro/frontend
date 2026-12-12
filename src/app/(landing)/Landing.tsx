@@ -10,8 +10,8 @@ import styles from "./Landing.module.css";
 
 /**
  * A1 랜딩 (밤하늘 + 눈, Figma 3293:49421). 가운데 사진은 아직 코드에 없어 비워 둬요
- * - 들어오면 GET /api/me: 마일맵이 있으면 /map, 401(처음 온 사람) · 오류면 여기 머물러요
- * - 「내 마일맵 만들기」: 세션이 없을 때만 POST /api/sessions → /start (A02)
+ * - 들어오면 GET /api/me: 마일섬이 있으면 /map, 401(처음 온 사람) · 오류면 여기 머물러요
+ * - 「내 마일섬 만들기」: 세션이 없을 때만 POST /api/sessions → /start (A02)
  * - 「이미 있어요」: /map (세션이 있으면 C03, 없으면 C09 관리 링크로 열기)
  */
 export function Landing() {
@@ -45,14 +45,14 @@ export function Landing() {
       background={<Snowfall />}
       top={<p className={styles.brand}>마일로</p>}
       title={
-        <ScreenTitle hero center sub={"내 마일맵을 만들면\n친구들이 편지를 남겨요"}>
+        <ScreenTitle hero center sub={"내 마일섬을 만들면\n친구들이 편지를 남겨요"}>
           {"크리스마스 자정,\n지도 위 편지들이 열려요"}
         </ScreenTitle>
       }
       cta={
         <>
           <div className={styles.toastAboveTwoButtons}>{toast}</div>
-          <Button onClick={onCreate} aria-busy={start.isPending || undefined}>내 마일맵 만들기</Button>
+          <Button onClick={onCreate} aria-busy={start.isPending || undefined}>내 마일섬 만들기</Button>
           <Button variant="text" onClick={() => router.push("/map")}>이미 있어요</Button>
         </>
       }

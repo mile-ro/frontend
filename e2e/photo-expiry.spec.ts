@@ -6,7 +6,7 @@ test.use({ baseURL: url("default") });
 const MAP = new RegExp(`/api/milemaps/${OWNER_MAP_ID}$`);
 const pinImgs = (page: import("@playwright/test").Page) => page.locator("button img, [class*=marker] img");
 
-test("13a. 사진 주소가 만료되면 마일맵을 1번 다시 받아 새 주소로 바꿔요", async ({ page }) => {
+test("13a. 사진 주소가 만료되면 마일섬을 1번 다시 받아 새 주소로 바꿔요", async ({ page }) => {
   await photoPins(page);
   await breakImages(page, 1); // 첫 응답만 깨진 주소, 재조회 응답은 정상
   await page.goto("/map");

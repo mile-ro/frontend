@@ -1,4 +1,4 @@
-/* Figma v3.3 C06 (3293:51285). 375 기준, 상태 바(48) 아래부터 잰 값. 읽는 화면이라 눈은 없어요 */
+/* Figma C2 편지 보기. 375 기준, 상태 바(48) 아래부터 잰 값. 밤하늘(sky) 위에 눈이 내려요 */
 
 /* 위: 상태 바 아래 8 에 닫기(X) · 「3 / 12」 · 빈 자리 24 */
 .top { position: relative; display: flex; align-items: center; justify-content: space-between; padding: 8px var(--gutter) 0; }
@@ -29,5 +29,5 @@
 .hint { display: grid; place-items: center; height: 44px; font-size: 14px; line-height: 21px; letter-spacing: -0.003em; color: var(--text-sub); }
 
 /* 진행 막대: 위 바 맨 아래 2px */
-.bar { position: absolute; left: var(--gutter); right: var(--gutter); bottom: -8px; height: 2px; border-radius: 1px; background: var(--fill); }
-.bar > span { display: block; height: 100%; border-radius: 1px; background: var(--primary); transition: width 240ms ease-out; }
+.bar { position: absolute; left: var(--gutter); right: var(--gutter); bottom: -8px; height: 2px; border-radius: 1px; background: var(--night-line); }
+.bar > span { display: block; height: 100%; border-radius: 1px; background: var(--on-dark); transition: width 240ms ease-out; }

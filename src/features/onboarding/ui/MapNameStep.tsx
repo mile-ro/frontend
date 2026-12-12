@@ -7,8 +7,8 @@ import { checkMapName, MAP_NAME_MAX, mapNameMessage } from "../lib/map-name";
 import styles from "./MapNameStep.module.css";
 
 /**
- * A2 이름 정하기 (= 마일맵 이름, Figma 3293:49444). 배경 사진은 ScreenLayout backdrop("paper-dots").
- * API 를 부르지 않고 이름만 다음 단계(A3 위치)로 넘겨요. 마일맵은 A3 에서 이름과 위치를 함께 보내 만들어요.
+ * A2 이름 정하기 (= 마일섬 이름, Figma 3293:49444). 배경 사진은 ScreenLayout backdrop("paper-dots").
+ * API 를 부르지 않고 이름만 다음 단계(A3 위치)로 넘겨요. 마일섬은 A3 에서 이름과 위치를 함께 보내 만들어요.
  * 이름은 부모(app/start)가 들고 있어서 A3 에서 돌아와도 그대로예요. 입력하면 아래 「To. 이름」이 바로 바뀌어요
  */
 export function MapNameStep({ name, onNameChange, onNext, onBack }: {
@@ -29,7 +29,7 @@ export function MapNameStep({ name, onNameChange, onNext, onBack }: {
       cta={
         <>
           {toast}
-          <Link href="/map" className={styles.exists}><Icon name="help" size={16} />이미 마일맵이 있으신가요?</Link>
+          <Link href="/map" className={styles.exists}><Icon name="help" size={16} />이미 마일섬이 있으신가요?</Link>
           <Button type="submit" form={formId} aria-disabled={problem ? true : undefined}>다음</Button>
         </>
       }

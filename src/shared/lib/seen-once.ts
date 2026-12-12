@@ -24,7 +24,7 @@ export function markSeen(name: string) {
   }
 }
 
-/** 마일맵마다 따로 기록해요 (관리 링크로 다른 마일맵을 열 수도 있어서) */
+/** 마일섬마다 따로 기록해요 (관리 링크로 다른 마일섬을 열 수도 있어서) */
 export const seenKeys = {
   emptyArrival: (milemapId: string) => `c05-empty.${milemapId}`,
   allRead: (milemapId: string) => `c07.${milemapId}`,

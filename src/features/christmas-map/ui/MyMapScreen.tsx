@@ -6,7 +6,7 @@ import { Fab, ScreenLayout } from "@/shared/ui";
 import { MapHeader } from "./MapHeader";
 
 /**
- * C03 내 마일맵 · 오픈 전 (Figma v3.3 3293:49891). 밤 지도 + 헤더(이름 · 편지 수 · 카운트다운) + FAB 「편지 받기」.
+ * C03 내 마일섬 · 오픈 전 (Figma v3.3 3293:49891). 밤 지도 + 헤더(이름 · 편지 수 · 카운트다운) + FAB 「편지 받기」.
  * 화면만 그려요. 데이터 · 이동 · 시트는 app/map 에서 조합해요.
  * 편지 0통이어도 평소 지도 그대로예요.
  */

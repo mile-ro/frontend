@@ -12,15 +12,16 @@ const openLetter = (letterId: number) => api.post(endpoints.letterOpen(letterId)
  * 화면을 켜 둔 채 만료돼서 사진이 깨지면 LetterPaper 가 다시 열어요
  * 다음 편지를 미리 열지 않아요: 여는 순간 서버가 「읽음」으로 쳐서, 안 본 편지까지 다 읽은 걸로(OPENED) 돼요
  */
+export const openLetterQuery = (letterId: number) => ({
+  queryKey: queryKeys.openedLetter(letterId),
+  queryFn: () => openLetter(letterId),
+  staleTime: 4 * 60_000,
+  gcTime: 10 * 60_000,
+  retry: false, // 실패하면 편지지 자리에 「다시 열기」를 보여요
+});
+
 export function useOpenLetter(letterId: number | null) {
-  return useQuery({
-    queryKey: queryKeys.openedLetter(letterId ?? -1),
-    queryFn: () => openLetter(letterId!),
-    enabled: letterId !== null,
-    staleTime: 4 * 60_000,
-    gcTime: 10 * 60_000,
-    retry: false, // 실패하면 편지지 자리에 「다시 열기」를 보여요
-  });
+  return useQuery({ ...openLetterQuery(letterId ?? -1), enabled: letterId !== null });
 }
 
 /**
