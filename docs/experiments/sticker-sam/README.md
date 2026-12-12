@@ -35,3 +35,12 @@
 
 방식 이름: `A_deeplab` 현행 · `B_det_touch` 검출 → MagicTouch · `C_u2netp` U²-Netp · `D_sal_touch` 살리언시 → MagicTouch · `E_det_u2netp` 검출 → U²-Netp · `H_det_touch_u2` 검출 → MagicTouch, 없으면 U²-Netp · `G_tap_touch` 누르기 → MagicTouch · `F_isnet` IS-Net.
 처리 시간은 데스크톱 headless Chrome, WASM 1스레드 기준이에요. 수치 정리는 PR #97 본문에 있어요.
+
+## 화면 녹화
+
+[사진 6장으로 스티커 만들기 (MP4, 약 36초)](results/sticker-demo.mp4)
+
+목업 서버에서 데스크톱 Chromium을 모바일 화면 크기(390×844)로 설정하고 실제 MobileSAM 모델로 테스트했어요. 사진을 읽는 대기 시간은 일부 잘라냈어요.
+
+- 램프, 사과, 나비, 호랑이, 강아지, 맥북 모두 스티커를 만들었어요. 램프는 받침대가 빠졌어요.
+- 호랑이는 다른 곳을 다시 눌렀고, 강아지와 맥북은 후보를 바꿔 각각 방석과 키보드를 제외했어요.

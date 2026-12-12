@@ -107,7 +107,7 @@ test.describe("18. 누끼 지연 · 실패", () => {
     await page.locator("label input[type=file]").setInputFiles(PNG);
     // 엔진 받기가 바로 실패하면 누르기 화면이 눈에 띄기 전에 지나가요
     if (!expectMaking) return;
-    await expect(page.getByRole("heading", { name: "스티커로 만들 것을 눌러 주세요" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "편지로 보일 사진을 선택하세요" })).toBeVisible();
     await page.getByRole("button", { name: "사진에서 스티커로 만들 곳 누르기" }).click(); // 사진을 읽는 중에도 누를 수 있어요
     await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
   };

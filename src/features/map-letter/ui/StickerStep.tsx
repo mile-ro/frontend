@@ -116,7 +116,7 @@ function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; read
   return (
     <ScreenLayout
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle center sub={ready ? "누른 물건만 남기고 배경을 지워요" : "사진을 살펴보는 중이에요. 먼저 눌러도 돼요"}>{"스티커로 만들 것을\n눌러 주세요"}</ScreenTitle>}
+      title={<ScreenTitle center sub={ready ? "원하는 물건의 가운데를 눌러 주세요" : "사진을 살펴보는 중이에요. 먼저 눌러도 돼요"}>편지로 보일 사진을 선택하세요</ScreenTitle>}
       cta={
         <>
           {toast}
