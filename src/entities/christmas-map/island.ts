@@ -213,7 +213,8 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const expanded=new T.Group();
   group.add(expanded);
   function select(code:string|null){
-    selected.value=centers.findIndex(d=>d.code===code);
+    // 받은 지역은 선택해도 풀밭 색을 유지하고 편지 오브젝트만 펼친다.
+    selected.value=code && !codes.has(code) ? centers.findIndex(d=>d.code===code) : -1;
     for(const marker of group.children){
       if(marker.userData.region)marker.visible=marker.userData.region!==code;
     }
