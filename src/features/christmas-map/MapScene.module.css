@@ -30,3 +30,10 @@
 .editor select,.editor button{font:inherit;padding:6px;border-radius:8px;border:1px solid #abc3ab;color:#173b2d;background:#f6f0dc}
 .inventory~.cta{z-index:2}
 .landmarkBack{top:18%;bottom:auto}
+.inventory strong small{margin-left:6px;color:#e8cf8c;font-size:11px}
+.editor .rule,.editor .previewHint{width:100%}
+.rule p,.rule summary{margin-top:4px;line-height:1.45}
+.rule summary{cursor:pointer;color:#ead29c}
+.rule details p{max-height:72px;overflow:auto;color:#e6e3d8}
+.editor .confirm{background:#f2d798;font-weight:650}
+.previewHint{color:#efdfb6}

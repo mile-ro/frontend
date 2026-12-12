@@ -194,7 +194,8 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   // Reserve the letter and home footprints before placing any scenery.
   const scenery=new T.Group();
   group.add(scenery);
-  function placeLandmarks(placements:Record<string,string>){
+  function placeLandmarks(placements:Record<string,string>,previewKind:number|null=null){
+    let previewPosition:T.Vector3|null=null;
     for(const mesh of scenery.children){
       if(mesh instanceof T.Mesh){mesh.geometry.dispose();mesh.material.dispose();}
     }
@@ -216,9 +217,18 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       landmark.position.set(position.x,relief(position.x,position.z).y,position.z);
       landmark.rotation.y=.24;
       landmark.userData.landmark=code;
+      if(Number(kind)===previewKind){
+        previewPosition=landmark.position.clone();
+        const ring=new T.Mesh(new T.RingGeometry(.37,.415,48),
+          new T.MeshBasicMaterial({color:0xffda72,side:T.DoubleSide,depthTest:false}));
+        ring.rotation.x=-Math.PI/2;
+        ring.position.copy(landmark.position);ring.position.y+=.012;
+        scenery.add(ring);
+      }
       scenery.add(landmark);
       occupied.push(landmark.position);
     }
+    return previewPosition;
   }
   const expanded=new T.Group();
   group.add(expanded);

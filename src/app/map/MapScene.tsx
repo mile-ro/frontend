@@ -13,6 +13,7 @@ import { endpoints } from "@/shared/api/endpoints";
 import styles from "@/features/christmas-map/MapScene.module.css";
 
 const schema=z.object({isOwner:z.boolean(),status:z.string(),name:z.string(),ownerSigunguCode:z.string(),letterCount:z.number(),pins:z.array(z.object({letterId:z.number().nullable(),senderNickname:z.string(),departureSigunguCode:z.string(),envelopeDesign:z.string().nullable(),envelopeImageUrl:z.string().nullable().default(null)}))});
+const unlockRegions=landmarkNames.map((_,kind)=>SIGUNGU.filter(d=>landmarkKind(d.code)===kind));
 const preview:z.infer<typeof schema>={isOwner:false,status:"COLLECTING",name:"겨울 섬",ownerSigunguCode:"26350",letterCount:2,pins:[
   {letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"11110",envelopeDesign:"MAIL"},{letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"52111",envelopeDesign:"GIFT"}
 ]};
@@ -42,7 +43,8 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const [saveError,setSaveError]=useState(false);
   const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
   const destinations=[...new Set([data.ownerSigunguCode,...regions])];
-  const placeOnMap=useRef<(values:Record<string,string>)=>void>(()=>{});
+  const previewKind=data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
+  const placeOnMap=useRef<(values:Record<string,string>,kind:number|null)=>void>(()=>{});
   function save(kind:number,code:string|null){
     if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
     const next={...placements};
@@ -74,7 +76,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
     const {group:island,animate,select,placeLandmarks}=createIsland(data.ownerSigunguCode,data.pins);
-    placeOnMap.current=placeLandmarks;
+
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
     sun.position.set(-4,7,3);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.normalBias=.015;scene.add(sun);
@@ -83,6 +85,17 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     controls.enablePan=false;controls.enableDamping=true;controls.minZoom=.8;controls.maxZoom=4;
     controls.maxPolarAngle=Math.PI*.53;
     const cameraHome=camera.position.clone();
+    let previewing=false;
+    placeOnMap.current=(values,kind)=>{
+      const target=placeLandmarks(values,kind);
+      if(target){
+        controls.target.copy(target);controls.target.y+=.18;
+        camera.position.copy(cameraHome).add(controls.target);camera.zoom=2.8;
+      }else if(previewing){
+        controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
+      }
+      previewing=!!target;camera.updateProjectionMatrix();controls.update();
+    };
     const markers=island.children.filter(child=>child.userData.home || child.userData.region);
     const container=labels.current!;
     const picked={marker:new THREE.Object3D(),tag:document.createElement("span")};
@@ -131,7 +144,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     }
     function cancel(){start=null;}
     function up(e:PointerEvent){
-      if(!start || start.id!==e.pointerId)return;
+      if(previewing || !start || start.id!==e.pointerId)return;
       start=null;
       const rect=canvas!.getBoundingClientRect();
       const ray=new THREE.Raycaster();
@@ -196,8 +209,10 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   },[data,readable]);
   useEffect(()=>{
     const unlocked=new Set(data.pins.map(p=>landmarkKind(p.departureSigunguCode)));
-    placeOnMap.current(Object.fromEntries(Object.entries(placements).filter(([kind])=>unlocked.has(Number(kind)))));
-  },[data,placements]);
+    const shown=Object.fromEntries(Object.entries(placements).filter(([kind])=>unlocked.has(Number(kind))));
+    if(previewKind!==null)shown[previewKind]=destination;
+    placeOnMap.current(shown,previewKind);
+  },[data,placements,previewKind,destination]);
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통</p></div></header>
     {!mapId && <div className={styles.caption}>{pending?"마일맵 불러오는 중":failed?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
@@ -205,7 +220,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       {landmarkName} · 전체 지도 보기
     </button>}
     <section className={styles.inventory} aria-label="랜드마크 보관함">
-      <strong>랜드마크 보관함</strong>
+      <strong>랜드마크 보관함 <small>{new Set(regions.map(landmarkKind)).size} / {landmarkNames.length} 열림</small></strong>
       <div ref={gallery} className={styles.gallery}>
         {landmarkNames.map((name,kind)=>{
           const unlocked=regions.some(code=>landmarkKind(code)===kind);
@@ -215,19 +230,29 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
           }}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img data-kind={kind} data-locked={!unlocked} alt="" width="40" height="40"/>
-            <span>{name}<small>{!unlocked?"잠김":placed?"배치됨 · "+regionLabel(placed):"열림 · 미배치"}</small></span>
+            <span>{name}<small>{!unlocked?"잠김 · 해금 조건 보기":placed?"배치됨 · "+regionLabel(placed):"열림 · 미배치"}</small></span>
           </button>;
         })}
       </div>
       {editing!==null && <div className={styles.editor}>
-        {regions.some(code=>landmarkKind(code)===editing)?<>
+        <div className={styles.rule}>
+          <b>{landmarkNames[editing]}</b>
+          <p>{regions.some(code=>landmarkKind(code)===editing)
+            ? regionLabel(regions.find(code=>landmarkKind(code)===editing)!)+"에서 편지를 받아 열렸어요."
+            : "아래 대상 지역 중 한 곳에서 편지 1통을 받으면 열려요."}</p>
+          <details key={editing}><summary>대상 지역 {unlockRegions[editing].length}곳 보기</summary>
+            <p>{unlockRegions[editing].map(d=>regionLabel(d.code)).join(" · ")}</p>
+          </details>
+        </div>
+        {previewKind!==null && <>
           <label>배치할 지역 <select value={destination} onChange={e=>setDestination(e.target.value)}>
-            {destinations.map(code=><option key={code} value={code}>{regionLabel(code)}</option>)}
+            {destinations.map(code=><option key={code} value={code}>{regionLabel(code)}{code===data.ownerSigunguCode?" (내 지역)":""}</option>)}
           </select></label>
-          <button disabled={!data.isOwner} onClick={()=>save(editing,destination)}>{placements[editing]?"위치 변경":"배치하기"}</button>
-          {placements[editing] && data.isOwner && <button onClick={()=>save(editing,null)}>회수</button>}
-        </>:<p>{regionLabel(SIGUNGU.find(d=>landmarkKind(d.code)===editing)!.code)} 등 이 모델을 가진 지역에서 첫 편지가 오면 열려요.</p>}
-        <button onClick={()=>setEditing(null)} aria-label="보관함 상세 닫기">닫기</button>
+          <p className={styles.previewHint} role="status">노란 원이 배치될 자리예요. 지도를 돌려 확인하세요.</p>
+          <button className={styles.confirm} onClick={()=>save(editing,destination)}>여기에 배치</button>
+          {placements[editing] && <button onClick={()=>save(editing,null)}>회수</button>}
+        </>}
+        <button onClick={()=>setEditing(null)}>{previewKind!==null?"취소":"닫기"}</button>
       </div>}
       {saveError && <small role="status">기기 저장 공간을 사용할 수 없어 이번 화면에만 배치했어요.</small>}
     </section>
