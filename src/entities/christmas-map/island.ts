@@ -160,12 +160,26 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   }));
   // A shared region mask resolves dense city districts even inside one terrain triangle.
   const width=256,height=384, maskBytes=new Uint8Array(width*height*4);
+  // Store land coverage alongside the district ID so coastal selections have a closed outline.
+  const coastline=document.createElement("canvas");
+  coastline.width=width;coastline.height=height;
+  const coverage=coastline.getContext("2d")!;
+  for(const boundary of coast.coasts){
+    coverage.beginPath();
+    boundary.forEach((index,i)=>{
+      const [x,z]=coast.vertices[index];
+      const u=(x+4)*width/8,v=(z+6)*height/12;
+      if(i===0)coverage.moveTo(u,v);else coverage.lineTo(u,v);
+    });
+    coverage.closePath();coverage.fill();
+  }
+  const coastPixels=coverage.getImageData(0,0,width,height).data;
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
     const index=districtAt(-4+(col+.5)*8/width,-6+(row+.5)*12/height);
     const offset=(row*width+col)*4;
     maskBytes[offset]=index%256;maskBytes[offset+1]=Math.floor(index/256);
     maskBytes[offset+2]=codes.has(centers[index].code)||centers[index].code===ownerCode?0:255;
-    maskBytes[offset+3]=255;
+    maskBytes[offset+3]=coastPixels[offset+3];
   }
   const maskTexture=new T.DataTexture(maskBytes,width,height);
   maskTexture.needsUpdate=true;
@@ -176,12 +190,31 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   land.material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms,{regionMask:{value:maskTexture},selectedRegion:selected,snowTint:{value:frost}});
     shader.vertexShader="attribute float surfaceTop; varying float vTop; varying vec2 vGround;\n"+shader.vertexShader.replace("#include <begin_vertex>","#include <begin_vertex>\n vTop=surfaceTop;vGround=position.xz;");
-    shader.fragmentShader="uniform sampler2D regionMask;uniform float selectedRegion;uniform vec3 snowTint;varying float vTop;varying vec2 vGround;\n"+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+    shader.fragmentShader=`uniform sampler2D regionMask;
+      uniform float selectedRegion;
+      uniform vec3 snowTint;
+      varying float vTop;
+      varying vec2 vGround;
+      float isSelectedDistrict(vec4 sampleValue){
+        vec2 idBytes=floor(sampleValue.rg*255.+.5);
+        return 1.-step(.5,abs(dot(idBytes,vec2(1.,256.))-selectedRegion));
+      }
+      float selectedLand(vec2 uv){
+        vec4 neighbor=texture2D(regionMask,uv);
+        return isSelectedDistrict(neighbor)*neighbor.a;
+      }
+      `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
+      vec2 regionUV=(vGround+vec2(4.,6.))/vec2(8.,12.);
+      vec2 strokeX=dFdx(regionUV)*1.7,strokeY=dFdy(regionUV)*1.7;
       if(vTop>.99){
-        vec4 district=texture2D(regionMask,(vGround+vec2(4.,6.))/vec2(8.,12.));
-        float id=floor(district.r*255.+.5)+256.*floor(district.g*255.+.5);
+        vec4 district=texture2D(regionMask,regionUV);
         diffuseColor.rgb=mix(diffuseColor.rgb,snowTint,district.b*(.84+.06*sin(4.*vGround.x-vGround.y)));
-        if(abs(id-selectedRegion)<.5)diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.68,.065),.76);
+        if(isSelectedDistrict(district)>.5){
+          float interior=min(min(selectedLand(regionUV+strokeX),selectedLand(regionUV-strokeX)),
+                             min(selectedLand(regionUV+strokeY),selectedLand(regionUV-strokeY)));
+          vec3 fill=mix(diffuseColor.rgb,vec3(1.,.68,.065),.76);
+          diffuseColor.rgb=mix(vec3(.34,.15,.018),fill,interior);
+        }
       }`);
   };
   land.material.addEventListener("dispose",()=>maskTexture.dispose());
