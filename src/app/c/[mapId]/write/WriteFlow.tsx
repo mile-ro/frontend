@@ -15,7 +15,7 @@ import { createLetterRecovery } from "@/features/map-letter/api/letter-recovery"
 import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
 import { useSaveLocation } from "@/features/map-letter/api/use-save-location";
-import { NICKNAME_MAX, useSaveNickname } from "@/features/map-letter/api/use-save-nickname";
+import { cleanNickname, nicknameErrorMessage, useSaveNickname } from "@/features/map-letter/api/use-save-nickname";
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
@@ -507,7 +507,7 @@ export function WriteFlow() {
       <NicknameStep
         to={map.data.name}
         nickname={nickname}
-        onNicknameChange={(v) => setNickEdited(v.slice(0, NICKNAME_MAX))}
+        onNicknameChange={(v) => setNickEdited(cleanNickname(v))}
         onRandom={() => {
           if (reroll.isPending || saveNickname.isPending || sealing.current) return; // 봉인 중 · 봉인 뒤에는 서버가 막지 않아서 여기서 막아요
           reroll.mutate(letter.letterId, {
@@ -526,7 +526,7 @@ export function WriteFlow() {
               onSuccess: () => { setNickEdited(null); go("object"); },
               onError: (e) => fail(
                 e,
-                isApiError(e, "INVALID_NICKNAME") ? `닉네임은 ${NICKNAME_MAX}자까지 적어 주세요` : "저장하지 못했어요. 다시 눌러 주세요",
+                nicknameErrorMessage(e) ?? "저장하지 못했어요. 다시 눌러 주세요",
                 retry ? (id) => save(id, false) : undefined,
                 letterId,
               ),
