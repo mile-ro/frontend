@@ -2,6 +2,7 @@ import { clearance, footprint } from "./landmark-spacing";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { postRailway } from "./post-train";
+import { type RailPoints } from "./railway";
 import { isInTransit, isUnopened } from "./model";
 import { christmasLandmark } from "./landmark";
 import districts from "@/entities/sigungu/sigungu.json";
@@ -81,7 +82,7 @@ function model(kind: "tree" | "gift" | "mail") {
 
 export type LandmarkPlacement = {code:string;site:number|null;turn:number};
 
-export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null}[]) {
+export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null}[], railPoints?:RailPoints) {
   const group=new T.Group();
   const anchors=new Map([...new Set([ownerCode,...pins.map(pin=>pin.departureSigunguCode)])].map(code=>[code,point(code)]));
   const owner=anchors.get(ownerCode);
@@ -475,8 +476,15 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   }
   // 이동 중(출발했고 아직 도착 전)인 편지마다 객차 한 칸
   const inTransit=pins.filter(pin=>pin.departedAt && !pin.arrivedAt).length;
-  const railway=postRailway((x,z)=>relief(x,z).y,inTransit);
+  let railway=postRailway((x,z)=>relief(x,z).y,inTransit,railPoints);
   group.add(railway.group);
+  // 편집 중 점을 옮기면 기찻길만 새로 만든다(섬과 편지 장식은 그대로)
+  function setRailway(points?:RailPoints){
+    group.remove(railway.group);
+    railway.group.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();}});
+    railway=postRailway((x,z)=>relief(x,z).y,inTransit,points);
+    group.add(railway.group);
+  }
   function animate(seconds:number){
     railway.animate(seconds);
     if(tree){
@@ -485,6 +493,8 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     }
     previousTime=seconds;
   }
-  return {group,animate,select,selectionOutline,placeLandmarks,updateSightlines,
+  // 기찻길 점의 화면 위치를 잡을 때 쓴다: 섬 좌표 (x,z)의 기찻길 높이(y)
+  const railHeight=(x:number,z:number)=>relief(x,z).y+.045;
+  return {group,animate,select,selectionOutline,placeLandmarks,updateSightlines,setRailway,railHeight,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }

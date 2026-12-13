@@ -21,6 +21,9 @@ const pins = letters.map(([departureSigunguCode, senderNickname], i) => ({
 // 장식 배치는 메모리에만 둔다(서버 재시작 시 빈 배치로 돌아감)
 let layout={placements:{},grown:[]};
 const landmarksPath="/api/milemaps/"+id+"/landmarks";
+// 기찻길도 메모리에만 둔다. 빈 값({points:[]})이면 프론트가 기본 경로를 쓴다.
+let railway={points:[]};
+const railwayPath="/api/milemaps/"+id+"/railway";
 createServer((req,res)=>{
   let raw="";
   req.on("data",chunk=>{raw+=chunk;});
@@ -30,6 +33,11 @@ createServer((req,res)=>{
     if(req.method==="GET" && req.url==="/api/me") body={milemapId:id};
     else if(req.method==="GET" && req.url==="/api/milemaps/"+id) body={name:"겨울 우체국",ownerSigunguCode:"26350",letterCount:pins.length,status:"OPENED",isOwner:true,pins,serverNow:opened};
     else if(req.method==="GET" && req.url===landmarksPath) body=layout;
+    else if(req.method==="GET" && req.url===railwayPath) body=railway;
+    else if(req.method==="PUT" && req.url===railwayPath){
+      try{ railway=JSON.parse(raw); body=railway; }
+      catch{ status=400; body={code:"RAILWAY_INVALID",message:"기찻길 값이 올바르지 않습니다."}; }
+    }
     else if(req.method==="PUT" && req.url===landmarksPath){
       try{ layout=JSON.parse(raw); body=layout; }
       catch{ status=400; body={code:"LANDMARK_LAYOUT_INVALID",message:"장식 배치 값이 올바르지 않습니다."}; }

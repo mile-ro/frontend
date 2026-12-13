@@ -1,1 +1,1 @@
-export const endpoints = { open: (id:number) => "/api/letters/" + id + "/open", me: "/api/me", map: (id: string) => "/api/milemaps/" + encodeURIComponent(id), landmarks: (id: string) => "/api/milemaps/" + encodeURIComponent(id) + "/landmarks" };
+export const endpoints = { open: (id:number) => "/api/letters/" + id + "/open", me: "/api/me", map: (id: string) => "/api/milemaps/" + encodeURIComponent(id), landmarks: (id: string) => "/api/milemaps/" + encodeURIComponent(id) + "/landmarks", railway: (id: string) => "/api/milemaps/" + encodeURIComponent(id) + "/railway" };

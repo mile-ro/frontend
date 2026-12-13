@@ -9,6 +9,7 @@ import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
 import { landmarkNames, landmarkKind, christmasLandmark } from "@/entities/christmas-map/landmark";
 import { isInTransit } from "@/entities/christmas-map/model";
 import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
+import { DEFAULT_RAIL, railwaySchema, type RailPoints } from "@/entities/christmas-map/railway";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import styles from "@/features/christmas-map/MapScene.module.css";
@@ -59,6 +60,33 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const [editing,setEditing]=useState<number|null>(null);
   const [destination,setDestination]=useState(data.ownerSigunguCode);
   const [saveError,setSaveError]=useState(false);
+  // 기찻길 편집(주인만). draft는 편집 중인 점, saved는 서버에 저장된 점(없으면 기본 경로).
+  const railQuery=useQuery({queryKey:["railway",mapId],enabled:!!mapId && data.isOwner,retry:false,
+    queryFn:({signal})=>api(endpoints.railway(mapId!),railwaySchema,signal)},client);
+  const [railDraft,setRailDraft]=useState<RailPoints|null>(null);
+  const [railSel,setRailSel]=useState<number|null>(null);
+  const [railSaved,setRailSaved]=useState<RailPoints|null>(null);
+  const [railError,setRailError]=useState(false);
+  const savedRail:RailPoints|undefined=railSaved ?? (railQuery.data && railQuery.data.points.length ? railQuery.data.points as RailPoints : undefined);
+  // 지도 효과(useEffect)는 데이터가 바뀔 때만 다시 만들어지므로, 최신 기찻길 상태는 ref로 넘긴다.
+  const railView=useRef<{draft:RailPoints|null;sel:number|null;saved:RailPoints|undefined;pick:(i:number)=>void;move:(x:number,z:number)=>void;setRail?:(p?:RailPoints)=>void;refresh?:()=>void}>({draft:null,sel:null,saved:undefined,pick:()=>{},move:()=>{}});
+  useEffect(()=>{
+    railView.current.pick=i=>setRailSel(cur=>cur===i?null:i);
+    railView.current.move=(x,z)=>{const i=railView.current.sel;if(i===null)return;const c=(v:number)=>Math.round(Math.max(-10,Math.min(10,v))*1000)/1000;
+      setRailDraft(d=>d&&d.map((p,j)=>j===i?[c(x),c(z)]:p) as RailPoints|null);};
+  },[]);
+  useEffect(()=>{const r=railView.current;r.saved=savedRail;r.draft=railDraft;r.setRail?.(railDraft??savedRail);},[railDraft,savedRail]);
+  useEffect(()=>{const r=railView.current;r.sel=railSel;r.refresh?.();},[railSel,railDraft]);
+  function startRail(){setRailDraft((savedRail??DEFAULT_RAIL).map(p=>[...p]) as RailPoints);setRailSel(null);}
+  function cancelRail(){setRailDraft(null);setRailSel(null);setRailError(false);}
+  function resetRail(){setRailDraft(DEFAULT_RAIL.map(p=>[...p]) as RailPoints);setRailSel(null);}
+  function saveRail(){
+    if(!railDraft || !mapId)return;
+    const points=railDraft;
+    setRailSaved(points);setRailDraft(null);setRailSel(null);
+    api(endpoints.railway(mapId),railwaySchema,new AbortController().signal,"PUT",{points})
+      .then(()=>setRailError(false),()=>setRailError(true));
+  }
   const destinations=regions;
   const previewKind=stage==="place" && data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
   const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number,keepView:boolean,point:{x:number;z:number}|null)=>void>(()=>{});
@@ -91,6 +119,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const overview=useRef<()=>void>(()=>{});
   const [dropHint,setDropHint]=useState("");
   const spotLayer=useRef<HTMLDivElement>(null);
+  const railLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
   const received=data.pins.flatMap(pin=>pin.letterId===null || isInTransit(pin)?[]:[{...pin,letterId:pin.letterId}]);
@@ -108,7 +137,31 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select,selectionOutline,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,selectionOutline,placeLandmarks,updateSightlines,districtCodeAt,setRailway,railHeight}=createIsland(data.ownerSigunguCode,data.pins,railView.current.draft??railView.current.saved);
+    const railState=railView.current;
+    railLayer.current?.replaceChildren();
+    let railEls:HTMLButtonElement[]=[];
+    // 편집 중인 점마다 화면 위치에 버튼을 둔다. 점 개수가 바뀔 때만 버튼을 새로 만든다.
+    function syncRailHandles(){
+      const pts=railState.draft;
+      const layer=railLayer.current;
+      if(!layer)return;
+      if(!pts){layer.replaceChildren();railEls=[];return;}
+      if(railEls.length!==pts.length){
+        layer.replaceChildren();
+        railEls=pts.map((_,i)=>{
+          const b=document.createElement("button");b.type="button";b.className=styles.railHandle;
+          b.setAttribute("aria-label","기찻길 점 "+(i+1));b.onclick=()=>railState.pick(i);
+          layer.appendChild(b);return b;});
+      }
+      const w=canvas!.clientWidth,h=canvas!.clientHeight;
+      pts.forEach(([x,z],i)=>{
+        const v=island.localToWorld(new THREE.Vector3(x,railHeight(x,z),z)).project(camera);
+        const b=railEls[i];b.style.left=(1+v.x)*w/2+"px";b.style.top=(1-v.y)*h/2+"px";
+        b.setAttribute("aria-pressed",String(railState.sel===i));
+      });
+    }
+    railState.setRail=setRailway;railState.refresh=syncRailHandles;
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
@@ -118,7 +171,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     controls.enablePan=false;controls.enableDamping=true;controls.minZoom=.8;controls.maxZoom=4;
     controls.maxPolarAngle=Math.PI*.53;
     const cameraHome=camera.position.clone();
-    const refreshSightlines=()=>updateSightlines(camera);
+    const refreshSightlines=()=>{updateSightlines(camera);syncRailHandles();};
     controls.addEventListener("change",refreshSightlines);
     let previewing=false;
     let framedRegion:string|null=null;
@@ -340,6 +393,12 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     function cancel(){start=null;}
     function up(e:PointerEvent){
       if(!start || start.id!==e.pointerId)return;
+      if(railState.draft && railState.sel!==null){
+        start=null;
+        const hit=rayAt(e.clientX,e.clientY).intersectObject(island,true)[0];
+        if(hit){const p=island.worldToLocal(hit.point.clone());railState.move(p.x,p.z);}
+        return;
+      }
       if(previewing){
         const code=dropRegion(e.clientX,e.clientY);
         start=null;if(code)pickRegion(code);return;
@@ -444,10 +503,21 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   }
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <div ref={spotLayer} className={styles.spotLayer} />
+    <div ref={railLayer} className={styles.spotLayer} />
+    {data.isOwner && !inventoryOpen && railDraft===null && <button type="button" className={styles.railToggle} onClick={startRail}>기찻길 편집</button>}
+    {railDraft!==null && !inventoryOpen && <div className={styles.railBar} role="region" aria-label="기찻길 편집">
+      <p>{railSel===null?"점을 누르고 지도를 누르면 옮겨져요":"지도를 눌러 이 점을 옮기세요"}</p>
+      <div>
+        <button type="button" onClick={resetRail}>기본 경로</button>
+        <button type="button" onClick={cancelRail}>취소</button>
+        <button type="button" className={styles.primary} onClick={saveRail}>저장</button>
+      </div>
+      {railError && <small role="status">기찻길을 서버에 저장하지 못했어요.</small>}
+    </div>}
     {!inventoryOpen && <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통 · 내 트리 {grown.length+1}단계</p></div></header>}
     {!mapId && <div className={styles.caption}>{pending?"마일맵 불러오는 중":failed?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
     {landmarkName && !inventoryOpen && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)} aria-label={landmarkName+" · 전체 지도 보기"}>전체 지도 보기</button>}
-    {!inventoryOpen && <button type="button" className={styles.inventoryToggle} aria-controls="landmark-inventory"
+    {!inventoryOpen && railDraft===null && <button type="button" className={styles.inventoryToggle} aria-controls="landmark-inventory"
       onClick={()=>{chooseRegion.current(null);setStage("shelf");setInventoryOpen(true);selectItem(regions.length?landmarkKind(regions[0]):0);}}>랜드마크 보관함</button>}
     {inventoryOpen && <div className={styles.buildHud}>
       <div className={styles.regionPill}>{stage==="shelf"?"랜드마크 보관함":<>

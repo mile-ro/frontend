@@ -1,5 +1,6 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { DEFAULT_RAIL, type RailPoints } from "./railway";
 
 type Height = (x:number,z:number)=>number;
 
@@ -45,12 +46,10 @@ function carriage(engine:boolean){
   mesh.castShadow=true;return mesh;
 }
 
-/** carCount: 이동 중인 편지 수만큼 객차를 붙여요. 기관차는 항상 1대 */
-export function postRailway(height:Height, carCount:number){
+/** carCount: 이동 중인 편지 수만큼 객차를 붙여요. 기관차는 항상 1대. points: 주인이 편집한 기찻길(없으면 기본 경로) */
+export function postRailway(height:Height, carCount:number, points:RailPoints=DEFAULT_RAIL){
   const group=new T.Group();
-  const waypoints=[[128.35,38.03],[128.65,37.65],[128.91,37.05],[128.96,36.4],
-    [128.8,35.86],[128.56,36.27],[128.53,36.91],[128.26,37.55]];
-  const route=new T.CatmullRomCurve3(waypoints.map(([lon,lat])=>new T.Vector3((lon-127.65)*1.48,0,(36-lat)*1.84)),true);
+  const route=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)),true);
   function pose(t:number){
     const position=route.getPointAt(t);
     position.y=height(position.x,position.z)+.045;
