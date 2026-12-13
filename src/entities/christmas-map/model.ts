@@ -32,6 +32,9 @@ export type MapPin = z.infer<typeof mapPinSchema>;
 /** 이동 중: 출발했고 아직 도착 전. 섬이 아니라 기차에 실려 있어요 */
 export const isInTransit = (pin: { departedAt?: string | null; arrivedAt?: string | null }) => !!pin.departedAt && !pin.arrivedAt;
 
+/** 도착했지만 아직 안 연 편지. 지도에서 빛나요 */
+export const isUnopened = (pin: { arrivedAt?: string | null; openedAt?: string | null }) => !!pin.arrivedAt && !pin.openedAt;
+
 export const mileMapSchema = z.object({
   milemapId: z.string(),
   name: z.string(),

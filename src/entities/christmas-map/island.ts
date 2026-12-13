@@ -2,7 +2,7 @@ import { clearance, footprint } from "./landmark-spacing";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { postRailway } from "./post-train";
-import { isInTransit } from "./model";
+import { isInTransit, isUnopened } from "./model";
 import { christmasLandmark } from "./landmark";
 import districts from "@/entities/sigungu/sigungu.json";
 
@@ -22,6 +22,16 @@ function point(code: string) {
     if(squared<distance){closest=vertex;distance=squared;}
   }
   return {x:closest[0],z:closest[1]};
+}
+
+/** 열어볼 편지가 있으면 오브제를 은은하게 빛나게 해요 */
+function glow(object: T.Object3D) {
+  object.traverse(part => {
+    if (part instanceof T.Mesh) {
+      const m = part.material as T.MeshStandardMaterial;
+      m.emissive.setHex(0xffc75e); m.emissiveIntensity = .35;
+    }
+  });
 }
 
 function model(kind: "tree" | "gift" | "mail") {
@@ -250,6 +260,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     const p=point(code);if(!p)continue;
     const gift=pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && /gift|present/i.test(pin.envelopeDesign??""));
     const marker=model(gift?"gift":"mail");
+    if(pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && isUnopened(pin)))glow(marker);
     // Leave the district center available for its landmark. Keep the envelope on land.
     const offset=coast.vertices.reduce((best,v)=>{
       const d=Math.hypot(v[0]-p.x,v[1]-p.z);
@@ -389,6 +400,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       const at=spread(pin.departureSigunguCode,order++)!;
       const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
       const object=model(kind);
+      if(isUnopened(pin))glow(object);
       object.scale.setScalar(.55);
       object.position.copy(at);
       object.traverse(part=>{part.userData.pinIndex=index;});
