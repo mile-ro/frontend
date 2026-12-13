@@ -181,6 +181,23 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     maskBytes[offset+2]=codes.has(centers[index].code)||centers[index].code===ownerCode?0:255;
     maskBytes[offset+3]=coastPixels[offset+3];
   }
+  function selectionOutline(code:string){
+    const id=centers.findIndex(center=>center.code===code);
+    const outline:T.Vector3[]=[];
+    function belongs(pixel:number){
+      const i=pixel*4;
+      return maskBytes[i+3]>0 && maskBytes[i]+256*maskBytes[i+1]===id;
+    }
+    for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+      const pixel=row*width+col;
+      if(!belongs(pixel))continue;
+      if(col>0 && col+1<width && row>0 && row+1<height &&
+        belongs(pixel-1) && belongs(pixel+1) && belongs(pixel-width) && belongs(pixel+width))continue;
+      const x=-4+(col+.5)*8/width,z=-6+(row+.5)*12/height;
+      outline.push(new T.Vector3(x,relief(x,z).y,z));
+    }
+    return outline;
+  }
   const maskTexture=new T.DataTexture(maskBytes,width,height);
   maskTexture.needsUpdate=true;
   const selected={value:-1};
@@ -410,6 +427,6 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     }
     previousTime=seconds;
   }
-  return {group,animate,select,placeLandmarks,updateSightlines,
+  return {group,animate,select,selectionOutline,placeLandmarks,updateSightlines,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }

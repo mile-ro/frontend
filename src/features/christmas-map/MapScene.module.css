@@ -45,3 +45,4 @@
 .spot[aria-pressed=true],.dragHandle{cursor:grab}
 .dragHandle{display:inline-flex;vertical-align:middle;margin-right:8px;border-radius:10px;background:#eee8d4;border:1px solid #dbcead}
 .allRegions{pointer-events:auto;margin-left:auto;margin-right:8px;padding:8px 12px;border:1px solid #ffffff40;border-radius:20px;background:#1b3129eb;color:#fff8e1}
+.selectionLeader{position:absolute;height:1.5px;background:#73511f;transform-origin:left center}

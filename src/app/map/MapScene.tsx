@@ -101,7 +101,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,selectionOutline,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins);
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
@@ -189,15 +189,24 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     };
     const markers=island.children.filter(child=>child.userData.home || child.userData.region);
     const container=labels.current!;
-    const picked={marker:new THREE.Object3D(),tag:document.createElement("span")};
-    picked.tag.hidden=true;container.appendChild(picked.tag);island.add(picked.marker);
+    const selectedTag=document.createElement("span");
+    const leader=document.createElement("i");
+    leader.className=styles.selectionLeader;
+    container.append(leader,selectedTag);
+    let outline:THREE.Vector3[]=[];
+    let selectedCode:string|null=null;
+    function clearCallout(){
+      outline=[];selectedCode=null;
+      selectedTag.hidden=true;leader.hidden=true;controls.maxZoom=4;
+    }
+    clearCallout();
     const tags=markers.map(marker=>{
       const code=marker.userData.home??marker.userData.region;
       const tag=document.createElement("span");tag.textContent=regionLabel(code);
       container.appendChild(tag);return {marker,tag,code};
     });
     focusCamera.current=code=>{
-      setLandmarkName(null);
+      clearCallout();setLandmarkName(null);
       const marker=tags.find(t=>t.code===code)?.marker;
       if(!marker){controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;}
       else{controls.target.copy(marker.position);controls.target.z+=1.8;
@@ -207,9 +216,24 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     chooseRegion.current=code=>{
       const center=select(code);
       if(!center || !code){focusCamera.current(null);return;}
+      selectedCode=code;
+      outline=selectionOutline(code);
+      selectedTag.textContent=regionLabel(code);
+      const hasLetters=data.pins.some(pin=>pin.departureSigunguCode===code);
+      let zoom=2.8;
+      if(outline.length && !hasLetters){
+        const bounds=new THREE.Box3().setFromPoints(outline);
+        bounds.getCenter(center);
+        const size=bounds.getSize(new THREE.Vector3());
+        controls.maxZoom=8;
+        // Frame small districts with enough surrounding land to keep their location legible.
+        const targetWidth=Math.min(canvas!.clientWidth*.34,168);
+        const pixelsPerUnit=canvas!.clientWidth/(camera.right-camera.left);
+        zoom=THREE.MathUtils.clamp(targetWidth/(Math.max(size.x,size.z*.8)+.032)/pixelsPerUnit,2.8,controls.maxZoom);
+      }else controls.maxZoom=4;
       controls.target.copy(center);
       camera.position.copy(cameraHome).add(center);
-      camera.zoom=2.8;camera.updateProjectionMatrix();controls.update();
+      camera.zoom=zoom;camera.updateProjectionMatrix();controls.update();
       setLandmarkName(regionLabel(code));
     };
     // Render shelf thumbnails from the same meshes that stand on the map.
@@ -332,15 +356,11 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       }
       const code=landmark.userData.landmark??landmark.userData.region??landmark.parent?.userData.home;
       if(code){
-        picked.tag.hidden=true;picked.tag.textContent="";
         chooseRegion.current(code);
       }else if(hit.object.userData.terrain){
         const p=island.worldToLocal(hit.point.clone());
         const code=districtCodeAt(p.x,p.z);
         chooseRegion.current(code);
-        picked.marker.position.copy(p);
-        picked.tag.textContent=regionLabel(code);
-        picked.tag.hidden=false;
       }
     }
     canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);
@@ -361,8 +381,25 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       controls.update();island.position.y=previewing?0:.035*Math.sin(time*.001);renderer.render(scene,camera);
       if(previewing)positionTargets();
       const occupied:{x:number;y:number}[]=[];
-      for(const {marker,tag} of (picked.tag.textContent?[picked,...tags]:tags)){
-        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker===picked.marker?.09:marker.userData.home?1.22*marker.scale.y:.65;v.project(camera);
+      if(outline.length){
+        const projected=new THREE.Vector3();
+        let edgeX=0,edgeY=Infinity;
+        for(const point of outline){
+          projected.copy(point).applyMatrix4(island.matrixWorld).project(camera);
+          const y=(1-projected.y)*canvas.clientHeight/2;
+          if(y<edgeY){edgeY=y;edgeX=(1+projected.x)*canvas.clientWidth/2;}
+        }
+        const x=THREE.MathUtils.clamp(edgeX+22,60,canvas.clientWidth-60),y=edgeY-24;
+        selectedTag.hidden=false;leader.hidden=false;
+        selectedTag.style.left=x+"px";selectedTag.style.top=y+"px";
+        leader.style.left=edgeX+"px";leader.style.top=edgeY+"px";
+        leader.style.width=Math.hypot(x-edgeX,y-edgeY)+"px";
+        leader.style.transform="rotate("+Math.atan2(y-edgeY,x-edgeX)+"rad)";
+        occupied.push({x,y});
+      }else{selectedTag.hidden=true;leader.hidden=true;}
+      for(const {marker,tag,code} of tags){
+        if(outline.length && code===selectedCode){tag.hidden=true;continue;}
+        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker.userData.home?1.22*marker.scale.y:.65;v.project(camera);
         const x=(1+v.x)*canvas.clientWidth/2,y=(1-v.y)*canvas.clientHeight/2;
         tag.hidden=occupied.some(p=>Math.abs(p.x-x)<75 && Math.abs(p.y-y)<22);
         if(!tag.hidden){tag.style.left=x+"px";tag.style.top=y+"px";occupied.push({x,y});}
@@ -398,7 +435,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     <div ref={spotLayer} className={styles.spotLayer} />
     {!inventoryOpen && <header className={styles.header}><div><h1>{data.name}의 마일맵</h1><p>편지 {data.letterCount}통 · 내 트리 {grown.length+1}단계</p></div></header>}
     {!mapId && <div className={styles.caption}>{pending?"마일맵 불러오는 중":failed?"내 지도를 불러오지 못했어요 · 예시 섬":"미리보기 · 예시 섬"}</div>}
-    {landmarkName && !inventoryOpen && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)}>{landmarkName} · 전체 지도 보기</button>}
+    {landmarkName && !inventoryOpen && <button className={styles.landmarkBack} onClick={()=>chooseRegion.current(null)} aria-label={landmarkName+" · 전체 지도 보기"}>전체 지도 보기</button>}
     {!inventoryOpen && <button type="button" className={styles.inventoryToggle} aria-controls="landmark-inventory"
       onClick={()=>{chooseRegion.current(null);setStage("shelf");setInventoryOpen(true);selectItem(regions.length?landmarkKind(regions[0]):0);}}>랜드마크 보관함</button>}
     {inventoryOpen && <div className={styles.buildHud}>
