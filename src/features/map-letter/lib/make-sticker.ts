@@ -104,16 +104,16 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
 }
 
 /** 배경이 이미 투명한 사진: 지우기 없이 그 모양 그대로 테두리만 둘러요 */
-export function stickerFromCutout({ photo, pixels }: PreparedPhoto): Promise<Blob> {
+export async function stickerFromCutout({ photo, pixels }: PreparedPhoto): Promise<Blob> {
   const [mask, mctx] = canvas(photo.width, photo.height);
   const own = new ImageData(photo.width, photo.height);
   for (let i = 3; i < pixels.length; i += 4) own.data[i] = pixels[i];
   mctx.putImageData(own, 0, 0);
-  return finish(photo, mask);
+  return (await finish(photo, mask)).blob;
 }
 
 /** 모델이 준 「주인공일 확률」(사진 크기, 0~1)로 스티커를 만들어요. 테두리를 사진 색 경계에 붙이고 얼룩을 정리한 뒤 둘러요 */
-export function stickerFromMask({ photo, pixels }: PreparedPhoto, prob: Float32Array): Promise<Blob> {
+export function stickerFromMask({ photo, pixels }: PreparedPhoto, prob: Float32Array) {
   const [mask, mctx] = canvas(photo.width, photo.height);
   const shape = new ImageData(photo.width, photo.height);
   for (let i = 0; i < prob.length; i++) shape.data[i * 4 + 3] = Math.round(prob[i] * 255);
@@ -123,7 +123,7 @@ export function stickerFromMask({ photo, pixels }: PreparedPhoto, prob: Float32A
 }
 
 /** 주인공 모양(알파)을 512 칸에 흰 테두리를 둘러 PNG 로 */
-async function finish(photo: HTMLCanvasElement, mask: HTMLCanvasElement): Promise<Blob> {
+async function finish(photo: HTMLCanvasElement, mask: HTMLCanvasElement) {
   const box = measure(mask);
   if (box.cover < MIN_COVER || box.w < 8 || box.h < 8) throw new NoSubjectError();
 
@@ -166,7 +166,7 @@ async function finish(photo: HTMLCanvasElement, mask: HTMLCanvasElement): Promis
 
   const blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, "image/png"));
   if (!blob || blob.size > PHOTO_MAX_BYTES) throw new ImageReadError();
-  return blob;
+  return { blob, cover: box.cover };
 }
 
 /** 만들기가 너무 오래 걸려요 (저사양 · 느린 망). 계산은 멈출 수 없어서, 쓰는 쪽이 결과를 버려요 */

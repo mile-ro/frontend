@@ -46,7 +46,7 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
   );
   const repick = () => input.current?.click();
 
-  if (state.kind === "tap") return <Tap photoUrl={state.photoUrl} ready={state.ready} onTap={onTap} onBack={onBack} toast={toast} />;
+  if (state.kind === "tap") return <Tap photoUrl={state.photoUrl} ready={state.ready} onUseDefault={onUseDefault} onTap={onTap} onBack={onBack} toast={toast} />;
 
   if (state.kind === "making") return <Making photoUrl={state.photoUrl} onBack={onBack} onUseDefault={onUseDefault} toast={toast} />;
 
@@ -114,7 +114,8 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
 }
 
 /** 사진을 보여 주고 주인공을 한 번 누르게 해요. 사진을 읽는 동안(3초 안팎)에도 누를 수 있고, 다 읽으면 바로 따요 */
-function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; ready: boolean; onTap: (x: number, y: number) => void; onBack: () => void; toast: ReactNode }) {
+function Tap({ photoUrl, ready, onTap, onBack, onUseDefault, toast }: { onUseDefault: () => void; photoUrl: string; ready: boolean; onTap: (x: number, y: number) => void; onBack: () => void; toast: ReactNode }) {
+  const slow = useSlow(!ready);
   return (
     <ScreenLayout
       top={<TopBar onBack={onBack} />}
@@ -122,6 +123,7 @@ function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; read
       cta={
         <>
           {toast}
+          {slow && <Button variant="secondary" onClick={onUseDefault}>기본 스티커로 할게요</Button>}
           <Button variant="text" onClick={onBack}>취소</Button>
         </>
       }
@@ -131,6 +133,7 @@ function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; read
         className={styles.tapBox}
         aria-label="사진에서 스티커로 만들 곳 누르기"
         onClick={(e) => {
+          if (e.detail === 0) return onTap(0.5, 0.5); // 키보드와 보조 기술은 사진 중앙을 선택해요
           const r = e.currentTarget.querySelector("img")?.getBoundingClientRect();
           if (!r || !r.width || !r.height) return;
           const x = (e.clientX - r.left) / r.width;
@@ -147,12 +150,18 @@ function Tap({ photoUrl, ready, onTap, onBack, toast }: { photoUrl: string; read
 
 const SLOW_MS = 8000; // 보통 2~3초. 이보다 걸리면 기다리지 말고 기본 스티커로 갈 수 있게 해요
 
-function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; onBack: () => void; onUseDefault: () => void; toast: ReactNode }) {
+function useSlow(waiting: boolean) {
   const [slow, setSlow] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setSlow(true), SLOW_MS);
-    return () => clearTimeout(t);
-  }, []);
+    if (!waiting) return;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [waiting]);
+  return waiting && slow;
+}
+
+function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; onBack: () => void; onUseDefault: () => void; toast: ReactNode }) {
+  const slow = useSlow(true);
   return (
     <ScreenLayout
       backdrop="paper-dots"

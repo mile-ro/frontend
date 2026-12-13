@@ -21,7 +21,7 @@ import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-s
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
 import { NoSubjectError, preparePhoto, stickerFromCutout, stickerFromMask, StickerTimeoutError, within, type PreparedPhoto } from "@/features/map-letter/lib/make-sticker";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
-import { candidatesAt, embedPhoto, SegmenterLoadError, type PhotoEmbedding } from "@/features/map-letter/lib/sam-segmenter";
+import { createSegmenter, SegmenterLoadError } from "@/features/map-letter/lib/sam-segmenter";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
@@ -189,21 +189,29 @@ export function WriteFlow() {
   const stickerBlob = useRef<Blob | null>(null);
   const stickerBlobs = useRef<Blob[]>([]); // 후보별 스티커. 고른 것이 stickerBlob
   const stickerRun = useRef(0); // 「취소」 · 다른 사진을 고르면 앞의 만들기 결과는 버려요
-  const prepared = useRef<{ photoUrl: string; photo: Promise<PreparedPhoto>; embedding: Promise<PhotoEmbedding> } | null>(null);
+  const prepared = useRef<{ photoUrl: string; photo: PreparedPhoto; segmenter: ReturnType<typeof createSegmenter> } | null>(null);
   const urls = useRef<string[]>([]); // 화면에 띄운 사진 · 스티커 주소. 바꿀 때 메모리에서 놓아줘요
   const showUrl = (blob: Blob) => {
     const url = URL.createObjectURL(blob);
     urls.current.push(url);
     return url;
   };
-  const releaseUrls = () => {
-    urls.current.forEach((u) => URL.revokeObjectURL(u));
+  const releaseSticker = () => {
+    stickerRun.current++;
+    prepared.current?.segmenter.close();
+    prepared.current = null;
+    stickerBlob.current = null;
+    stickerBlobs.current = [];
+    urls.current.forEach((url) => URL.revokeObjectURL(url));
     urls.current = [];
   };
-  useEffect(() => releaseUrls, []);
+  useEffect(() => step === "sticker" ? releaseSticker : undefined, [step]);
   const stickerFailed = (run: number) => (e: unknown) => {
     if (run !== stickerRun.current) return;
-    if (e instanceof NoSubjectError) return setSticker({ kind: "failed" });
+    if (e instanceof NoSubjectError) {
+      releaseSticker();
+      return setSticker({ kind: "failed" });
+    }
     cancelSticker(); // 열 수 없는 사진 · 준비 실패는 A03 으로 돌아가서 알려요
     show(
       e instanceof SegmenterLoadError ? "인터넷 연결을 확인하고 다시 골라 주세요"
@@ -219,25 +227,22 @@ export function WriteFlow() {
     setSticker({ kind: "done", options: blobs.map(showUrl), picked, canRetap: prepared.current !== null });
   };
   const startSticker = (file: File) => {
-    const run = ++stickerRun.current;
-    releaseUrls();
-    stickerBlob.current = null;
-    stickerBlobs.current = [];
+    releaseSticker();
+    const run = stickerRun.current;
     const photoUrl = showUrl(file);
-    const photo = preparePhoto(file);
+    setSticker({ kind: "making", photoUrl });
+    const photo = within(preparePhoto(file), 30_000);
     go("sticker", step === "sticker");
     photo.then((p) => {
       if (run !== stickerRun.current) return;
       if (p.transparent) { // 이미 딴 사진(아이폰 꾹 누르기 등): 누를 것 없이 테두리만
-        prepared.current = null;
-        setSticker({ kind: "making", photoUrl });
         return within(stickerFromCutout(p), 30_000).then((blob) => showStickers(run, [blob], 0));
       }
-      const embedding = embedPhoto(p.photo);
-      prepared.current = { photoUrl, photo, embedding };
+      const segmenter = createSegmenter(p.photo);
+      prepared.current = { photoUrl, photo: p, segmenter };
       setSticker({ kind: "tap", photoUrl, ready: false });
       // 누르기 전에 실패하면(모델을 못 받음 등) 바로 알려요. 이미 눌렀다면 누른 쪽(tapSticker)이 알려요
-      return embedding.then(() => {
+      return within(segmenter.ready, 30_000).then(() => {
         if (run === stickerRun.current) setSticker((s) => (s?.kind === "tap" ? { ...s, ready: true } : s));
       });
     }).catch(stickerFailed(run));
@@ -248,33 +253,48 @@ export function WriteFlow() {
     else startSticker(selection);
   };
 
-  // 누른 곳의 후보(작은 부분 → 물체 → 더 넓게)를 모두 스티커로 만들어 두고, 사진의 2% 이상인 것 중 가장 큰 것을 먼저 보여 줘요
+  // 후보 순서와 무관하게 다듬은 뒤 남은 면적이 가장 큰 스티커를 먼저 보여 줘요.
   const tapSticker = (x: number, y: number) => {
     const ready = prepared.current;
     if (!ready) return;
     const run = ++stickerRun.current;
     setSticker({ kind: "making", photoUrl: ready.photoUrl });
     within((async () => {
-      const [p, embedding] = await Promise.all([ready.photo, ready.embedding]);
-      const { masks } = await candidatesAt(embedding, x * p.photo.width, y * p.photo.height);
+      const masks = await ready.segmenter.candidatesAt(x, y);
       const blobs: Blob[] = [];
+      let largest = 0;
+      let picked = 0;
       for (const mask of masks) {
-        try { blobs.push(await stickerFromMask(p, mask)); } catch (e) { if (!(e instanceof NoSubjectError)) throw e; }
+        if (run !== stickerRun.current) return;
+        try {
+          const { blob, cover } = await stickerFromMask(ready.photo, mask);
+          if (cover > largest) {
+            picked = blobs.length;
+            largest = cover;
+          }
+          blobs.push(blob);
+        } catch (e) {
+          if (!(e instanceof NoSubjectError)) throw e;
+        }
       }
       if (!blobs.length) throw new NoSubjectError();
-      return blobs;
-    })(), 30_000).then((blobs) => showStickers(run, blobs, blobs.length - 1), stickerFailed(run));
+      return { blobs, picked };
+    })(), 30_000).then((result) => {
+      if (result) showStickers(run, result.blobs, result.picked);
+    }, stickerFailed(run));
   };
   const retapSticker = () => {
     const ready = prepared.current;
     if (!ready) return;
     stickerRun.current++;
+    stickerBlobs.current = [];
+    stickerBlob.current = null;
+    // 첫 주소는 다시 누를 원본 사진이고 나머지는 이전 후보예요.
+    for (const url of urls.current.splice(1)) URL.revokeObjectURL(url);
     setSticker({ kind: "tap", photoUrl: ready.photoUrl, ready: true });
   };
   const cancelSticker = () => {
-    stickerRun.current++;
-    stickerBlob.current = null;
-    prepared.current = null;
+    releaseSticker();
     setSticker(null);
     if (window.history.state?.writeStep === "sticker") stepBack(); // 단계 이동은 popstate 에서
     else setStep("object");
