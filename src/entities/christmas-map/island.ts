@@ -260,7 +260,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     homeFootprint=footprint(new T.Box3().setFromObject(tree));
     tree.scale.setScalar(1);
   }
-  function placeLandmarks(placements:Record<string,LandmarkPlacement>,previewKind:number|null,growth:number){
+  function placeLandmarks(placements:Record<string,LandmarkPlacement>,previewKind:number|null,growth:number,dropPoint:{x:number;z:number}|null){
     targetScale=1+.1*growth;
     if(tree && previousTime===null)tree.scale.setScalar(targetScale);
     for(const mesh of scenery.children){
@@ -289,10 +289,11 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       landmark.rotation.y=.24+turn*Math.PI/2;
       landmark.scale.setScalar(.65);
       const bounds=new T.Box3().setFromObject(landmark);
+      const preferred=Number(kind)===previewKind && dropPoint ? dropPoint : anchor;
       const candidates=(sites.get(code)??[]).filter(({position})=>{
         const candidate=footprint(bounds.clone().translate(position));
         return occupied.every(obstacle=>clearance(candidate,obstacle)>=.035);
-      }).sort((a,b)=>Math.hypot(a.position.x-anchor.x,a.position.z-anchor.z)-Math.hypot(b.position.x-anchor.x,b.position.z-anchor.z));
+      }).sort((a,b)=>Math.hypot(a.position.x-preferred.x,a.position.z-preferred.z)-Math.hypot(b.position.x-preferred.x,b.position.z-preferred.z));
       const chosen=candidates.find(c=>c.id===site)??candidates[0];
       if(!chosen){landmark.geometry.dispose();landmark.material.dispose();continue;}
       if(Number(kind)===previewKind){
@@ -376,5 +377,6 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     }
     previousTime=seconds;
   }
-  return {group,animate,select,placeLandmarks,updateSightlines};
+  return {group,animate,select,placeLandmarks,updateSightlines,
+    districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }

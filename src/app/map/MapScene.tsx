@@ -56,6 +56,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const [inventoryOpen,setInventoryOpen]=useState(false);
   const [stage,setStage]=useState<"shelf"|"place"|"done">("shelf");
   const [options,setOptions]=useState<{selectedSite:number|null;choices:number[]}>({selectedSite:null,choices:[]});
+  const [dropPoint,setDropPoint]=useState<{x:number;z:number}|null>(null);
   const [site,setSite]=useState<number|null>(null);
   const [turn,setTurn]=useState(0);
   const [editing,setEditing]=useState<number|null>(null);
@@ -63,7 +64,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const [saveError,setSaveError]=useState(false);
   const destinations=regions;
   const previewKind=stage==="place" && data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
-  const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number,keepView:boolean)=>void>(()=>{});
+  const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number,keepView:boolean,point:{x:number;z:number}|null)=>void>(()=>{});
   function save(kind:number,code:string|null){
     if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
     if(code && options.selectedSite===null)return;
@@ -79,6 +80,9 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const [landmarkName,setLandmarkName]=useState<string|null>(null);
   const chooseRegion=useRef<(code:string|null)=>void>(()=>{});
   const gallery=useRef<HTMLDivElement>(null);
+  const dragIcon=useRef<HTMLImageElement>(null);
+  const overview=useRef<()=>void>(()=>{});
+  const [dropHint,setDropHint]=useState("");
   const spotLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
@@ -97,7 +101,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select,placeLandmarks,updateSightlines}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins);
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
@@ -111,9 +115,41 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     controls.addEventListener("change",refreshSightlines);
     let previewing=false;
     let framedRegion:string|null=null;
+    let activeKind:number|null=null;
+    let drag:{id:number;startX:number;startY:number;moving:boolean;source:HTMLElement}|null=null;
+    const root=canvas.parentElement!;
+    const ghost=document.createElement("img");
+    ghost.className=styles.dragGhost;ghost.alt="";ghost.hidden=true;root.appendChild(ghost);
+    const regionButtons=new Map<string,HTMLButtonElement>();
+    let focusDrop=false;
+    let suppressSpotClick=false;
+    function positionTargets(){
+      const w=canvas!.clientWidth,h=canvas!.clientHeight;
+      for(const {button,position} of spots){
+        const v=island.localToWorld(position.clone()).project(camera);
+        button.style.left=(1+v.x)*w/2+"px";button.style.top=(1-v.y)*h/2+"px";
+      }
+      for(const {marker,code} of tags){
+        const button=regionButtons.get(code);
+        if(!button || !marker.userData.region)continue;
+        const v=marker.getWorldPosition(new THREE.Vector3());v.y+=.65;v.project(camera);
+        button.style.left=(1+v.x)*w/2+"px";button.style.top=((1-v.y)*h/2-9)+"px";
+      }
+    }
+    overview.current=()=>{
+      controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
+      camera.updateProjectionMatrix();controls.update();positionTargets();
+    };
+    function pickRegion(code:string,spot:number|null=null,point:{x:number;z:number}|null=null){
+      focusDrop=true;setDropPoint(point);setDropHint("");setDestination(code);setSite(spot);
+    }
     let spots:{button:HTMLButtonElement;position:THREE.Vector3}[]=[];
-    placeOnMap.current=(values,kind,growth,keepView)=>{
-      const {target,selectedSite,spots:available}=placeLandmarks(values,kind,growth);
+    placeOnMap.current=(values,kind,growth,keepView,point)=>{
+      cancelDrag();activeKind=kind;regionButtons.clear();
+      if(dragIcon.current && kind!==null){
+        dragIcon.current.src=gallery.current?.querySelector<HTMLImageElement>('img[data-kind="'+kind+'"]')?.src??"";
+      }
+      const {target,selectedSite,spots:available}=placeLandmarks(values,kind,growth,point);
       setOptions({selectedSite,choices:available.map(spot=>spot.id)});
       spotLayer.current?.replaceChildren();
       spots=[];
@@ -122,18 +158,34 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         button.type="button";button.className=styles.spot;button.textContent="+";
         button.setAttribute("aria-label","빈자리 "+(index+1));
         button.setAttribute("aria-pressed",String(selectedSite===id));
-        button.onclick=()=>setSite(id);
+        button.dataset.site=String(id);
+        button.onclick=()=>{if(!suppressSpotClick)setSite(id);};
         spotLayer.current?.appendChild(button);spots.push({button,position});
       });
       const region=kind===null?null:values[kind]?.code;
-      if(target && region!==framedRegion){
+      if(kind!==null){
+        for(const marker of island.children.filter(o=>o.userData.region)){
+          const code=String(marker.userData.region);
+          const button=document.createElement("button");
+          button.type="button";button.className=styles.dropRegion;
+          button.textContent=regionLabel(code);button.dataset.dropRegion=code;
+          button.setAttribute("aria-label",regionLabel(code)+"에 배치");
+          button.setAttribute("aria-pressed",String(code===region));
+          button.onclick=()=>pickRegion(code);
+          spotLayer.current?.appendChild(button);regionButtons.set(code,button);
+        }
+      }
+      if(target && (focusDrop || (framedRegion && region!==framedRegion))){
         controls.target.copy(target);controls.target.y+=.18;
         camera.position.copy(cameraHome).add(controls.target);camera.zoom=3.7;
+      }else if(target && region!==framedRegion){
+        controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
       }else if(!target && !keepView && (previewing || framedRegion)){
         controls.target.set(0,0,0);camera.position.copy(cameraHome);camera.zoom=1;
       }
+      focusDrop=false;
       if(!keepView)framedRegion=region;
-      previewing=kind!==null;camera.updateProjectionMatrix();controls.update();refreshSightlines();
+      previewing=kind!==null;camera.updateProjectionMatrix();controls.update();refreshSightlines();positionTargets();
     };
     const markers=island.children.filter(child=>child.userData.home || child.userData.region);
     const container=labels.current!;
@@ -174,6 +226,76 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       if(img)img.src=canvas.toDataURL();
       iconScene.remove(copy);copy.geometry.dispose();copy.material.dispose();
     });
+    const terrain=island.children.find(o=>o.userData.terrain)!;
+    function rayAt(x:number,y:number){
+      const rect=canvas!.getBoundingClientRect();
+      const ray=new THREE.Raycaster();
+      ray.setFromCamera(new THREE.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera);
+      return ray;
+    }
+    function dropRegion(x:number,y:number){
+      const over=document.elementFromPoint(x,y);
+      const label=over?.closest<HTMLElement>("[data-drop-region]");
+      if(label)return label.dataset.dropRegion;
+      if(over?.closest("[data-site]"))return framedRegion??undefined;
+      if(over!==canvas)return;
+      const hit=rayAt(x,y).intersectObject(terrain)[0];
+      if(hit){
+        const local=island.worldToLocal(hit.point.clone());
+        const code=districtCodeAt(local.x,local.z);
+        if(regionButtons.has(code))return code;
+      }
+    }
+    function beginDrag(e:PointerEvent){
+      if(activeKind===null || drag || !e.isPrimary || e.button!==0)return;
+      const el=e.target;
+      if(!(el instanceof HTMLElement))return;
+      const fromModel=el===canvas && rayAt(e.clientX,e.clientY).intersectObject(island,true).some(hit=>hit.object.userData.preview);
+      suppressSpotClick=false;
+      if(!fromModel && !el.closest("[data-drag-landmark]") && !el.closest("."+styles.spot+'[aria-pressed="true"]'))return;
+      e.stopPropagation();
+      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,moving:false,source:el};
+      el.setPointerCapture(e.pointerId);
+      ghost.src=gallery.current?.querySelector<HTMLImageElement>('img[data-kind="'+activeKind+'"]')?.src??"";
+      controls.enabled=false;
+    }
+    function dragMove(e:PointerEvent){
+      if(!drag || drag.id!==e.pointerId)return;
+      if(!drag.moving && Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
+      if(!drag.moving){
+        overview.current();
+      }
+      drag.moving=true;ghost.hidden=false;
+      ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";
+      const code=dropRegion(e.clientX,e.clientY);
+      for(const [key,button] of regionButtons)button.toggleAttribute("data-over",key===code);
+    }
+    function cancelDrag(){
+      const current=drag;drag=null;ghost.hidden=true;controls.enabled=true;
+      if(current?.source.hasPointerCapture(current.id))current.source.releasePointerCapture(current.id);
+      for(const button of regionButtons.values())button.removeAttribute("data-over");
+    }
+    function endDrag(e:PointerEvent){
+      if(!drag || drag.id!==e.pointerId)return;
+      const code=drag.moving?dropRegion(e.clientX,e.clientY):null;
+      const spot=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-site]");
+      if(drag.moving){
+        suppressSpotClick=true;
+        if(code){
+          const hit=rayAt(e.clientX,e.clientY).intersectObject(terrain)[0];
+          const at=hit && island.worldToLocal(hit.point.clone());
+          pickRegion(code,spot?Number(spot.dataset.site):null,at && districtCodeAt(at.x,at.z)===code?{x:at.x,z:at.z}:null);
+        }
+        else setDropHint("편지를 받은 지역 이름이나 금빛 자리에 놓아 주세요.");
+      }
+      cancelDrag();
+    }
+    function lostDrag(e:PointerEvent){if(drag?.id===e.pointerId)cancelDrag();}
+    root.addEventListener("pointerdown",beginDrag,true);
+    root.addEventListener("pointermove",dragMove,true);
+    root.addEventListener("pointerup",endDrag,true);
+    root.addEventListener("pointercancel",lostDrag,true);
+    root.addEventListener("lostpointercapture",lostDrag,true);
     let start:{id:number;x:number;y:number}|null=null;
     function down(e:PointerEvent){
       start=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
@@ -183,12 +305,13 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     }
     function cancel(){start=null;}
     function up(e:PointerEvent){
-      if(previewing || !start || start.id!==e.pointerId)return;
+      if(!start || start.id!==e.pointerId)return;
+      if(previewing){
+        const code=dropRegion(e.clientX,e.clientY);
+        start=null;if(code)pickRegion(code);return;
+      }
       start=null;
-      const rect=canvas!.getBoundingClientRect();
-      const ray=new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height),camera);
-      const hits=ray.intersectObject(island,true).filter(({object})=>{
+      const hits=rayAt(e.clientX,e.clientY).intersectObject(island,true).filter(({object})=>{
         for(let node:THREE.Object3D|null=object;node;node=node.parent){
           if(!node.visible)return false;
         }
@@ -213,15 +336,10 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         chooseRegion.current(code);
       }else if(hit.object.userData.terrain){
         const p=island.worldToLocal(hit.point.clone());
-        const nearest=SIGUNGU.reduce((best,d)=>{
-          const dx=d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48;
-          const dz=d.name==="울릉군"?-2.45:(36-d.latitude)*1.84;
-          const dist=(p.x-dx)**2+(p.z-dz)**2;
-          return dist<best.dist?{dist,code:d.code}:best;
-        },{dist:Infinity,code:""});
-        chooseRegion.current(nearest.code);
+        const code=districtCodeAt(p.x,p.z);
+        chooseRegion.current(code);
         picked.marker.position.copy(p);
-        picked.tag.textContent=regionLabel(nearest.code);
+        picked.tag.textContent=regionLabel(code);
         picked.tag.hidden=false;
       }
     }
@@ -241,11 +359,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       animate(time/1000);
       dust.position.y=-.18*Math.sin(time*.00035);dust.rotation.y=.09*Math.sin(time*.00015);
       controls.update();island.position.y=previewing?0:.035*Math.sin(time*.001);renderer.render(scene,camera);
-      for(const {button,position} of spots){
-        const v=island.localToWorld(position.clone()).project(camera);
-        button.style.left=(1+v.x)*canvas.clientWidth/2+"px";
-        button.style.top=(1-v.y)*canvas.clientHeight/2+"px";
-      }
+      if(previewing)positionTargets();
       const occupied:{x:number;y:number}[]=[];
       for(const {marker,tag} of (picked.tag.textContent?[picked,...tags]:tags)){
         const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker===picked.marker?.09:marker.userData.home?1.22*marker.scale.y:.65;v.project(camera);
@@ -254,7 +368,11 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         if(!tag.hidden){tag.style.left=x+"px";tag.style.top=y+"px";occupied.push({x,y});}
       }
     });
-    return ()=>{container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
+    return ()=>{cancelDrag();ghost.remove();
+      root.removeEventListener("pointerdown",beginDrag,true);root.removeEventListener("pointermove",dragMove,true);
+      root.removeEventListener("pointerup",endDrag,true);root.removeEventListener("pointercancel",lostDrag,true);
+      root.removeEventListener("lostpointercapture",lostDrag,true);
+      container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("pointercancel",cancel);observer.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
       if(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
@@ -264,17 +382,17 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     const unlocked=new Set(data.pins.map(p=>landmarkKind(p.departureSigunguCode)));
     const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>unlocked.has(Number(kind)) && data.pins.some(pin=>pin.departureSigunguCode===p.code)));
     if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
-    placeOnMap.current(shown,previewKind,grown.length,stage==="done");
-  },[data,placements,previewKind,destination,site,turn,grown,stage]);
+    placeOnMap.current(shown,previewKind,grown.length,stage==="done",dropPoint);
+  },[data,placements,previewKind,destination,site,turn,grown,stage,dropPoint]);
   function selectItem(kind:number){
     const saved=placements[kind];
-    setEditing(kind);
+    setDropPoint(null);setDropHint("");setEditing(kind);
     setDestination(saved && regions.includes(saved.code)?saved.code:regions[0]??"");
     setSite(saved?.site??null);setTurn(saved?.turn??0);
   }
   function changeRegion(offset:number){
     const i=(regions.indexOf(destination)+offset+regions.length)%regions.length;
-    setDestination(regions[i]);setSite(null);
+    setDropPoint(null);setDropHint("");setDestination(regions[i]);setSite(null);
   }
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <div ref={spotLayer} className={styles.spotLayer} />
@@ -289,6 +407,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         {regionLabel(destination)}
         {stage==="place" && regions.length>1 && <button aria-label="다음 지역" onClick={()=>changeRegion(1)}>›</button>}
       </>}</div>
+      {stage==="place" && <button className={styles.allRegions} onClick={()=>overview.current()}>전체 지도</button>}
       <button className={styles.round} aria-label={stage==="shelf"?"보관함 닫기":"보관함으로 돌아가기"} onClick={()=>{
         if(stage==="shelf")setInventoryOpen(false);
         setStage("shelf");
@@ -297,10 +416,13 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     {stage==="done" && inventoryOpen && <div className={styles.toast} role="status">✦　배치 완료</div>}
     <section id="landmark-inventory" hidden={!inventoryOpen} className={styles.tray} aria-label="랜드마크 보관함">
       <div className={styles.handle}/>
-      <h2>{stage==="shelf"?"랜드마크 보관함":editing!==null?landmarkNames[editing]:""}</h2>
+      <h2>{stage==="place" && <span data-drag-landmark="" className={styles.dragHandle} title="지도 위로 끌어 놓기">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={dragIcon} alt="끌어서 옮길 랜드마크" draggable={false} width="42" height="42"/>
+      </span>}{stage==="shelf"?"랜드마크 보관함":editing!==null?landmarkNames[editing]:""}</h2>
       <p>{stage==="shelf"?"모델 4종 중 "+new Set(regions.map(landmarkKind)).size+"종 열림":
         stage==="done"?regionLabel(destination)+"에 배치했어요.":
-        options.choices.length?"편지를 가리지 않는 빈자리 · "+(options.choices.indexOf(options.selectedSite!)+1)+" / "+options.choices.length:"빈자리가 부족해요. 다른 지역을 골라 주세요."}</p>
+        dropHint?dropHint:options.choices.length?"모델을 지역 이름 위로 끌어 놓거나 지역을 눌러 주세요.":"빈자리가 부족해요. 지도에서 다른 지역을 눌러 주세요."}</p>
       <div ref={gallery} hidden={stage!=="shelf"} className={styles.cards}>
         {landmarkNames.map((name,kind)=>{
           const unlocked=regions.some(code=>landmarkKind(code)===kind);
