@@ -55,3 +55,7 @@
 .railBar div{display:flex;gap:8px;justify-content:flex-end}
 .railBar button{border:1px solid #ffffff40;border-radius:20px;padding:8px 14px;background:transparent;color:inherit;font-weight:650}
 .railBar button.primary{background:#e3c579;color:#2a2110;border-color:transparent}
+.cardToggle{position:absolute;z-index:2;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);border:1px solid #d5cc9d60;border-radius:28px;padding:14px 18px;background:#193d30ed;color:#fff6e3;font-weight:650}
+.cardView{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0b1912f2;color:#fff8e1}
+.cardView img{max-height:78vh;max-width:90vw;aspect-ratio:9/16;object-fit:contain;border-radius:12px}
+.cardView button{border:1px solid #ffffff40;border-radius:20px;padding:8px 16px;background:transparent;color:inherit}

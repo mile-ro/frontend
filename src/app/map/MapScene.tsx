@@ -10,6 +10,7 @@ import { landmarkNames, landmarkKind, christmasLandmark } from "@/entities/chris
 import { isInTransit } from "@/entities/christmas-map/model";
 import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
 import { DEFAULT_RAIL, railwaySchema, type RailPoints } from "@/entities/christmas-map/railway";
+import { drawStoryCard } from "@/shared/lib/story-card";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import styles from "@/features/christmas-map/MapScene.module.css";
@@ -129,11 +130,24 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     focusCamera.current(data.pins.find(pin=>pin.letterId===focus)?.departureSigunguCode??null);
   },[data,focus]);
   const canvasRef=useRef<HTMLCanvasElement>(null);
+  // 지도 한 장면을 PNG 주소로 바꾼다. 효과(useEffect)가 그리기 함수를 채운다.
+  const snapshot=useRef<()=>string>(()=>"");
+  const [card,setCard]=useState<string|null>(null);
+  const [cardBusy,setCardBusy]=useState(false);
+  async function makeCard(){
+    setCardBusy(true);
+    try{
+      const blob=await drawStoryCard({eyebrow:data.name+" 마일맵",title:`편지 ${data.letterCount}통`,imageSrc:snapshot.current()});
+      setCard(URL.createObjectURL(blob));
+    }catch{setCard(null);}
+    setCardBusy(false);
+  }
   useEffect(()=>{
     const canvas=canvasRef.current;
     if(!canvas)return;
     const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+    // 모바일 배터리·발열을 위해 픽셀 비율 상한을 1.5로 낮춘다(1.75 → 1.5)
+    renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
@@ -162,6 +176,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       });
     }
     railState.setRail=setRailway;railState.refresh=syncRailHandles;
+    snapshot.current=()=>{renderer.render(scene,camera);return canvas!.toDataURL("image/png");};
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
     const sun=new THREE.DirectionalLight(0xffe3af,2.1);
@@ -444,7 +459,12 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     for(let i=0;i<particles.length;i++)particles[i]=(Math.random()-.5)*9;
     const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(particles,3));
     const dust=new THREE.Points(geo,new THREE.PointsMaterial({size:.025,color:0xffefc8,transparent:true,opacity:.7}));scene.add(dust);
+    // 화면 밖(스크롤로 가려짐, 다른 탭 등)이면 그리지 않는다. 다시 보이면 바로 이어 그린다.
+    let onScreen=true;
+    const visibility=new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;});
+    visibility.observe(canvas);
     renderer.setAnimationLoop(time=>{
+      if(!onScreen)return;
       animate(time/1000);
       dust.position.y=-.18*Math.sin(time*.00035);dust.rotation.y=.09*Math.sin(time*.00015);
       controls.update();island.position.y=previewing?0:.035*Math.sin(time*.001);renderer.render(scene,camera);
@@ -480,7 +500,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       root.removeEventListener("lostpointercapture",lostDrag,true);
       container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",move);canvas.removeEventListener("pointerup",up);
-      canvas.removeEventListener("pointercancel",cancel);observer.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
+      canvas.removeEventListener("pointercancel",cancel);observer.disconnect();visibility.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
       if(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
     });sun.shadow.dispose();renderer.dispose();};
   },[data,readable]);
@@ -505,6 +525,14 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     <div ref={spotLayer} className={styles.spotLayer} />
     <div ref={railLayer} className={styles.spotLayer} />
     {data.isOwner && !inventoryOpen && railDraft===null && <button type="button" className={styles.railToggle} onClick={startRail}>기찻길 편집</button>}
+    {!inventoryOpen && railDraft===null && card===null && <button type="button" className={styles.cardToggle} disabled={cardBusy} onClick={makeCard}>{cardBusy?"만드는 중":"스토리 카드"}</button>}
+    {card && <div className={styles.cardView} role="dialog" aria-label="스토리 카드">
+      {/* 블롭 주소라 next/image 최적화 대상이 아니다 */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={card} alt="스토리에 올릴 마일맵 카드 1080×1920" />
+      <p>이미지를 길게 눌러 저장하세요</p>
+      <button type="button" onClick={()=>{URL.revokeObjectURL(card);setCard(null);}}>닫기</button>
+    </div>}
     {railDraft!==null && !inventoryOpen && <div className={styles.railBar} role="region" aria-label="기찻길 편집">
       <p>{railSel===null?"점을 누르고 지도를 누르면 옮겨져요":"지도를 눌러 이 점을 옮기세요"}</p>
       <div>
