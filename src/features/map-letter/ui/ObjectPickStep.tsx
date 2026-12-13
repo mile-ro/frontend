@@ -1,5 +1,6 @@
 "use client";
 
+import { STICKER_ACCEPT } from "./StickerStep";
 import type { ReactNode } from "react";
 import { DEFAULT_OBJECT, MILO_OUTFITS, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
@@ -14,7 +15,7 @@ import styles from "./ObjectPickStep.module.css";
  */
 export function ObjectPickStep({ selected, onSelect, onBack, onDone, saving, toast }: {
   selected: EnvelopeChoice;
-  onSelect: (code: EnvelopeChoice) => void;
+  onSelect: (selection: EnvelopeChoice | File) => void;
   onBack: () => void;
   onDone: () => void;
   saving: boolean;
@@ -44,6 +45,19 @@ export function ObjectPickStep({ selected, onSelect, onBack, onDone, saving, toa
               </button>
             ))}
           </div>
+          <label className={styles.photo}>
+            <input
+              type="file"
+              accept={STICKER_ACCEPT}
+              disabled={saving}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) onSelect(file);
+              }}
+            />
+            내 사진으로 만들기
+          </label>
           <Button onClick={onDone} aria-busy={saving || undefined}>{`${milo.label} 요정에게 보내기`}</Button>
         </>
       }

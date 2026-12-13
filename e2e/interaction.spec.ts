@@ -97,15 +97,84 @@ test.describe("17. 사진 업로드 403", () => {
   });
 });
 
-// B2 를 3D 마일로 옷 고르기로 바꾸며(#102) 「내 사진으로 만들기」 입구를 뺐어요. 누끼를 다시 넣을 때 skip 을 풀어요
-test.describe.skip("18. 누끼 지연 · 실패", () => {
-  /** 오브제 단계에서 「사진」 고르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
+test.describe("18. 누끼 지연 · 실패", () => {
+  /** 오브제 단계에서 「사진」 고르고 주인공 누르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
     await openObjectStep(page);
     await page.locator("label input[type=file]").setInputFiles(PNG);
-    // 엔진 받기가 바로 실패하면 만드는 화면이 눈에 띄기 전에 지나가요
-    if (expectMaking) await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
+    // 엔진 받기가 바로 실패하면 누르기 화면이 눈에 띄기 전에 지나가요
+    if (!expectMaking) return;
+    await expect(page.getByRole("heading", { name: "편지로 보일 사진을 선택하세요" })).toBeVisible();
+    await page.getByRole("button", { name: "사진에서 스티커로 만들 곳 누르기" }).click(); // 사진을 읽는 중에도 누를 수 있어요
+    await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeVisible();
   };
+
+  test("사진을 누르지 않아도 로딩 8초 뒤 기본 스티커를 고를 수 있고 30초에 돌아와요", async ({ page }) => {
+    await page.route("**/cdn.jsdelivr.net/**", () => {});
+    await page.clock.install();
+    await pickPhoto(page, false);
+    await expect(page.getByText("사진을 살펴보는 중이에요. 먼저 눌러도 돼요")).toBeVisible();
+    await page.clock.fastForward(9_000);
+    await expect(page.getByRole("button", { name: "기본 스티커로 할게요" })).toBeVisible();
+    await page.clock.fastForward(30_000);
+    await expect(page.getByText("너무 오래 걸려요. 다른 사진을 고르거나 기본 스티커를 써 주세요")).toBeVisible();
+    await expect(page.getByLabel("내 사진으로 만들기")).toBeAttached();
+  });
+
+  test("Enter로 중앙을 누르고 작은 후보를 걸러낸 뒤 실제 면적이 가장 큰 후보를 선택해요", async ({ page }) => {
+    await openObjectStep(page);
+    // 사진 분석 워커만 대신해 후보 순서가 면적 순서와 다른 경우를 재현해요.
+    await page.evaluate(() => {
+      const sizes = new WeakMap<Worker, number>();
+      Worker.prototype.postMessage = new Proxy(Worker.prototype.postMessage, {
+        apply(send, worker: Worker, args) {
+          const [data] = args;
+          const size = sizes.get(worker);
+          if (data?.pixels instanceof Uint8ClampedArray) {
+            sizes.set(worker, data.width * data.height);
+            worker.dispatchEvent(new MessageEvent("message", { data: { kind: "ready" } }));
+          } else if (size && data.x === 0.5 && data.y === 0.5) {
+            const masks = [0.01, 0.75, 0.3].map(cover => new Float32Array(size).fill(1, 0, size * cover));
+            worker.dispatchEvent(new MessageEvent("message", { data: { kind: "masks", masks } }));
+          } else {
+            return Reflect.apply(send, worker, args);
+          }
+        },
+      });
+    });
+    await page.getByLabel("내 사진으로 만들기").setInputFiles("docs/experiments/sticker-sam/photos/03_apple.jpg");
+    const target = page.getByRole("button", { name: "사진에서 스티커로 만들 곳 누르기" });
+    await target.press("Enter");
+    const choices = page.getByRole("button", { name: /^후보 / });
+    await expect(choices).toHaveCount(2);
+    await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
+    await choices.last().click();
+    await expect(choices.last()).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "다른 곳 누르기" }).click();
+    await target.press("Enter");
+    await expect(choices.first()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("투명 PNG는 모델을 받지 않고 바로 스티커로 저장해요", async ({ page }) => {
+    const models: string[] = [];
+    await page.route("**/models/mobile-sam/**", route => {
+      models.push(route.request().url());
+      return route.abort();
+    });
+    await openObjectStep(page);
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 100;
+      canvas.getContext("2d")!.fillRect(20, 20, 60, 60);
+      return canvas.toDataURL().split(",")[1];
+    });
+    await page.getByLabel("내 사진으로 만들기").setInputFiles({ ...PNG, buffer: Buffer.from(png, "base64") });
+    await expect(page.getByAltText("내 사진 스티커")).toBeVisible();
+    await expect(page.getByRole("button", { name: "다른 곳 누르기" })).toBeHidden();
+    await page.getByRole("button", { name: "이 스티커에 담기" }).click();
+    await expect(page.getByRole("heading", { name: "스티커 완성" })).toBeHidden();
+    expect(models).toEqual([]);
+  });
 
   test("엔진을 못 받으면(지연) 8초 뒤 「기본 스티커로」, 30초에 시간 제한 토스트 (가짜 시계)", async ({ page }) => {
     await page.route("**/cdn.jsdelivr.net/**", () => {}); // 응답 안 줌 = 영영 받는 중
@@ -141,7 +210,7 @@ test.describe.skip("18. 누끼 지연 · 실패", () => {
     await page.clock.fastForward(9_000);
     await page.getByRole("button", { name: "기본 스티커로 할게요" }).click();
     await expect(page.getByRole("heading", { name: "배경을 지우고 있어요" })).toBeHidden();
-    await expect(page.getByRole("button", { name: "봉투에 담기" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible();
   });
 });
 
