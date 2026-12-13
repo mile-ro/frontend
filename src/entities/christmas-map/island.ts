@@ -68,7 +68,7 @@ function model(kind: "tree" | "gift" | "mail") {
 
 export type LandmarkPlacement = {code:string;site:number|null;turn:number};
 
-export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null}[]) {
+export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null}[]) {
   const group=new T.Group();
   const anchors=new Map([...new Set([ownerCode,...pins.map(pin=>pin.departureSigunguCode)])].map(code=>[code,point(code)]));
   const owner=anchors.get(ownerCode);
@@ -417,7 +417,9 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       mesh.material.depthWrite=!obscures;
     }
   }
-  const railway=postRailway((x,z)=>relief(x,z).y);
+  // 이동 중(출발했고 아직 도착 전)인 편지마다 객차 한 칸
+  const inTransit=pins.filter(pin=>pin.departedAt && !pin.arrivedAt).length;
+  const railway=postRailway((x,z)=>relief(x,z).y,inTransit);
   group.add(railway.group);
   function animate(seconds:number){
     railway.animate(seconds);

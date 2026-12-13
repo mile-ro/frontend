@@ -24,6 +24,8 @@ export const mapPinSchema = z.object({
   envelopeImageUrl: z.string().nullable(), // 누끼 스티커 (짧게 유효한 S3 주소)
   departureSigunguCode: z.string().nullable(),
   departedAt: z.string().nullable(),
+  arrivedAt: z.string().nullish(), // 도착 전·구버전 응답에서는 없을 수 있어요
+  openedAt: z.string().nullish(), // 최초 개봉 시각
 });
 export type MapPin = z.infer<typeof mapPinSchema>;
 
@@ -36,5 +38,6 @@ export const mileMapSchema = z.object({
   pins: z.array(mapPinSchema),
   isOwner: z.boolean(),
   shareUrl: z.string().nullable(),
+  serverNow: z.string().nullish(), // 서버 시각. 도착 · 오픈 판단은 이 값으로만 해요
 });
-export type MileMap = z.infer<typeof mileMapSchema>;
+export type MileMap= z.infer<typeof mileMapSchema>;

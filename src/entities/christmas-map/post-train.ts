@@ -45,7 +45,8 @@ function carriage(engine:boolean){
   mesh.castShadow=true;return mesh;
 }
 
-export function postRailway(height:Height){
+/** carCount: 이동 중인 편지 수만큼 객차를 붙여요. 기관차는 항상 1대 */
+export function postRailway(height:Height, carCount:number){
   const group=new T.Group();
   const waypoints=[[128.35,38.03],[128.65,37.65],[128.91,37.05],[128.96,36.4],
     [128.8,35.86],[128.56,36.27],[128.53,36.91],[128.26,37.55]];
@@ -74,7 +75,7 @@ export function postRailway(height:Height){
     tie.rotation.y=yaw;tie.updateMatrix();ties.setMatrixAt(i,tie.matrix);
   }
   group.add(ties);
-  const cars=[carriage(true),carriage(false)];group.add(...cars);
+  const cars=[carriage(true),...Array.from({length:carCount},()=>carriage(false))];group.add(...cars);
   const mail=new T.Group();
   mail.add(new T.Mesh(new T.BoxGeometry(.12,.084,.018),new T.MeshStandardMaterial({color:0xd34746})));
   const flap=new T.BufferGeometry().setFromPoints([new T.Vector3(-.052,.034,.012),new T.Vector3(0,-.007,.012),new T.Vector3(.052,.034,.012)]);
