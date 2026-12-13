@@ -40,7 +40,8 @@ export default function MapScene(){
 function MapView({data,mapId,client,pending,failed,refresh}:{
   data:z.infer<typeof schema>;mapId?:string;client:QueryClient;pending:boolean;failed:boolean;refresh:()=>void;
 }){
-  const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
+  // 받은(도착한) 편지 지역만 배치 대상이고, 랜드마크 해금도 여기서 정한다. 이동 중인 편지는 제외.
+  const regions=[...new Set(data.pins.filter(pin=>!isInTransit(pin)).map(pin=>pin.departureSigunguCode))];
   // 장식 배치는 주인만 서버에서 읽고 쓴다. 저장 중이거나 방금 바꾼 값은 edited에 두고, 나머지는 서버 응답을 그대로 쓴다.
   const layoutQuery=useQuery({queryKey:["landmarks",mapId],enabled:!!mapId && data.isOwner,retry:false,
     queryFn:({signal})=>api(endpoints.landmarks(mapId!),layoutSchema,signal)},client);
@@ -49,7 +50,9 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const {placements,grown}=collection;
   const [inventoryOpen,setInventoryOpen]=useState(false);
   const [stage,setStage]=useState<"shelf"|"place"|"done">("shelf");
-  const [options,setOptions]=useState<{selectedSite:number|null;choices:number[]}>({selectedSite:null,choices:[]});
+  const [options,setOptions]=useState<{selectedSite:number|null;choices:number[];replaces:Record<number,number>}>({selectedSite:null,choices:[],replaces:{}});
+  // 빈자리를 누르면 바로 놓는다. 다른 랜드마크가 있는 자리면 교체할지 먼저 묻는다.
+  const [replaceAsk,setReplaceAsk]=useState<{site:number;kind:number}|null>(null);
   const [dropPoint,setDropPoint]=useState<{x:number;z:number}|null>(null);
   const [site,setSite]=useState<number|null>(null);
   const [turn,setTurn]=useState(0);
@@ -59,16 +62,26 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const destinations=regions;
   const previewKind=stage==="place" && data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
   const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number,keepView:boolean,point:{x:number;z:number}|null)=>void>(()=>{});
-  function save(kind:number,code:string|null){
+  function save(kind:number,code:string|null,site:number|null,replaceKind:number|null){
     if(!data.isOwner || !mapId || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
-    if(code && options.selectedSite===null)return;
+    if(code && site===null)return;
     const next={...placements};
-    if(code)next[kind]={code,site:options.selectedSite,turn};else delete next[kind];
+    if(code && replaceKind!==null)delete next[replaceKind];
+    if(code)next[kind]={code,site,turn};else delete next[kind];
     const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
-    setEdited(updated);setStage(code?"done":"shelf");
+    setReplaceAsk(null);setEdited(updated);setStage(code?"done":"shelf");
     api(endpoints.landmarks(mapId),layoutSchema,new AbortController().signal,"PUT",updated)
       .then(()=>setSaveError(false),()=>setSaveError(true));
   }
+  // 빈자리 클릭은 지도 세팅(placeOnMap)에서 오래 살아 있으므로, 매 렌더마다 최신 값을 가리키게 둔다.
+  const spotPick=useRef<(site:number,replaces:number|null)=>void>(()=>{});
+  useEffect(()=>{
+    spotPick.current=(spot,replaces)=>{
+      if(editing===null)return;
+      if(replaces!==null){setReplaceAsk({site:spot,kind:replaces});return;}
+      save(editing,destination,spot,null);
+    };
+  });
   const [start,setStart]=useState<number|null>(null);
   const [focus,setFocus]=useState<number|null>(null);
   const [landmarkName,setLandmarkName]=useState<string|null>(null);
@@ -144,16 +157,19 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
         dragIcon.current.src=gallery.current?.querySelector<HTMLImageElement>('img[data-kind="'+kind+'"]')?.src??"";
       }
       const {target,selectedSite,spots:available}=placeLandmarks(values,kind,growth,point);
-      setOptions({selectedSite,choices:available.map(spot=>spot.id)});
+      const replaces:Record<number,number>={};
+      for(const spot of available)if(spot.replaces!==null)replaces[spot.id]=spot.replaces;
+      setOptions({selectedSite,choices:available.map(spot=>spot.id),replaces});
       spotLayer.current?.replaceChildren();
       spots=[];
-      available.forEach(({id,position},index)=>{
+      available.forEach(({id,position,replaces:occupant},index)=>{
         const button=document.createElement("button");
-        button.type="button";button.className=styles.spot;button.textContent="+";
-        button.setAttribute("aria-label","빈자리 "+(index+1));
+        button.type="button";button.className=styles.spot;
+        button.textContent=occupant===null?"+":"↺";
+        button.setAttribute("aria-label",(occupant===null?"빈자리 ":"교체 가능한 자리 ")+(index+1));
         button.setAttribute("aria-pressed",String(selectedSite===id));
         button.dataset.site=String(id);
-        button.onclick=()=>{if(!suppressSpotClick)setSite(id);};
+        button.onclick=()=>{if(!suppressSpotClick)spotPick.current(id,occupant);};
         spotLayer.current?.appendChild(button);spots.push({button,position});
       });
       const region=kind===null?null:values[kind]?.code;
@@ -424,7 +440,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   }
   function changeRegion(offset:number){
     const i=(regions.indexOf(destination)+offset+regions.length)%regions.length;
-    setDropPoint(null);setDropHint("");setDestination(regions[i]);setSite(null);
+    setDropPoint(null);setDropHint("");setDestination(regions[i]);setSite(null);setReplaceAsk(null);
   }
   return <main className={styles.screen}><canvas className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
     <div ref={spotLayer} className={styles.spotLayer} />
@@ -467,14 +483,19 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       </div>
       {editing!==null && (stage==="shelf"?regions.some(code=>landmarkKind(code)===editing)?
         data.isOwner && <div className={styles.actions}>
-          {placements[editing] && <button onClick={()=>save(editing,null)}>회수</button>}
+          {placements[editing] && <button onClick={()=>save(editing,null,null,null)}>회수</button>}
           <button className={styles.primary} onClick={()=>setStage("place")}>{placements[editing]?"다시 옮기기":"배치 시작"}</button>
         </div>:
         <details key={editing}><summary>잠금 해제 조건</summary><p>다음 지역 중 한 곳에서 첫 편지를 받으면 열려요.</p>{unlockRegions[editing].map(d=>regionLabel(d.code)).join(" · ")}</details>:
         stage==="place"?<div className={styles.actions}>
           <button disabled={!options.choices.length} onClick={()=>setTurn((turn+1)%4)}>↻ 방향</button>
-          <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>save(editing,destination)}>여기에 놓기</button>
+          <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>options.selectedSite!==null && spotPick.current(options.selectedSite,options.replaces[options.selectedSite]??null)}>여기에 놓기</button>
         </div>:<div className={styles.actions}><button className={styles.primary} onClick={()=>{selectItem(editing);setStage("place");}}>다시 옮기기</button></div>)}
+      {replaceAsk && editing!==null && <div role="alertdialog" aria-label="교체 확인" className={styles.actions}>
+        <p style={{gridColumn:"1 / -1"}}>이미 {landmarkNames[replaceAsk.kind]}이(가) 있는데 교체하시겠습니까?</p>
+        <button onClick={()=>setReplaceAsk(null)}>아니요</button>
+        <button className={styles.primary} onClick={()=>save(editing,destination,replaceAsk.site,replaceAsk.kind)}>예</button>
+      </div>}
       {saveError && <small role="status">배치를 서버에 저장하지 못했어요. 이번 화면에만 남아 있어요.</small>}
     </section>
     <div ref={labels} hidden={inventoryOpen} className={styles.regionLabels} />

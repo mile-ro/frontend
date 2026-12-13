@@ -7,12 +7,12 @@ const letters = [
   ["52111", "토리", "전주에서 작은 겨울 선물을 보낼게!"],
   ["50110", "귤이", "제주 바람에 따뜻한 안부를 실어 보내."],
 ];
-// 편지 상태 시드: 1 개봉 · 2 도착(미개봉) · 3~4 이동 중
+// 편지 상태 시드: 1 개봉 · 2·3 도착(미개봉) · 4 이동 중
 const sent="2026-12-20T09:00:00+09:00", arrived="2026-12-21T10:00:00+09:00", opened="2026-12-25T00:10:00+09:00";
 const states=[
   {departedAt:sent,arrivedAt:arrived,openedAt:opened},
   {departedAt:sent,arrivedAt:arrived,openedAt:null},
-  {departedAt:sent,arrivedAt:null,openedAt:null},
+  {departedAt:sent,arrivedAt:arrived,openedAt:null},
   {departedAt:sent,arrivedAt:null,openedAt:null},
 ];
 const pins = letters.map(([departureSigunguCode, senderNickname], i) => ({

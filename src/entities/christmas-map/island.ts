@@ -5,6 +5,8 @@ import { postRailway } from "./post-train";
 import { isInTransit, isUnopened } from "./model";
 import { christmasLandmark } from "./landmark";
 import districts from "@/entities/sigungu/sigungu.json";
+// 시군구 경계 다각형(SGIS 2025, 출처표시는 src/entities/sigungu/README.md). 생성 절차도 그 문서에 있다.
+import polygonsDev from "@/entities/sigungu/sigungu-polys.json";
 
 // Natural Earth 1:10m Admin 0 (public domain), clipped and triangulated offline.
 import coast from "./korea-coast.json";
@@ -89,7 +91,29 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     code:d.code,x:d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48,
     z:d.name==="울릉군"?-2.45:(36-d.latitude)*1.84
   }));
+  // 시군구 다각형(평면 좌표)을 먼저 보고, 없으면 중심점 거리(기존 방식)로 정한다.
+  const shapes=polygonsDev.map(d=>{
+    const pts=d.polys.flatMap(poly=>poly.flat());
+    if(!pts.length)return null;
+    const xs=pts.map(p=>p[0]), zs=pts.map(p=>p[1]);
+    return {polys:d.polys,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+  });
+  function insideShape(s:{polys:number[][][][];minX:number;maxX:number;minZ:number;maxZ:number},x:number,z:number){
+    if(x<s.minX||x>s.maxX||z<s.minZ||z>s.maxZ)return false;
+    let inside=false;
+    for(const poly of s.polys)for(const ring of poly){
+      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+        const [xi,zi]=ring[i],[xj,zj]=ring[j];
+        if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;
+      }
+    }
+    return inside;
+  }
   function districtAt(x:number,z:number){
+    for(let i=0;i<shapes.length;i++){
+      const s=shapes[i];
+      if(s && insideShape(s,x,z))return i;
+    }
     let best=0, distance=Infinity;
     centers.forEach((c,i)=>{
       const d=(c.x-x)**2+(c.z-z)**2;
@@ -303,13 +327,28 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const scenery=new T.Group();
   group.add(scenery);
   const sites=new Map<string,{id:number;position:T.Vector3}[]>();
-  function addSite(x:number,z:number,id:number){
-    const code=centers[districtAt(x,z)].code;
-    if(!codes.has(code))return;
+  function addSiteAt(code:string,x:number,z:number,id:number){
     const list=sites.get(code)??[];
     list.push({id,position:new T.Vector3(x,relief(x,z).y,z)});
     sites.set(code,list);
   }
+  // 경계 다각형이 없는 지역(울릉군, 다각형 매칭 실패)만 메시 표본점을 쓴다. 다각형이 있으면 아래 격자 칸만 쓴다.
+  function addSite(x:number,z:number,id:number){
+    const index=districtAt(x,z), code=centers[index].code;
+    if(!codes.has(code) || shapes[index])return;
+    addSiteAt(code,x,z,id);
+  }
+  // 다각형 지역은 안쪽을 일정 간격 격자로 나눠 빈자리를 만든다. 칸 번호는 지역 안에서 고정(0,1,2...).
+  // 간격은 지역 크기에 맞춘다. 서울 구처럼 작은 지역도 칸이 몇 개는 나오게 0.035~0.25 사이로 제한한다.
+  shapes.forEach((s,index)=>{
+    const code=centers[index].code;
+    if(!s || !codes.has(code))return;
+    const step=Math.min(.25,Math.max(.035,Math.min(s.maxX-s.minX,s.maxZ-s.minZ)/4));
+    let id=0;
+    for(let x=s.minX+step/2;x<=s.maxX;x+=step)
+      for(let z=s.minZ+step/2;z<=s.maxZ;z+=step)
+        if(insideShape(s,x,z))addSiteAt(code,x,z,id++);
+  });
   // Interior samples also give small urban districts a place on the map.
   for(let i=0;i<coast.indices.length;i+=3){
     const [a,b,c]=coast.indices.slice(i,i+3).map(index=>coast.vertices[index]);
@@ -343,7 +382,8 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     const occupied=letterFootprints();
     if(homeFootprint)occupied.push(homeFootprint);
     let target:T.Vector3|null=null, selectedSite:number|null=null;
-    let spots:{id:number;position:T.Vector3}[]=[];
+    let spots:{id:number;position:T.Vector3;replaces:number|null}[]=[];
+    const placedFootprints:{kind:number;fp:ReturnType<typeof footprint>}[]=[];
     const entries=Object.entries(placements).sort(([a],[b])=>Number(Number(a)===previewKind)-Number(Number(b)===previewKind));
     for(const [kind,{code,site,turn}] of entries){
       const anchor=point(code);
@@ -352,28 +392,30 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       landmark.rotation.y=.24+turn*Math.PI/2;
       landmark.scale.setScalar(.65);
       const bounds=new T.Box3().setFromObject(landmark);
-      const preferred=Number(kind)===previewKind && dropPoint ? dropPoint : anchor;
-      const candidates=(sites.get(code)??[]).filter(({position})=>{
+      const isPreview=Number(kind)===previewKind;
+      const preferred=isPreview && dropPoint ? dropPoint : anchor;
+      // 편지·트리와 겹치면 빈자리가 아니다. 다른 랜드마크 하나와만 겹치면 "교체" 자리다(겹치는 게 둘 이상이면 제외).
+      const spotsHere=(sites.get(code)??[]).flatMap(({id,position})=>{
         const candidate=footprint(bounds.clone().translate(position));
-        return occupied.every(obstacle=>clearance(candidate,obstacle)>=.035);
+        if(!occupied.every(obstacle=>clearance(candidate,obstacle)>=.035))return [];
+        const blockers=placedFootprints.filter(p=>p.kind!==Number(kind) && clearance(candidate,p.fp)<.035);
+        if(blockers.length>1)return [];
+        return [{id,position,replaces:blockers.length?blockers[0].kind:null}];
       }).sort((a,b)=>Math.hypot(a.position.x-preferred.x,a.position.z-preferred.z)-Math.hypot(b.position.x-preferred.x,b.position.z-preferred.z));
-      const chosen=candidates.find(c=>c.id===site)??candidates[0];
+      const free=spotsHere.filter(s=>s.replaces===null);
+      const chosen=isPreview
+        ? spotsHere.find(c=>c.id===site)??free[0]??spotsHere[0]
+        : free.find(c=>c.id===site)??free[0];
       if(!chosen){landmark.geometry.dispose();landmark.material.dispose();continue;}
-      if(Number(kind)===previewKind){
-        const visible=[candidates[0]];
-        for(const c of candidates){
-          if(visible.length>=3)break;
-          if(visible.every(v=>v.position.distanceTo(c.position)>.28))visible.push(c);
-        }
-        if(!visible.some(v=>v.id===chosen.id))visible[visible.length-1]=chosen;
-        spots=visible;
+      if(isPreview){
+        spots=spotsHere;
         selectedSite=chosen.id;
         target=chosen.position.clone();
         landmark.userData.preview=true;
       }
       landmark.position.copy(chosen.position);landmark.userData.landmark=code;
       scenery.add(landmark);
-      occupied.push(footprint(bounds.clone().translate(chosen.position)));
+      placedFootprints.push({kind:Number(kind),fp:footprint(bounds.clone().translate(chosen.position))});
     }
     return {target,selectedSite,spots};
   }
