@@ -280,7 +280,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     const occupied=letterFootprints();
     if(homeFootprint)occupied.push(homeFootprint);
     let target:T.Vector3|null=null, selectedSite:number|null=null;
-    let choices:number[]=[];
+    let spots:{id:number;position:T.Vector3}[]=[];
     const entries=Object.entries(placements).sort(([a],[b])=>Number(Number(a)===previewKind)-Number(Number(b)===previewKind));
     for(const [kind,{code,site,turn}] of entries){
       const anchor=point(code);
@@ -302,26 +302,16 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
           if(visible.every(v=>v.position.distanceTo(c.position)>.28))visible.push(c);
         }
         if(!visible.some(v=>v.id===chosen.id))visible[visible.length-1]=chosen;
-        choices=visible.map(c=>c.id);
+        spots=visible;
         selectedSite=chosen.id;
         target=chosen.position.clone();
         landmark.userData.preview=true;
-        for(const c of visible){
-          const ring=new T.Mesh(new T.RingGeometry(.105,.15,32),
-            new T.MeshBasicMaterial({color:c===chosen?0xffe49a:0xe6b24f,side:T.DoubleSide,depthTest:false}));
-          ring.userData.site=c.id;ring.rotation.x=-Math.PI/2;ring.renderOrder=2;
-          ring.position.copy(c.position);ring.position.y+=.015;scenery.add(ring);
-          const pad=new T.Mesh(new T.CircleGeometry(.15,32),new T.MeshBasicMaterial({
-            color:0xffdf90,transparent:true,opacity:.18,depthWrite:false,side:T.DoubleSide
-          }));
-          pad.rotation.copy(ring.rotation);pad.position.copy(ring.position);pad.userData.site=c.id;scenery.add(pad);
-        }
       }
       landmark.position.copy(chosen.position);landmark.userData.landmark=code;
       scenery.add(landmark);
       occupied.push(footprint(bounds.clone().translate(chosen.position)));
     }
-    return {target,selectedSite,choices};
+    return {target,selectedSite,spots};
   }
   const groupedLetters=group.children.filter(o=>o.userData.region);
   const expanded=new T.Group();
