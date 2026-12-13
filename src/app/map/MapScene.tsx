@@ -14,6 +14,14 @@ import { endpoints } from "@/shared/api/endpoints";
 import styles from "@/features/christmas-map/MapScene.module.css";
 
 const schema=z.object({isOwner:z.boolean(),status:z.string(),name:z.string(),ownerSigunguCode:z.string(),letterCount:z.number(),pins:z.array(z.object({letterId:z.number().nullable(),senderNickname:z.string(),departureSigunguCode:z.string(),envelopeDesign:z.string().nullable(),envelopeImageUrl:z.string().nullable().default(null),departedAt:z.string().nullish(),arrivedAt:z.string().nullish(),openedAt:z.string().nullish()}))});
+const districtCode=z.string().regex(/^\d{5}$/);
+const kindKey=z.string().regex(/^[0-3]$/);
+const layoutSchema=z.object({
+  placements:z.record(kindKey,z.object({code:districtCode,site:z.number().int().nonnegative().nullable(),turn:z.number().int().min(0).max(3)})),
+  grown:z.array(kindKey),
+});
+type Layout=z.infer<typeof layoutSchema>;
+const EMPTY_LAYOUT:Layout={placements:{},grown:[]};
 const unlockRegions=landmarkNames.map((_,kind)=>SIGUNGU.filter(d=>landmarkKind(d.code)===kind));
 const preview:z.infer<typeof schema>={isOwner:false,status:"COLLECTING",name:"겨울 섬",ownerSigunguCode:"26350",letterCount:2,pins:[
   {letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"11110",envelopeDesign:"MAIL"},{letterId:null,envelopeImageUrl:null,senderNickname:"산타",departureSigunguCode:"52111",envelopeDesign:"GIFT"}
@@ -32,27 +40,12 @@ export default function MapScene(){
 function MapView({data,mapId,client,pending,failed,refresh}:{
   data:z.infer<typeof schema>;mapId?:string;client:QueryClient;pending:boolean;failed:boolean;refresh:()=>void;
 }){
-  const storageKey=mapId?"milemap:landmarks:v1:"+mapId:null;
   const regions=[...new Set(data.pins.map(pin=>pin.departureSigunguCode))];
-  const [collection,setCollection]=useState(()=>{
-    const district=z.string().regex(/^\d{5}$/);
-    const kind=z.string().regex(/^[0-3]$/);
-    const empty={placements:{} as Record<string,LandmarkPlacement>,grown:[] as string[]};
-    try{
-      const raw=storageKey?localStorage.getItem(storageKey):null;
-      if(!raw)return empty;
-      const saved=JSON.parse(raw);
-      if(saved?.version===2)return z.object({
-        placements:z.record(kind,z.object({code:district,site:z.number().int().nonnegative().nullable(),turn:z.number().int().min(0).max(3)})),
-        grown:z.array(kind)
-      }).parse(saved);
-      const legacy=z.record(kind,district).parse(saved);
-      for(const [key,code] of Object.entries(legacy)){
-        if(regions.includes(code)){empty.placements[key]={code,site:null,turn:0};empty.grown.push(key);}
-      }
-    }catch{return empty;}
-    return empty;
-  });
+  // 장식 배치는 주인만 서버에서 읽고 쓴다. 저장 중이거나 방금 바꾼 값은 edited에 두고, 나머지는 서버 응답을 그대로 쓴다.
+  const layoutQuery=useQuery({queryKey:["landmarks",mapId],enabled:!!mapId && data.isOwner,retry:false,
+    queryFn:({signal})=>api(endpoints.landmarks(mapId!),layoutSchema,signal)},client);
+  const [edited,setEdited]=useState<Layout|null>(null);
+  const collection=edited??layoutQuery.data??EMPTY_LAYOUT;
   const {placements,grown}=collection;
   const [inventoryOpen,setInventoryOpen]=useState(false);
   const [stage,setStage]=useState<"shelf"|"place"|"done">("shelf");
@@ -67,14 +60,14 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const previewKind=stage==="place" && data.isOwner && editing!==null && regions.some(r=>landmarkKind(r)===editing) ? editing : null;
   const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,growth:number,keepView:boolean,point:{x:number;z:number}|null)=>void>(()=>{});
   function save(kind:number,code:string|null){
-    if(!data.isOwner || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
+    if(!data.isOwner || !mapId || !regions.some(r=>landmarkKind(r)===kind) || (code && !destinations.includes(code)))return;
     if(code && options.selectedSite===null)return;
     const next={...placements};
     if(code)next[kind]={code,site:options.selectedSite,turn};else delete next[kind];
     const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
-    setCollection(updated);setStage(code?"done":"shelf");
-    try{if(storageKey)localStorage.setItem(storageKey,JSON.stringify({version:2,...updated}));setSaveError(false);}
-    catch{setSaveError(true);}
+    setEdited(updated);setStage(code?"done":"shelf");
+    api(endpoints.landmarks(mapId),layoutSchema,new AbortController().signal,"PUT",updated)
+      .then(()=>setSaveError(false),()=>setSaveError(true));
   }
   const [start,setStart]=useState<number|null>(null);
   const [focus,setFocus]=useState<number|null>(null);
@@ -482,7 +475,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
           <button disabled={!options.choices.length} onClick={()=>setTurn((turn+1)%4)}>↻ 방향</button>
           <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>save(editing,destination)}>여기에 놓기</button>
         </div>:<div className={styles.actions}><button className={styles.primary} onClick={()=>{selectItem(editing);setStage("place");}}>다시 옮기기</button></div>)}
-      {saveError && <small role="status">기기 저장 공간을 사용할 수 없어 이번 화면에만 배치했어요.</small>}
+      {saveError && <small role="status">배치를 서버에 저장하지 못했어요. 이번 화면에만 남아 있어요.</small>}
     </section>
     <div ref={labels} hidden={inventoryOpen} className={styles.regionLabels} />
     {!inventoryOpen && <button className={styles.cta} disabled={!readable || !received.length} onClick={()=>setStart(0)}>편지함 · {data.letterCount}</button>}

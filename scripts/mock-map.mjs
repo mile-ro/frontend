@@ -18,15 +18,27 @@ const states=[
 const pins = letters.map(([departureSigunguCode, senderNickname], i) => ({
   letterId:i+1, departureSigunguCode, senderNickname, envelopeDesign:i===2?"GIFT":"MAIL", ...states[i],
 }));
+// 장식 배치는 메모리에만 둔다(서버 재시작 시 빈 배치로 돌아감)
+let layout={placements:{},grown:[]};
+const landmarksPath="/api/milemaps/"+id+"/landmarks";
 createServer((req,res)=>{
-  let status=200, body;
-  const open=req.url?.match(/^\/api\/letters\/(\d+)\/open$/);
-  if(req.method==="GET" && req.url==="/api/me") body={milemapId:id};
-  else if(req.method==="GET" && req.url==="/api/milemaps/"+id) body={name:"겨울 우체국",ownerSigunguCode:"26350",letterCount:pins.length,status:"OPENED",isOwner:true,pins,serverNow:opened};
-  else if(req.method==="POST" && open && letters[Number(open[1])-1]){
-    const [,senderNickname,content]=letters[Number(open[1])-1];
-    body={senderNickname,recipientName:"겨울 우체국",content,photo:null,...pins[Number(open[1])-1],envelopeImageUrl:null,arrivalSigunguCode:"26350",departedAt:null,arrivedAt:null};
-  }else {status=404;body={message:"찾을 수 없어요."};}
-  res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
-  res.end(JSON.stringify(body));
+  let raw="";
+  req.on("data",chunk=>{raw+=chunk;});
+  req.on("end",()=>{
+    let status=200, body;
+    const open=req.url?.match(/^\/api\/letters\/(\d+)\/open$/);
+    if(req.method==="GET" && req.url==="/api/me") body={milemapId:id};
+    else if(req.method==="GET" && req.url==="/api/milemaps/"+id) body={name:"겨울 우체국",ownerSigunguCode:"26350",letterCount:pins.length,status:"OPENED",isOwner:true,pins,serverNow:opened};
+    else if(req.method==="GET" && req.url===landmarksPath) body=layout;
+    else if(req.method==="PUT" && req.url===landmarksPath){
+      try{ layout=JSON.parse(raw); body=layout; }
+      catch{ status=400; body={code:"LANDMARK_LAYOUT_INVALID",message:"장식 배치 값이 올바르지 않습니다."}; }
+    }
+    else if(req.method==="POST" && open && letters[Number(open[1])-1]){
+      const [,senderNickname,content]=letters[Number(open[1])-1];
+      body={senderNickname,recipientName:"겨울 우체국",content,photo:null,...pins[Number(open[1])-1],envelopeImageUrl:null,arrivalSigunguCode:"26350"};
+    }else {status=404;body={message:"찾을 수 없어요."};}
+    res.writeHead(status,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"});
+    res.end(JSON.stringify(body));
+  });
 }).listen(8080,"127.0.0.1",()=>console.log("Local map mock ready on 127.0.0.1:8080"));
