@@ -7,6 +7,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { SIGUNGU, regionLabel } from "@/entities/sigungu/lib/regions";
 import { landmarkNames, landmarkKind, christmasLandmark } from "@/entities/christmas-map/landmark";
+import { isInTransit } from "@/entities/christmas-map/model";
 import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
@@ -86,7 +87,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
   const spotLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
-  const received=data.pins.flatMap(pin=>pin.letterId===null?[]:[{...pin,letterId:pin.letterId}]);
+  const received=data.pins.flatMap(pin=>pin.letterId===null || isInTransit(pin)?[]:[{...pin,letterId:pin.letterId}]);
   const readable=data.isOwner && ["OPENED","CLOSED","READY_TO_OPEN"].includes(data.status);
   function close(){setStart(null);setFocus(null);chooseRegion.current(null);}
   useEffect(()=>{
@@ -219,7 +220,7 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
       selectedCode=code;
       outline=selectionOutline(code);
       selectedTag.textContent=regionLabel(code);
-      const hasLetters=data.pins.some(pin=>pin.departureSigunguCode===code);
+      const hasLetters=data.pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code);
       let zoom=2.8;
       if(outline.length && !hasLetters){
         const bounds=new THREE.Box3().setFromPoints(outline);
@@ -416,8 +417,9 @@ function MapView({data,mapId,client,pending,failed,refresh}:{
     });sun.shadow.dispose();renderer.dispose();};
   },[data,readable]);
   useEffect(()=>{
-    const unlocked=new Set(data.pins.map(p=>landmarkKind(p.departureSigunguCode)));
-    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>unlocked.has(Number(kind)) && data.pins.some(pin=>pin.departureSigunguCode===p.code)));
+    const landed=data.pins.filter(p=>!isInTransit(p));
+    const unlocked=new Set(landed.map(p=>landmarkKind(p.departureSigunguCode)));
+    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>unlocked.has(Number(kind)) && landed.some(pin=>pin.departureSigunguCode===p.code)));
     if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
     placeOnMap.current(shown,previewKind,grown.length,stage==="done",dropPoint);
   },[data,placements,previewKind,destination,site,turn,grown,stage,dropPoint]);

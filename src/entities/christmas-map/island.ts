@@ -2,6 +2,7 @@ import { clearance, footprint } from "./landmark-spacing";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { postRailway } from "./post-train";
+import { isInTransit } from "./model";
 import { christmasLandmark } from "./landmark";
 import districts from "@/entities/sigungu/sigungu.json";
 
@@ -72,7 +73,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const group=new T.Group();
   const anchors=new Map([...new Set([ownerCode,...pins.map(pin=>pin.departureSigunguCode)])].map(code=>[code,point(code)]));
   const owner=anchors.get(ownerCode);
-  const codes=new Set(pins.map(p=>p.departureSigunguCode));
+  const codes=new Set(pins.filter(p=>!isInTransit(p)).map(p=>p.departureSigunguCode));
   const clearings=[...new Set([ownerCode,...codes])].map(point).filter(p=>p!==undefined);
   const centers=districts.map(d=>({
     code:d.code,x:d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48,
@@ -247,7 +248,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const letterAnchors=new Map<string,{x:number;z:number}>();
   for(const code of codes){
     const p=point(code);if(!p)continue;
-    const gift=pins.some(pin=>pin.departureSigunguCode===code && /gift|present/i.test(pin.envelopeDesign??""));
+    const gift=pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && /gift|present/i.test(pin.envelopeDesign??""));
     const marker=model(gift?"gift":"mail");
     // Leave the district center available for its landmark. Keep the envelope on land.
     const offset=coast.vertices.reduce((best,v)=>{
@@ -275,6 +276,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       .map(o=>footprint(new T.Box3().setFromObject(o)));
     const orders=new Map<string,number>();
     for(const pin of pins){
+      if(isInTransit(pin))continue;
       const code=pin.departureSigunguCode,order=orders.get(code)??0;
       orders.set(code,order+1);
       const at=spread(code,order);
@@ -383,7 +385,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     if(!anchor)return null;
     let order=0;
     pins.forEach((pin,index)=>{
-      if(pin.departureSigunguCode!==code)return;
+      if(isInTransit(pin) || pin.departureSigunguCode!==code)return;
       const at=spread(pin.departureSigunguCode,order++)!;
       const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
       const object=model(kind);

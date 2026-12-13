@@ -29,6 +29,9 @@ export const mapPinSchema = z.object({
 });
 export type MapPin = z.infer<typeof mapPinSchema>;
 
+/** 이동 중: 출발했고 아직 도착 전. 섬이 아니라 기차에 실려 있어요 */
+export const isInTransit = (pin: { departedAt?: string | null; arrivedAt?: string | null }) => !!pin.departedAt && !pin.arrivedAt;
+
 export const mileMapSchema = z.object({
   milemapId: z.string(),
   name: z.string(),
