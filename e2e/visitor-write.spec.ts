@@ -130,6 +130,15 @@ test("전달: 봉투를 위로 쓸어 올려도 전달돼요", async ({ page }) 
   expect(await calls(page, /\/api\/letters\/\d+\/seal/)).toBe(1);
 });
 
+test("전달: 봉투가 날아가는 동안 뒤로 가기를 해도 멈추지 않고 전송 완료로 넘어가요", async ({ page }) => {
+  await writeToSealStep(page);
+  await page.locator("[data-ready]").waitFor({ timeout: 30_000 }).catch(() => {}); // 3D 가 떠야 봉투가 날아가요
+  await sendLetter(page);
+  await page.goBack(); // 요청이 끝나기 전(목업 250ms) 휴대폰 뒤로 가기
+  await expect(page.getByText(/내 요정이 떴어요/)).toBeVisible({ timeout: 10_000 });
+  expect(await calls(page, /\/api\/letters\/\d+\/seal/)).toBe(1);
+});
+
 test("4c. 전달 단계에서 쿠키 소실: 자동 재전송 없이 「한 번 더 눌러 주세요」", async ({ page }) => {
   await writeToSealStep(page);
   await loseSession(page);

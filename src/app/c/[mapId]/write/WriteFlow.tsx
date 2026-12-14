@@ -294,7 +294,7 @@ export function WriteFlow() {
   // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
   const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
   const onStage = (screen: ReactNode) => (
-    <MiloStage outfit={milo.outfit} image={milo.image} shot={SHOT[step === "sent" ? "seal" : step]}>{screen}</MiloStage>
+    <MiloStage outfit={milo.outfit} image={milo.image} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
@@ -303,7 +303,7 @@ export function WriteFlow() {
     // C04 전송 완료. 봉인한 편지는 다시 고칠 수 없어서 「닫기」는 친구 마일섬으로
     // 친구 화면 pins 에는 내 편지 표시가 없어서, 닉네임 · 출발 지역이 같은 핀 하나를 내 편지로 보고 지도를 그리로 옮겨요
     const pins = map.data.pins;
-    const mineAt = pins.findIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
+    const mineAt = pins.findLastIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
     return (
       <SentStep
         mapName={map.data.name}
