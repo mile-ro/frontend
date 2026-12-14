@@ -11,6 +11,8 @@ import polygonsDev from "@/entities/sigungu/sigungu-polys.json";
 
 // Natural Earth 1:10m Admin 0 (public domain), clipped and triangulated offline.
 import coast from "./korea-coast.json";
+// 구역 번호 판(미리 계산). 만드는 법은 scripts/build-district-grid.mjs
+import prebuiltGrid from "./district-grid.json";
 
 /** 지역 안 칸 번호의 상한(백엔드 landmarks 가 받는 site 는 0~999) */
 const MAX_SITE_ID=1000;
@@ -133,13 +135,29 @@ function districtAt(x:number,z:number){
   return best;
 }
 const MASK_W=256, MASK_H=384;
-/** 구역 번호 판. 편지와 상관없이 늘 같아서 한 번만 만든다(픽셀 98,304개 × 시군구 검사라 모바일에서 수 초가 걸린다) */
+/** 구역 번호 판. 편지와 상관없이 늘 같다. 98,304픽셀 × 시군구 검사라 직접 계산하면 PC 1.5초, 느린 폰 수 초라서
+ *  scripts/build-district-grid.mjs 가 미리 만든 district-grid.json 을 읽는다(sigungu.json · sigungu-polys.json 을 바꾸면 npm run build:grid) */
 let districtGrid:Uint16Array|null=null;
+function pixelPoint(index:number){
+  return [-4+((index%MASK_W)+.5)*8/MASK_W, -6+(Math.floor(index/MASK_W)+.5)*12/MASK_H] as const;
+}
 function districtIdGrid(){
   if(districtGrid)return districtGrid;
   const grid=new Uint16Array(MASK_W*MASK_H);
-  for(let row=0;row<MASK_H;row++)for(let col=0;col<MASK_W;col++)
-    grid[row*MASK_W+col]=districtAt(-4+(col+.5)*8/MASK_W,-6+(row+.5)*12/MASK_H);
+  const fresh=prebuiltGrid.codes.length===districts.length&&prebuiltGrid.codes.every((code,i)=>code===districts[i].code);
+  if(fresh){
+    let at=0;
+    for(let i=0;i<prebuiltGrid.rle.length;i+=2){const end=at+prebuiltGrid.rle[i+1];grid.fill(prebuiltGrid.rle[i],at,end);at=end;}
+    if(process.env.NODE_ENV!=="production"){ // 미리 만든 판이 districtAt 과 어긋났는지 몇 곳만 본다(다각형만 바뀐 경우를 잡는다)
+      for(let k=0;k<64;k++){
+        const i=Math.floor(k*grid.length/64), [x,z]=pixelPoint(i);
+        if(grid[i]!==districtAt(x,z)){console.warn("district-grid.json 이 낡았어요. npm run build:grid 를 실행하세요");break;}
+      }
+    }
+    return districtGrid=grid;
+  }
+  console.warn("district-grid.json 의 시군구 목록이 sigungu.json 과 달라 직접 계산해요(느려요). npm run build:grid 를 실행하세요");
+  for(let i=0;i<grid.length;i++){const [x,z]=pixelPoint(i);grid[i]=districtAt(x,z);}
   return districtGrid=grid;
 }
 
