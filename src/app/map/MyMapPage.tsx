@@ -6,9 +6,9 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
-import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import type { MapPin } from "@/entities/christmas-map/model";
 import { useMe } from "@/entities/user/api";
+import { MapScene } from "./MapScene";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
@@ -58,6 +58,7 @@ export function MyMapPage() {
   const [rereadStart, setRereadStart] = useState<number | null>(null); // 지도에서 다시 볼 편지 (받은 편지 목록에서 몇 번째부터)
   const [focusId, setFocusId] = useState<number | null>(null); // 지금 보는 편지 → 지도가 그 핀으로
   const [renewOpen, setRenewOpen] = useState(false);
+  const [tooling, setTooling] = useState(false); // 3D 지도 도구가 열려 있어요 → 헤더 · 「편지 받기」 숨김
   useBackToClose(rereadStart !== null, () => { setRereadStart(null); setFocusId(null); }); // 지도 위 편지 팝업
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
@@ -151,7 +152,7 @@ export function MyMapPage() {
   }
   if (!map.data || toOpen) return <ScreenLayout theme="map" />;
 
-  const { name, letterCount, pins, ownerSigunguCode, shareUrl } = map.data;
+  const { name, letterCount, pins, shareUrl } = map.data;
   const copyShare = async () => {
     if (!shareUrl) { // 빈 링크를 복사하고 「복사 완료」를 띄우지 않아요
       setMenuOpen(false);
@@ -219,13 +220,13 @@ export function MyMapPage() {
       name={name}
       letterCount={letterCount}
       countdown={status === "COLLECTING" && untilOpen ? formatCountdown(untilOpen) : null}
+      immersive={tooling}
       map={
-        <MapCanvas
-          pins={pins}
-          homeCode={ownerSigunguCode}
+        <MapScene
+          data={map.data}
           onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
           focusLetterId={focusId}
-          focusTop={190}
+          onEditingChange={setTooling}
         />
       }
       onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
