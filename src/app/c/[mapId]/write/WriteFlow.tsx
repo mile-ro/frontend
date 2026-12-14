@@ -386,7 +386,7 @@ export function WriteFlow() {
   // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
   const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
   const onStage = (screen: ReactNode) => (
-    <MiloStage outfit={milo.outfit} image={milo.image} faceAt={milo.faceAt} face={face?.canvas} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
+    <MiloStage outfit={milo.outfit} image={milo.image} faceAt={milo.faceAt} face={face} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);

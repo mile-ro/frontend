@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { MILO_HEIGHT, buildMilo, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
+import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 
 /**
  * 편지 쓰기 3D 무대 (#102 → #106): 밤하늘에 떠 있는 눈섬 위 마일로. 편지 쓰기 내내 이 무대 하나를 유지하고 카메라 · 연출만 바꿔요.
@@ -17,8 +17,8 @@ export type StageShot = "pick" | "name" | "face" | "place" | "write" | "seal";
 export type PinMood = "idle" | "search" | "locating" | "set";
 export type MiloStage = {
   setOutfit: (o: MiloOutfit) => void;
-  /** 사진 얼굴(#110). 같은 캔버스를 다시 넘기면 텍스처만 새로 읽어요(끌어 옮기는 동안). null = 원래 얼굴 */
-  setFace: (c: HTMLCanvasElement | null) => void;
+  /** 사진 얼굴(#110)과 사진에서 뽑은 피부색. 같은 캔버스를 다시 넘기면 텍스처 · 피부색만 바꿔요(끌어 옮기는 동안). null = 원래 얼굴 */
+  setFace: (face: { canvas: HTMLCanvasElement; skin: number } | null) => void;
   setShot: (s: StageShot) => void;
   setPin: (m: PinMood | null) => void; // null = 핀 숨김
   dropPin: () => void; // 지역을 골랐을 때: 핀이 떨어져 꽂히고 마일로가 폴짝
@@ -170,11 +170,11 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
   let milo: THREE.Group | null = null;
   let headTop = HEIGHT; // 모자 · 뿔 끝 높이 (이름표 · 핀 자리)
   let spawnT = -1;
-  let outfit: MiloOutfit | null = null, face: THREE.CanvasTexture | null = null;
+  let outfit: MiloOutfit | null = null, face: THREE.CanvasTexture | null = null, skin = 0;
   const dress = () => {
     if (!outfit) return;
     if (milo) { holder.remove(milo); disposeMilo(milo); }
-    milo = buildMilo(outfit, face);
+    milo = buildMilo(outfit, face && { map: face, skin });
     milo.scale.setScalar(HEIGHT / MILO_HEIGHT);
     milo.updateMatrixWorld(true);
     headTop = new THREE.Box3().setFromObject(milo).max.y;
@@ -453,10 +453,15 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
     if (first) { first = false; onReady(); }
   });
 
-  const setFace = (c: HTMLCanvasElement | null) => {
-    if (c && face?.image === c) { face.needsUpdate = true; return; }
+  const setFace = (f: { canvas: HTMLCanvasElement; skin: number } | null) => {
+    if (f) skin = f.skin;
+    if (f && face?.image === f.canvas) {
+      face.needsUpdate = true;
+      if (milo) tintSkin(milo, skin);
+      return;
+    }
     face?.dispose();
-    face = c ? new THREE.CanvasTexture(c) : null;
+    face = f ? new THREE.CanvasTexture(f.canvas) : null;
     if (face) { face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4; }
     dress(); // 얼굴을 붙이거나 뗄 때만 다시 만들어요. 떨어지는 등장 없이 바로 바뀌어요
     hop(true);

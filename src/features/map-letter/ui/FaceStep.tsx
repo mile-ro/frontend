@@ -2,15 +2,16 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
-import { clampCrop, type FaceCrop, type FacePhoto } from "../lib/face-photo";
+import { clampCrop, FACE_ASPECT, type FaceCrop, type FacePhoto } from "../lib/face-photo";
 import { STICKER_ACCEPT } from "./StickerStep";
 import styles from "./FaceStep.module.css";
 
 const BOX = 168; // 사진 칸 (CSS px)
-const ROOM = 1.5; // 칸에는 동그라미보다 1.5배 넓게 보여서 주변을 보며 맞춰요
+const ROOM = 1.5; // 칸에는 타원 가로보다 1.5배 넓게 보여서 주변을 보며 맞춰요
 
 /**
- * 「내 사진으로 만들기」 얼굴 맞추기 (#110, 시험). 뒤의 3D 무대가 마일로에게 다가가 있고, 동그라미를 옮기면 마일로 얼굴이 바로 바뀌어요.
+ * 「내 사진으로 만들기」 얼굴 맞추기 (#110, 시험). 뒤의 3D 무대가 마일로에게 다가가 있고, 사진을 옮기면 마일로 얼굴이 바로 바뀌어요.
+ * 금색 타원은 마일로 얼굴 자리와 같은 비율(가로로 조금 긴 타원)이에요.
  * 사진 칸을 끌어 옮기고, 두 손가락이나 아래 막대로 크기를 바꿔요. 화면만 그려요(자르기 · 무대는 app 에서 조합)
  */
 export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toast }: {
@@ -24,13 +25,13 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
 }) {
   const view = useRef<HTMLCanvasElement>(null);
   const { photo, crop } = face;
-  const short = Math.min(photo.width, photo.height);
+  const most = Math.min(photo.height, photo.width / FACE_ASPECT) / 2; // 가장 큰 세로 반지름
 
-  // 칸 그리기: 동그라미 둘레를 ROOM 배 넓게
+  // 칸 그리기: 타원 가로를 ROOM 배 넓게 (정사각)
   useEffect(() => {
     const ctx = view.current?.getContext("2d");
     if (!ctx) return;
-    const side = crop.r * 2 * ROOM, size = ctx.canvas.width;
+    const side = crop.r * FACE_ASPECT * 2 * ROOM, size = ctx.canvas.width;
     ctx.clearRect(0, 0, size, size);
     ctx.drawImage(photo, crop.cx - side / 2, crop.cy - side / 2, side, side, 0, 0, size, size);
   }, [photo, crop, version]);
@@ -41,7 +42,7 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
     const pts = pointers.current;
     const before = pts.get(e.pointerId);
     if (!before) return;
-    const pxPerPhoto = BOX / (crop.r * 2 * ROOM);
+    const pxPerPhoto = BOX / (crop.r * FACE_ASPECT * 2 * ROOM);
     if (pts.size === 1) {
       onCrop(clampCrop(photo, { ...crop, cx: crop.cx - (e.clientX - before.x) / pxPerPhoto, cy: crop.cy - (e.clientY - before.y) / pxPerPhoto }));
     } else {
@@ -58,13 +59,13 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
   const release = (e: React.PointerEvent) => { pointers.current.delete(e.pointerId); };
 
   // 막대: 왼쪽이 넓게(작은 얼굴) · 오른쪽이 좁게(큰 얼굴)
-  const zoom = Math.round((1 - crop.r / (short / 2)) * 100);
+  const zoom = Math.round((1 - crop.r / most) * 100);
 
   return (
     <ScreenLayout
       theme="stage"
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle center sub="사진은 이 폰 안에서만 써요">{"얼굴을 동그라미에\n맞춰 주세요"}</ScreenTitle>}
+      title={<ScreenTitle center sub="사진은 이 폰 안에서만 써요">{"얼굴을 타원에\n맞춰 주세요"}</ScreenTitle>}
       cta={
         <>
           {toast}
@@ -81,7 +82,7 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
               onPointerUp={release}
               onPointerCancel={release}
             />
-            <span className={styles.ring} aria-hidden />
+            <span className={styles.ring} style={{ height: `${BOX / ROOM / FACE_ASPECT}px` }} aria-hidden />
           </div>
           <input
             className={styles.zoom}
@@ -90,7 +91,7 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
             max={88}
             value={zoom}
             aria-label="얼굴 크기"
-            onChange={(e) => onCrop(clampCrop(photo, { ...crop, r: (short / 2) * (1 - Number(e.target.value) / 100) }))}
+            onChange={(e) => onCrop(clampCrop(photo, { ...crop, r: most * (1 - Number(e.target.value) / 100) }))}
           />
           <Button onClick={onDone}>이 얼굴로 할게요</Button>
           <label className={styles.repick}>

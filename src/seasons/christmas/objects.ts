@@ -3,15 +3,15 @@ import type { MiloOutfit } from "./milo-3d";
 /**
  * B2 에서 고르는 3D 마일로 옷 (#102). 첫 칸(초록 옷 「마일로」)이 기본이에요. code 는 서버 envelopeDesign 에 그대로 저장돼요(서버는 ^[A-Za-z0-9_-]{1,30}$ 만 봐요).
  * image: 같은 3D 모형을 렌더한 2D 그림(투명 512 webp). 지도 핀 · 편지지 · 봉인 화면에 써요
- * faceAt: 2D 그림의 얼굴 자리(가운데 x · y · 지름, 그림 크기 비율). 사진 얼굴(#110)을 3D 없이 얹을 때 써요
+ * faceAt: 2D 그림의 얼굴 자리(가운데 x · y · 가로 폭, 그림 크기 비율). 사진 얼굴(#110)을 3D 없이 얹을 때 써요
  * 편지지는 옷마다 따로 있어요(code 그대로, entities/letter/ui/LetterSheet)
  */
 export const MILO_OUTFITS = [
-  { code: "MILO_ELF", outfit: "elf", label: "마일로", image: "/seasons/christmas/objects/milo-elf.webp", faceAt: [0.5, 0.56, 0.29] },
-  { code: "MILO_SANTA", outfit: "santa", label: "산타", image: "/seasons/christmas/objects/milo-santa.webp", faceAt: [0.5, 0.56, 0.29] },
-  { code: "MILO_SNOWMAN", outfit: "snowman", label: "눈사람", image: "/seasons/christmas/objects/milo-snowman.webp", faceAt: [0.5, 0.56, 0.29] },
-  { code: "MILO_REINDEER", outfit: "reindeer", label: "루돌프", image: "/seasons/christmas/objects/milo-reindeer.webp", faceAt: [0.5, 0.53, 0.3] },
-  { code: "MILO_BUNGEO", outfit: "bungeo", label: "붕어빵", image: "/seasons/christmas/objects/milo-bungeo.webp", faceAt: [0.463, 0.465, 0.31] },
+  { code: "MILO_ELF", outfit: "elf", label: "마일로", image: "/seasons/christmas/objects/milo-elf.webp", faceAt: [0.5, 0.547, 0.334] },
+  { code: "MILO_SANTA", outfit: "santa", label: "산타", image: "/seasons/christmas/objects/milo-santa.webp", faceAt: [0.5, 0.552, 0.347] },
+  { code: "MILO_SNOWMAN", outfit: "snowman", label: "눈사람", image: "/seasons/christmas/objects/milo-snowman.webp", faceAt: [0.5, 0.516, 0.386] },
+  { code: "MILO_REINDEER", outfit: "reindeer", label: "루돌프", image: "/seasons/christmas/objects/milo-reindeer.webp", faceAt: [0.5, 0.522, 0.381] },
+  { code: "MILO_BUNGEO", outfit: "bungeo", label: "붕어빵", image: "/seasons/christmas/objects/milo-bungeo.webp", faceAt: [0.474, 0.449, 0.391] },
 ] as const satisfies readonly { code: string; outfit: MiloOutfit; label: string; image: string; faceAt: readonly [number, number, number] }[];
 
 /**

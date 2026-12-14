@@ -100,7 +100,7 @@ test.describe("17. 사진 업로드 403", () => {
 test("18-0. 「내 사진으로 만들기」 → 얼굴 맞추기 → 마일로 얼굴 (#110 시험)", async ({ page }) => {
   await openObjectStep(page);
   await page.locator("label input[type=file]").setInputFiles(PNG);
-  await expect(page.getByRole("heading", { name: /얼굴을 동그라미에/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /얼굴을 타원에/ })).toBeVisible();
   await page.getByRole("button", { name: "이 얼굴로 할게요" }).click();
   await expect(page.getByRole("button", { name: "원래 얼굴" })).toBeVisible();
   await page.getByRole("button", { name: "원래 얼굴" }).click();

@@ -24,10 +24,10 @@
   transition: top 600ms cubic-bezier(0.2, 0.8, 0.2, 1), width 600ms, height 600ms;
 }
 .fallback img { width: 100%; height: 100%; object-fit: contain; }
-/* 사진 얼굴(#110): 2D 그림의 얼굴 자리(그림 기준 비율)에 동그랗게 얹어요 */
+/* 사진 얼굴(#110): 2D 그림의 얼굴 자리(그림 기준 비율)에 타원으로 얹어요. 높이는 캔버스 비율대로 */
 .face {
   position: absolute; left: calc(var(--face-x) * 100%); top: calc(var(--face-y) * 100%);
-  width: calc(var(--face-d) * 100%); height: calc(var(--face-d) * 100%); transform: translate(-50%, -50%);
+  width: calc(var(--face-d) * 100%); height: auto; transform: translate(-50%, -50%);
 }
 .root[data-shot="name"] .fallback, .root[data-shot="seal"] .fallback { top: calc(26dvh + 120px); width: 190px; height: 190px; }
 .root[data-shot="face"] .fallback { top: 37dvh; width: 240px; height: 240px; }

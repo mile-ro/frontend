@@ -34,41 +34,52 @@ function kit(g: THREE.Group) {
     const dx = x / (HR * 1.04), dy = (y - HEAD.y) / (HR * 0.98);
     return [x, y, HR * 0.95 * Math.sqrt(Math.max(0, 1 - dx * dx - dy * dy)) + out];
   };
-  return { add, ball, tube, onHead };
+  return { add, ball, tube, onHead, group: g };
 }
 type Kit = ReturnType<typeof kit>;
 
-function base({ add, ball, onHead }: Kit, look: Look, face: THREE.Texture | null) {
+/** 사진 얼굴(#110): 얼굴 텍스처와, 사진에서 뽑은 피부색(머리 · 귀 · 손을 이 색으로 맞춰 경계를 숨겨요) */
+export type MiloFace = { map: THREE.Texture; skin: number };
+
+function base({ add, ball, onHead }: Kit, look: Look, face: MiloFace | null) {
+  const skin = clay(face?.skin ?? SKIN);
+  skin.userData.skin = true; // tintSkin 이 찾는 표시
   // 몸통: 아래가 넓고 둥근 종
   const body: [number, number][] = [[0, 0], [0.36, 0], [0.44, 0.06], [0.47, 0.2], [0.45, 0.38], [0.38, 0.52], [0.24, 0.6], [0, 0.62]];
   add(new THREE.LatheGeometry(body.map(([x, y]) => new THREE.Vector2(x, y)), 48), look.body);
   for (const s of [-1, 1]) {
     add(new THREE.CapsuleGeometry(0.12, 0.16, 10, 20), look.body, [s * 0.42, 0.34, 0.02], [1, 1, 1], [0, 0, s * 0.5]); // 소매
-    add(ball(0.13), SKIN, [s * 0.5, 0.18, 0.06]); // 손
+    add(ball(0.13), skin, [s * 0.5, 0.18, 0.06]); // 손
     const ear = new THREE.ConeGeometry(0.19, 0.5, 32).translate(0, 0.25, 0);
-    add(ear, SKIN, [s * 0.44, HEAD.y + 0.02, -0.04], [1, 1, 0.6], [0, -s * 0.15, -s * 0.95]);
+    add(ear, skin, [s * 0.44, HEAD.y + 0.02, -0.04], [1, 1, 0.6], [0, -s * 0.15, -s * 0.95]);
     add(ear, 0xefb9a4, [s * 0.47, HEAD.y + 0.03, 0.02], [0.6, 0.78, 0.4], [0, -s * 0.15, -s * 0.95]); // 귀 안쪽
     if (face) continue; // 사진 얼굴이면 눈 · 볼은 사진이 대신해요
     add(ball(0.055), clay(0x141110, 0.25), onHead(s * 0.18, HEAD.y - 0.02, -0.015), [1, 1.1, 0.7]); // 눈
     if (look.cheek) add(ball(0.08), clay(0xf3a69b, 0.9), onHead(s * 0.27, HEAD.y - 0.15, -0.045), [1, 0.7, 0.3]);
   }
-  const head = add(ball(HR), SKIN, HEAD.toArray() as Vec, [1.04, 0.98, 0.95]);
-  if (face) return photoFace(add, head, face);
+  const head = add(ball(HR), skin, HEAD.toArray() as Vec, [1.04, 0.98, 0.95]);
+  if (face) return photoFace(add, head, face.map);
   add(ball(0.085), look.nose ?? 0xf3c0a7, onHead(0, HEAD.y - 0.12, -0.02), [1, 0.95, 1.05]);
   // 앞머리: 이마 위로 두 갈래
   for (const [x, dy, rz] of [[-0.11, 0.21, -0.35], [0.12, 0.2, 0.4]]) add(ball(0.14), HAIR, onHead(x, HEAD.y + dy, -0.07), [1.2, 0.62, 0.55], [-0.45, 0, rz]);
 }
 
 /**
- * 사진 얼굴 (#110): 머리 앞면에 정면에서 비춘 데칼(DecalGeometry)로 붙여요. 머리 곡면을 그대로 따라서 돌려 보면 얼굴이 머리와 같이 휘어요.
- * 모자 테두리 · 후드 구멍 아래에 오게 조금 내려 두고, 밤 조명에 어두워지지 않게 사진 자체를 살짝 빛나게 해요
+ * 얼굴 자리: 가로로 조금 긴 타원(가로 FACE_W · 세로 FACE_H). 사진 얼굴 데칼 · 탈 모자 구멍이 모두 이 크기예요.
+ * 사진을 자를 때도 같은 비율(FACE_ASPECT)로 잘라야 늘어나지 않아요
  */
-const FACE_D = 0.7; // 얼굴 지름 (머리 지름 약 1.04)
+export const FACE_W = 0.78, FACE_H = 0.64, FACE_ASPECT = FACE_W / FACE_H;
+const FACE_Y = HEAD.y - 0.01; // 머리 정면 가운데. 더 내리면 아래가 턱 밑으로 말려 들어가 눌리고 어두워져요
+
+/**
+ * 사진 얼굴 (#110): 머리 앞면에 정면에서 비춘 데칼(DecalGeometry)로 붙여요. 머리 곡면을 그대로 따라서 돌려 보면 얼굴이 머리와 같이 휘어요.
+ * 가장자리는 텍스처에서 흐리게 하고 머리 피부색을 사진에 맞춰서, 붙인 티 없이 이어지게 해요. 조명도 머리와 똑같이 받아요
+ */
 function photoFace(add: Kit["add"], head: THREE.Mesh, map: THREE.Texture) {
   head.updateMatrixWorld(true); // 아직 부모가 없어서 그룹 기준 좌표예요
-  const geo = new DecalGeometry(head, new THREE.Vector3(0, HEAD.y - 0.05, HR * 0.8), new THREE.Euler(), new THREE.Vector3(FACE_D, FACE_D, 0.5));
+  const geo = new DecalGeometry(head, new THREE.Vector3(0, FACE_Y, HR * 0.8), new THREE.Euler(), new THREE.Vector3(FACE_W, FACE_H, 0.5));
   const m = new THREE.MeshStandardMaterial({
-    map, transparent: true, roughness: 0.8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28,
+    map, transparent: true, roughness: 0.62, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2,
     depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
   });
   add(geo, m).castShadow = false;
@@ -96,13 +107,31 @@ function santaHat({ add, ball }: Kit, hat: number, rim: number, stripes: number[
   });
 }
 
-/** 얼굴만 뚫린 후드(동물 · 붕어빵 옷). sx: 옆으로 늘리기 */
-function hood({ add }: Kit, color: number, sx = 1) {
+/**
+ * 얼굴만 뚫린 탈 모자(눈사람 · 루돌프 · 붕어빵). 모두 같은 모양이라 얼굴 구멍이 똑같은 타원(FACE_W × FACE_H 를 살짝 덮는 크기)이에요.
+ * 탈마다 다른 모양(뿔 · 지느러미 · 모자)은 바깥에 따로 붙여요
+ */
+const HOOD_R = 0.62, HOOD_SX = 1.15;
+function hood({ add }: Kit, color: number) {
   const m = clay(color); m.side = THREE.DoubleSide;
-  const open = 0.7, R = 0.62, tilt = 0.12; // 앞 구멍 크기 · 살짝 아래를 보게
+  const open = 0.7, R = HOOD_R, sx = HOOD_SX, tilt = 0.12; // 앞 구멍 크기 · 살짝 아래를 보게
   add(new THREE.SphereGeometry(R, 64, 40, 0, Math.PI * 2, open, Math.PI - open), m, [0, HEAD.y + 0.05, -0.05], [sx, 1, 0.95], [Math.PI / 2 - tilt, 0, 0]);
   const rz = R * Math.cos(open) * 0.95;
   add(new THREE.TorusGeometry(R * Math.sin(open), 0.055, 20, 64), m, [0, HEAD.y + 0.05 - rz * Math.sin(tilt), -0.05 + rz * Math.cos(tilt)], [sx * 0.98, 1, 1], [-tilt, 0, 0]);
+}
+
+/** 턱 밑 구름 모양 산타 수염: 얼굴 아래 테두리를 따라 몽글몽글한 공을 두 줄로(사진 얼굴의 턱 끝도 살짝 덮어요) */
+function beard({ add, ball }: Kit) {
+  const fluff = clay(WHITE, 0.95);
+  const puff = (x: number, dy: number, r: number, z: number) => add(ball(r), fluff, [x, FACE_Y + dy, z], [1, 0.85, 0.75]);
+  for (const [x, dy, r] of [
+    [-0.44, -0.06, 0.085], [0.44, -0.06, 0.085], // 구레나룻: 귀 밑에서 볼을 따라 내려와요
+    [-0.4, -0.16, 0.095], [-0.32, -0.26, 0.11], [-0.2, -0.34, 0.12], [-0.07, -0.38, 0.125],
+    [0.07, -0.38, 0.125], [0.2, -0.34, 0.12], [0.32, -0.26, 0.11], [0.4, -0.16, 0.095],
+  ]) {
+    puff(x, dy, r, Math.sqrt(Math.max(0, 0.23 - x * x)) * 0.62 + 0.12);
+  }
+  for (const [x, dy, r] of [[-0.18, -0.47, 0.105], [0, -0.51, 0.115], [0.18, -0.47, 0.105]]) puff(x, dy, r, 0.36);
 }
 
 /** 평평한 판(꼬리 · 지느러미): 0,0 에서 시작하는 2차 곡선들 */
@@ -113,13 +142,23 @@ function fin(curves: [number, number, number, number][], depth: number) {
 }
 
 const OUTFITS: Record<MiloOutfit, { look: Look; wear: (k: Kit) => void }> = {
-  santa: { look: { body: 0xd9453f }, wear: (k) => santaHat(k, 0xd9453f, WHITE) },
+  santa: { look: { body: 0xd9453f }, wear: (k) => { santaHat(k, 0xd9453f, WHITE); beard(k); } },
   elf: { look: { body: 0x4f9e5c }, wear: (k) => santaHat(k, 0x4f9e5c, WHITE) },
   snowman: {
     look: { body: 0xf6f3ee },
     wear: (k) => {
-      const { add, ball } = k;
-      santaHat(k, 0xf6f3ee, 0xf6f3ee, [RED, GREEN]);
+      const { add, ball } = k, y = HEAD.y, coal = clay(0x2a2523, 0.4);
+      // 눈사람 탈 모자: 하얀 눈덩이 후드 + 작은 검은 실크해트(빨간 띠 · 호랑가시 잎과 열매)
+      hood(k, 0xf6f3ee);
+      const hat = new THREE.Group();
+      const hk = kit(hat);
+      hk.add(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 40), coal, [0, 0, 0]); // 챙
+      hk.add(new THREE.CylinderGeometry(0.19, 0.21, 0.3, 40), coal, [0, 0.16, 0]);
+      hk.add(new THREE.CylinderGeometry(0.212, 0.212, 0.07, 40), RED, [0, 0.06, 0]);
+      for (const s of [-1, 1]) hk.add(ball(0.06), GREEN, [0.12 + s * 0.06, 0.08, 0.17], [1.3, 0.5, 0.4], [0, 0, s * 0.5]);
+      hk.add(ball(0.035), RED, [0.12, 0.1, 0.2]);
+      hat.position.set(0.08, y + 0.64, -0.06); hat.rotation.set(-0.12, 0, -0.18);
+      k.group.add(hat);
       for (const y of [0.42, 0.28, 0.14]) add(ball(0.04), clay(0x2a2523, 0.4), [0, y, Math.sqrt(0.46 ** 2 - (y - 0.22) ** 2) * 0.98], [1, 1, 0.6]); // 단추
       const n = 16; // 목도리: 줄무늬 도넛 + 늘어진 끝
       for (let i = 0; i < n; i++) add(new THREE.TorusGeometry(0.33, 0.08, 16, 12, (Math.PI * 2) / n + 0.01), i % 2 ? GREEN : RED, [0, 0.6, 0], [1, 1, 0.95], [Math.PI / 2, 0, (i * Math.PI * 2) / n]);
@@ -145,30 +184,37 @@ const OUTFITS: Record<MiloOutfit, { look: Look; wear: (k: Kit) => void }> = {
     look: { body: 0xd59a55 },
     wear: (k) => {
       const { add, ball } = k, crust = 0xd59a55, dark = 0xb47a3c, y = HEAD.y;
-      hood(k, crust, 1.3);
-      add(fin([[0.25, 0.3, 0.38, 0.32], [0.28, 0, 0.38, -0.32], [0.25, -0.3, 0, 0]], 0.08), crust, [0.72, y + 0.05, -0.08]); // 꼬리
+      hood(k, crust);
+      add(fin([[0.25, 0.3, 0.38, 0.32], [0.28, 0, 0.38, -0.32], [0.25, -0.3, 0, 0]], 0.08), crust, [0.66, y + 0.05, -0.08]); // 꼬리
       add(fin([[0.05, 0.28, 0.45, 0.16], [0.4, 0.05, 0.52, 0]], 0.07), crust, [-0.2, y + 0.5, -0.06], [1, 1, 1], [0, 0, -0.08]); // 등지느러미
-      add(ball(0.07), dark, [-0.52, y + 0.26, 0.33], [1, 1, 0.5]); // 붕어 눈
-      add(new THREE.TorusGeometry(0.09, 0.018, 8, 24), crust, [-0.52, y + 0.26, 0.34], [1, 1, 1], [0, -0.5, 0]);
-      add(ball(0.08), crust, [-0.8, y + 0.05, 0.08], [0.8, 1, 0.9]); // 입
-      add(ball(0.07), crust, [-0.8, y - 0.07, 0.08], [0.8, 1, 0.9]);
+      add(ball(0.07), dark, [-0.52, y + 0.24, 0.35], [1, 1, 0.5]); // 붕어 눈 (얼굴 구멍 왼쪽 위)
+      add(new THREE.TorusGeometry(0.09, 0.018, 8, 24), crust, [-0.52, y + 0.24, 0.36], [1, 1, 1], [0, -0.5, 0]);
+      add(ball(0.08), crust, [-0.72, y + 0.05, 0.08], [0.8, 1, 0.9]); // 입
+      add(ball(0.07), crust, [-0.72, y - 0.07, 0.08], [0.8, 1, 0.9]);
       for (const [x, h] of [[0.15, 0.5], [0.35, 0.42], [0.5, 0.25], [0.3, 0.6], [0.5, 0.5]]) { // 비늘: 후드 표면의 반원
-        const R = 0.62, z = Math.sqrt(Math.max(1e-4, R * R - x * x - h * h)) * 0.95 - 0.05;
-        const p = new THREE.Vector3(x * 1.3, y + 0.05 + h, z);
+        const R = HOOD_R, z = Math.sqrt(Math.max(1e-4, R * R - x * x - h * h)) * 0.95 - 0.05;
+        const p = new THREE.Vector3(x * HOOD_SX, y + 0.05 + h, z);
         const o = add(new THREE.TorusGeometry(0.09, 0.015, 8, 20, Math.PI), dark, p.toArray() as Vec);
-        o.lookAt(p.clone().add(new THREE.Vector3(x * 1.3, h, z + 0.05).normalize()));
+        o.lookAt(p.clone().add(new THREE.Vector3(x * HOOD_SX, h, z + 0.05).normalize()));
         o.rotateZ(Math.PI);
       }
     },
   },
 };
 
-/** face: 사진 얼굴 텍스처(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요 */
-export function buildMilo(outfit: MiloOutfit, face: THREE.Texture | null = null): THREE.Group {
+/** face: 사진 얼굴(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요 */
+export function buildMilo(outfit: MiloOutfit, face: MiloFace | null = null): THREE.Group {
   const g = new THREE.Group(), k = kit(g), o = OUTFITS[outfit];
   base(k, o.look, face);
   o.wear(k);
   return g;
+}
+
+/** 피부색만 바꿔요(얼굴 사진을 옮길 때마다 다시 만들지 않게). null = 원래 피부 */
+export function tintSkin(g: THREE.Object3D, color: number | null) {
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.skin) o.material.color.setHex(color ?? SKIN);
+  });
 }
 
 /** 다 쓴 마일로의 도형 · 재질 정리 */
