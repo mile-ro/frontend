@@ -183,3 +183,9 @@ export function within<T>(work: Promise<T>, ms: number): Promise<T> {
     work.then(resolve, reject).finally(() => clearTimeout(t));
   });
 }
+
+/** 걸린 시간(ms) 재기: `const lap = stopwatch(); … lap()` */
+export const stopwatch = () => {
+  const start = performance.now();
+  return () => Math.round(performance.now() - start);
+};

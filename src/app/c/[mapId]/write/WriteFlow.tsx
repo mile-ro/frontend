@@ -20,7 +20,7 @@ import { cleanNickname, nicknameErrorMessage, useSaveNickname } from "@/features
 import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
-import { NoSubjectError, preparePhoto, stickerFromCutout, stickerFromMask, StickerTimeoutError, within, type PreparedPhoto } from "@/features/map-letter/lib/make-sticker";
+import { NoSubjectError, preparePhoto, stickerFromCutout, stickerFromMask, StickerTimeoutError, stopwatch, within, type PreparedPhoto } from "@/features/map-letter/lib/make-sticker";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
 import { createSegmenter, SegmenterLoadError } from "@/features/map-letter/lib/sam-segmenter";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
@@ -195,6 +195,7 @@ export function WriteFlow() {
   const stickerBlob = useRef<Blob | null>(null);
   const stickerBlobs = useRef<Blob[]>([]); // 후보별 스티커. 고른 것이 stickerBlob
   const stickerRun = useRef(0); // 「취소」 · 다른 사진을 고르면 앞의 만들기 결과는 버려요
+  const stickerReadyMs = useRef(0); // 사진을 고른 뒤 모델이 준비될 때까지 걸린 시간 (sticker_make 로그용)
   const prepared = useRef<{ photoUrl: string; photo: PreparedPhoto; segmenter: ReturnType<typeof createSegmenter> } | null>(null);
   const urls = useRef<string[]>([]); // 화면에 띄운 사진 · 스티커 주소. 바꿀 때 메모리에서 놓아줘요
   const showUrl = (blob: Blob) => {
@@ -237,6 +238,7 @@ export function WriteFlow() {
     const run = stickerRun.current;
     const photoUrl = showUrl(file);
     setSticker({ kind: "making", photoUrl });
+    const lap = stopwatch();
     const photo = within(preparePhoto(file), 30_000);
     go("sticker", step === "sticker");
     photo.then((p) => {
@@ -249,6 +251,7 @@ export function WriteFlow() {
       setSticker({ kind: "tap", photoUrl, ready: false });
       // 누르기 전에 실패하면(모델을 못 받음 등) 바로 알려요. 이미 눌렀다면 누른 쪽(tapSticker)이 알려요
       return within(segmenter.ready, 30_000).then(() => {
+        stickerReadyMs.current = lap();
         if (run === stickerRun.current) setSticker((s) => (s?.kind === "tap" ? { ...s, ready: true } : s));
       });
     }).catch(stickerFailed(run));
@@ -265,6 +268,7 @@ export function WriteFlow() {
     if (!ready) return;
     const run = ++stickerRun.current;
     setSticker({ kind: "making", photoUrl: ready.photoUrl });
+    const lap = stopwatch();
     within((async () => {
       const masks = await ready.segmenter.candidatesAt(x, y);
       const blobs: Blob[] = [];
@@ -286,7 +290,9 @@ export function WriteFlow() {
       if (!blobs.length) throw new NoSubjectError();
       return { blobs, picked };
     })(), 30_000).then((result) => {
-      if (result) showStickers(run, result.blobs, result.picked);
+      if (!result) return;
+      track("sticker_make", { ready_ms: stickerReadyMs.current, tap_ms: lap(), candidates: result.blobs.length });
+      showStickers(run, result.blobs, result.picked);
     }, stickerFailed(run));
   };
   const retapSticker = () => {

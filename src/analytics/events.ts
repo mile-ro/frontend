@@ -24,6 +24,8 @@ export interface AnalyticsEvents {
   visit_map: { is_owner: boolean };
   letter_start: Record<string, never>;
   letter_sent: { sticker_count: number; has_photo: boolean };
+  // 사진 누끼. ready_ms: 사진 고른 뒤 모델 준비까지(사진 줄이기 + 인코더), tap_ms: 주인공 누른 뒤 스티커가 뜰 때까지(디코더 + 다듬기)
+  sticker_make: { ready_ms: number; tap_ms: number; candidates: number };
   // 12/25
   open_view: { letter_count: number };
   letter_open: Record<string, never>;
