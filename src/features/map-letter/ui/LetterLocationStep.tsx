@@ -15,10 +15,10 @@ import styles from "./LetterLocationStep.module.css";
  * - 검색어를 치는 중: 핀이 두리번거려요(좌우로 기우뚱)
  * - 「현재 위치」: 핀이 빙글빙글 돌고 섬 위로 초록 고리가 퍼져요
  * - 지역을 고르면: 핀이 떨어져 꽂히며 금빛 고리 · 반짝이, 마일로가 폴짝. 핀 위에 「서울 마포구」
- * 화면은 내용만큼 길어요: 위쪽은 마일로 · 핀이 보이게 비우고, 아래 카드의 지역 목록이 길면 페이지째 아래로 내려 봐요. 「다음」은 늘 화면 아래에 붙어 있어요.
- * 카드는 핀 이름표보다 위에 그려서, 이름표가 목록을 가리지 않아요.
- * 휴대폰 키보드가 올라와 있는 동안만: 카드를 키보드 바로 위에 붙여요(아래부터 검색창 → 「현재 위치」 → 목록). 카드는 내용만큼만 커서 위로 제목 · 마일로가 보이고,
- * 목록이 길면 카드 안에서만 스크롤해요. 「다음」과 핀 이름표는 숨기고, 키보드를 내리면 원래 긴 화면으로 돌아와요.
+ * 화면은 한 화면 높이(ScreenLayout fit)이고 페이지는 스크롤하지 않아요(MiloStage 가 막아요): 「다음」은 늘 아래에 있고, 지역 목록은 카드 안에서만 스크롤해요.
+ * 카드는 핀 이름표보다 위에 그려서, 이름표가 목록을 가리지 않아요(이름표는 카드 뒤로 지나가요).
+ * 휴대폰 키보드가 올라와 있는 동안만: 카드를 제목 밑부터 키보드 바로 위까지 띄워요(검색창 → 「현재 위치」 → 목록, 목록은 카드 안에서 스크롤).
+ * 뒤 화면은 움직이지 않고 「다음」만 숨겨요(키보드에 가려서). 키보드를 내리면 그대로 돌아와요.
  * 화면만 그려요. 고른 지역 · 저장은 app/c/[mapId]/write 에서 해요(주인 화면과 같은 RegionPicker).
  */
 export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocateFail, saving, toast }: {
@@ -32,14 +32,10 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
 }) {
   const stage = useMiloStage();
   const keyboard = useKeyboard();
-  // 키보드 위 자리: 보이는 영역의 아래 끝(iOS 는 키보드가 화면을 줄이지 않고 보이는 영역만 줄이고 밀어 올려요)
-  const dock = keyboard.open && keyboard.bottom && keyboard.height
-    ? ({ "--dock-bottom": `${keyboard.bottom - 8}px`, "--dock-max": `${Math.max(160, keyboard.height - 220)}px` } as CSSProperties)
+  // 키보드가 올라와 있을 때 카드 자리: 보이는 영역 위 끝 ~ 아래 끝(iOS 는 키보드가 화면을 줄이지 않고 보이는 영역만 줄이고 밀어 올려요)
+  const dock = keyboard.open && keyboard.top !== null && keyboard.bottom !== null
+    ? ({ "--dock-top": `${keyboard.top}px`, "--dock-bottom": `${keyboard.bottom}px` } as CSSProperties)
     : undefined;
-  // 키보드가 올라오면 페이지를 맨 위로: 카드는 키보드 위에 따로 붙고, 뒤로 제목 · 마일로가 보여요(목록을 내려 보던 중이어도)
-  useEffect(() => {
-    if (keyboard.open) window.scrollTo(0, 0);
-  }, [keyboard.open]);
   const [mood, setMood] = useState<PinMood>(code ? "set" : "idle");
   useEffect(() => {
     stage.setPin(mood);
@@ -50,6 +46,7 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
   return (
     <ScreenLayout
       theme="stage"
+      fit
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub="상세 주소 없이 ‘구’ 단위까지만 표시돼요">어디에서 보낼까요?</ScreenTitle>}
       cta={keyboard.open ? toast : (
@@ -59,12 +56,11 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
         </>
       )}
     >
-      <div className={styles.tag} data-mood={mood} data-hidden={keyboard.open || undefined} aria-live="polite">
+      <div className={styles.tag} data-mood={mood} aria-live="polite">
         <span key={tag} className={styles.tagText}>{tag}</span>
       </div>
       <div className={styles.panel} data-theme="light" data-keyboard={dock ? true : undefined} style={dock}>
         <RegionPicker
-          docked={Boolean(dock)}
           value={code}
           onChange={(c) => { setMood("set"); stage.dropPin(); onCodeChange(c); }}
           onLocateFail={onLocateFail}

@@ -39,42 +39,37 @@ test("4a. 방문자 쿠키 소실: 새 초안으로 복구되고 마일로 옷 �
   await expect(page.getByRole("radio", { name: "눈사람", exact: true })).toHaveAttribute("aria-checked", "true");
 });
 
-test("위치: 긴 검색 결과는 페이지째 길게 내려 보고 「다음」은 늘 화면 아래, 핀 이름표는 목록을 가리지 않아요", async ({ page }) => {
+test("위치: 긴 검색 결과는 카드 안에서만 스크롤되고 「다음」은 늘 화면 아래, 핀 이름표는 목록을 가리지 않아요", async ({ page }) => {
   await openNicknameStep(page);
   await page.getByRole("button", { name: "다음" }).click();
   await page.getByRole("searchbox", { name: "동네, 구 이름" }).fill("전남");
   await expect(page.getByRole("button", { name: /전남 목포시/ })).toBeVisible();
   const view = page.viewportSize()!;
-  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeGreaterThan(view.height); // 목록만큼 페이지가 길어져요
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(view.height); // 페이지는 안 늘어나요
   const next = page.getByRole("button", { name: "다음" });
-  const last = page.getByRole("listitem").last();
-  await expect(last).not.toBeInViewport();
-  await last.scrollIntoViewIfNeeded(); // 페이지를 내려서
-  const box = (await next.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(view.height); // 「다음」은 그대로 화면 아래에 붙어 있고
-  const row = (await last.boundingBox())!;
-  expect(row.y + row.height).toBeLessThanOrEqual(box.y); // 마지막 줄을 가리지 않아요
+  expect((await next.boundingBox())!.y + (await next.boundingBox())!.height).toBeLessThanOrEqual(view.height);
+  const rows = page.getByRole("listitem");
+  const last = rows.last();
+  await expect(last).not.toBeInViewport(); // 넘치는 줄은 카드 아래로 숨어 있다가
+  await last.scrollIntoViewIfNeeded(); // 목록 안에서 스크롤
   await last.locator("button").click();
   await expect(page.getByRole("button", { name: /에서 보내기$/ })).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   // 이름표는 카드 뒤에 있어요: 카드 한가운데를 가리키면 이름표가 아니라 카드가 잡혀요
-  await page.evaluate(() => window.scrollTo(0, 0));
   const card = (await page.locator('[data-theme="light"]').first().boundingBox())!;
   expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[data-theme="light"]')), [card.x + card.width / 2, card.y + 40])).toBe(true);
 });
 
-test("위치: 키보드가 올라오면 검색창 · 「현재 위치」가 키보드 바로 위에 붙고 「다음」은 숨었다가, 내려가면 돌아와요", async ({ page }) => {
+test("위치: 키보드가 올라오면 카드가 제목 밑 · 키보드 위에 뜨고(검색창 → 현재 위치 → 목록) 「다음」은 숨었다가, 내려가면 돌아와요", async ({ page }) => {
   await openNicknameStep(page);
   await page.getByRole("button", { name: "다음" }).click();
   const view = page.viewportSize()!;
-  const search = page.getByRole("searchbox", { name: "동네, 구 이름" });
-  await search.fill("전남");
-  const visible = view.height - 330;
-  await page.setViewportSize({ width: view.width, height: visible }); // 안드로이드 · 인앱: 키보드만큼 화면이 줄어요
+  await page.getByRole("searchbox", { name: "동네, 구 이름" }).fill("전남");
+  await page.setViewportSize({ width: view.width, height: view.height - 330 }); // 안드로이드 · 인앱: 키보드만큼 화면이 줄어요
   await expect(page.getByRole("button", { name: "다음" })).toHaveCount(0);
-  await expect(search).toBeInViewport({ ratio: 1 });
-  const field = (await search.boundingBox())!;
-  expect(visible - (field.y + field.height)).toBeLessThan(60); // 키보드 바로 위
-  await expect(page.getByRole("heading", { name: "어디에서 보낼까요?" })).toBeInViewport(); // 제목 · 마일로 자리는 그대로 보여요
+  await expect(page.getByRole("searchbox", { name: "동네, 구 이름" })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("heading", { name: "어디에서 보낼까요?" })).toBeInViewport(); // 뒤 화면은 그대로
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
   const first = page.getByRole("button", { name: /전남 목포시/ });
   await expect(first).toBeInViewport({ ratio: 1 });
   await first.click(); // 누르는 순간 포커스가 빠져도 화면이 튀지 않아 그대로 골라져요

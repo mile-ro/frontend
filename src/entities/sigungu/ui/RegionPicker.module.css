@@ -1,12 +1,8 @@
 /* Figma v3.3 A07 (3293:49483): 검색 54 → 12 → 칩 34 → 20 → 지역 카드 */
 .picker { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; }
 .picker > :first-child { align-self: stretch; }
+.picker > :not(.list) { flex-shrink: 0; } /* 높이가 모자라면 목록만 줄고 스크롤해요 */
 .chip { margin-top: 12px; }
 /* 높이가 정해진 곳(편지 쓰기 B4)에서는 목록만 스크롤해요. 높이 제한이 없으면 그대로 다 보여요 */
 .list { align-self: stretch; margin-top: 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .empty { margin-top: 20px; font-size: 14px; line-height: 21px; color: var(--text-sub); }
-/* docked (편지 쓰기 B4, 키보드가 올라와 있을 때): 아래부터 검색창 → 「현재 위치」 → 목록. 손가락과 눈이 키보드 가까이에 머물러요 */
-.picker[data-docked] { flex-direction: column-reverse; align-items: stretch; }
-.picker[data-docked] > :not(.list) { flex-shrink: 0; } /* 높이가 모자라면 목록만 줄어요 */
-.picker[data-docked] .chip { align-self: flex-start; margin: 0 0 10px; }
-.picker[data-docked] .list, .picker[data-docked] .empty { margin: 0 0 12px; }

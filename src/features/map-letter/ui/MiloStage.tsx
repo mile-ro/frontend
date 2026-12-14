@@ -22,7 +22,7 @@ const StageContext = createContext<StageControls>({
   ready: false, hop: () => {}, setPin: () => {}, dropPin: () => {}, charge: () => {}, send: async () => {}, resetEnvelope: () => {},
 });
 export const useMiloStage = () => useContext(StageContext);
-const LOCKED: StageShot[] = ["pick", "name", "face", "seal"];
+const LOCKED: StageShot[] = ["pick", "name", "face", "place", "seal"];
 
 /**
  * 편지 쓰기 3D 무대 (#102 → #106). 오브제 담기 → 닉네임 → 위치 → 편지 쓰기 → 전달 내내 이 무대 하나를 유지하고,
@@ -80,8 +80,8 @@ export function MiloStage({ outfit, image, faceAt, face = null, faceVersion = 0,
     stage.current?.setShot(shot);
   }, [shot]);
 
-  // 한 화면짜리 단계(고르기 · 닉네임 · 얼굴 · 전달)는 페이지 스크롤 · 튕김을 막아요. 인스타 · 카톡 인앱과 iOS 는 한 화면 높이여도
-  // 위아래로 튕기며 움직여서, 3D 와 겹쳐 버벅이고 마일로 끌기와도 부딪혀요. 위치 · 편지 쓰기는 길어서 그대로 스크롤해요
+  // 한 화면짜리 단계(고르기 · 닉네임 · 얼굴 · 위치 · 전달)는 페이지 스크롤 · 튕김을 막아요. 인스타 · 카톡 인앱과 iOS 는 한 화면 높이여도
+  // 위아래로 튕기며 움직여서, 3D 와 겹쳐 버벅이고 마일로 끌기와도 부딪혀요. 편지 쓰기만 길어서 그대로 스크롤해요
   const locked = LOCKED.includes(shot);
   useEffect(() => {
     if (!locked) return;
