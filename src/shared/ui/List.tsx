@@ -1,11 +1,11 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref, UIEventHandler } from "react";
 import styles from "./List.module.css";
 import { cx } from "./cx";
 import { Icon } from "./Icon";
 
 /** 여러 줄을 묶는 유리 카드. 유리 시트 안에서는 plain 으로 (유리 위에 유리 금지) */
-export function List({ plain, className, children }: { plain?: boolean; className?: string; children: ReactNode }) {
-  return <div role="list" className={cx(styles.list, plain && styles.plain, className)}>{children}</div>;
+export function List({ plain, className, children, ref, onScroll }: { plain?: boolean; className?: string; children: ReactNode; ref?: Ref<HTMLDivElement>; onScroll?: UIEventHandler<HTMLDivElement> }) {
+  return <div role="list" ref={ref} onScroll={onScroll} className={cx(styles.list, plain && styles.plain, className)}>{children}</div>;
 }
 
 type RowProps = ButtonHTMLAttributes<HTMLButtonElement> & { title: ReactNode; sub?: ReactNode; selected?: boolean; nav?: boolean };

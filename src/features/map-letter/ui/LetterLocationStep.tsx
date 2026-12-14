@@ -61,6 +61,7 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
       </div>
       <div className={styles.panel} data-theme="light" data-keyboard={dock ? true : undefined} style={dock}>
         <RegionPicker
+          chipOutside
           value={code}
           onChange={(c) => { setMood("set"); stage.dropPin(); onCodeChange(c); }}
           onLocateFail={onLocateFail}
