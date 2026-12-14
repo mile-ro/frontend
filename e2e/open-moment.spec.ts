@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { startWriting, writeToSealStep } from "./flows";
+import { sendLetter, startWriting, writeToSealStep } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
 test.describe("오픈 직전(NOW=12/24 23:59:55)", () => {
@@ -38,10 +38,10 @@ test.describe("쓰는 중에 오픈(NOW=12/24 23:59:30)", () => {
   test("3b. 이미 봉인한 사람(C04)은 오픈이 지나도 그대로 남아요", async ({ page }) => {
     test.setTimeout(90_000);
     await writeToSealStep(page);
-    await page.getByRole("button", { name: "봉인하기" }).click();
-    await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
+    await sendLetter(page);
+    await expect(page.getByText(/내 요정이 떴어요/)).toBeVisible();
     await page.waitForTimeout(31_000); // 시작한 지 30초 안에 봉인했으니 이제 0시가 지났어요
-    await expect(page.getByText(/내 편지가 떴어요/)).toBeVisible();
+    await expect(page.getByText(/내 요정이 떴어요/)).toBeVisible();
     await expect(page.getByText("받는 시간이 끝났어요")).toBeHidden();
     await expect(page).toHaveURL(/\/write$/);
   });

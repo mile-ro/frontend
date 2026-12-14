@@ -1,19 +1,25 @@
 /* 편지지 한 장은 entities/letter/ui/LetterSheet (보기 C2 와 같은 모양). 여기는 쓰기에만 있는 것 */
 
-/* 본문: 종이가 흰색이라 줄은 없이. 글꼴은 .letter */
+/* 위쪽은 3D 마일로가 편지지 너머로 내다보는 자리. 편지지는 아래에서 살짝 넘어오듯 들어와요 */
+.sheetIn { margin-top: max(96px, calc(20dvh - 24px)); perspective: 900px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sheetIn > * { transform-origin: 50% 0; animation: sheet-in 620ms cubic-bezier(0.2, 0.9, 0.25, 1) 180ms backwards; }
+}
+@keyframes sheet-in { from { opacity: 0; transform: translateY(48px) rotateX(16deg); } }
+
+/* 본문: 줄 노트(letterText.lined) 위 도스이야기. 글꼴은 .letter */
 .body {
   display: block; width: 100%; min-height: 112px; padding: 0; border: 0; resize: none; overflow: hidden;
-  background: transparent; color: var(--letter-ink); outline: none;
+  background-color: transparent; color: var(--letter-ink); outline: none;
 }
 .body::placeholder { color: var(--letter-sub); }
-.count { align-self: flex-end; font-size: 11px; line-height: 16px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.count { align-self: flex-end; font-size: 11px; line-height: 16px; color: var(--letter-sub); font-variant-numeric: tabular-nums; }
 
-/* 편지지 아래 16: 저장 상태 · 안내 */
-.meta { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; font-size: 12px; line-height: 17px; color: var(--text-faint); }
-.meta { text-shadow: var(--halo, none); } /* 점무늬 위에서도 읽히게 */
-.notice { color: var(--text-sub); }
+/* 편지지 아래 16: 저장 상태 · 안내 (밤 무대 위 글자) */
+.meta { display: flex; flex-direction: column; gap: 4px; margin-top: 16px; padding-bottom: 8px; font-size: 12px; line-height: 17px; color: var(--on-dark-faint); }
+.notice { color: var(--on-dark-sub); }
 
 /* 임시저장 표시: 비어 있을 때도 자리는 유지해서 줄이 출렁이지 않게 */
 .save { min-height: 17px; }
-.save[data-status="error"] { color: var(--text); font-weight: 600; }
+.save[data-status="error"] { color: var(--on-dark); font-weight: 600; }
 .save button { margin-left: 4px; text-decoration: underline; color: inherit; font-weight: 600; }

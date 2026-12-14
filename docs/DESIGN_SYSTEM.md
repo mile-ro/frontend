@@ -52,7 +52,7 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 | `--dark-red` | `#CF433E` | A01 · C05 CTA (밤하늘에서 `--primary` 를 덮어씀) |
 | `--gold-muted` | `#D8B36A` | C05 편지 수 |
 | `--glow-green` | `#7FD29A` | 밤 화면 초록: C3 폭죽 · Night 토스트 체크 |
-| `--letter-frame-*` | 오브제별 | 편지지-v2 테두리 (쓰기 B5 · 보기 C2 공용, `entities/letter/ui/LetterSheet`) |
+| `--paper-*` | 마일로 옷별 | 편지지 테두리 · 종이 · 줄 · 소인 (쓰기 B5 · 보기 C2 공용, `entities/letter/ui/LetterSheet`, #106) |
 
 규칙
 - 버튼 색은 그린 계열뿐이에요. 레드는 버튼에 쓰지 않아요(A01 · C05 CTA만 예외).
@@ -61,8 +61,8 @@ CTA는 소나무 그린 알약 하나, 레드는 편지의 포인트에만 써�
 
 ## 3. 글꼴
 
-UI 는 도스이야기 굵은체(DOSIyagiBoldface, [hurss/fonts](https://github.com/hurss/fonts), MIT · `src/app/fonts`). 굵기가 한 벌이라 제목 · 본문 모두 같은 굵기로 보여요. 편지지 본문은 손글씨(온글잎 언즈체). 16px 미만 입력 금지(iOS 인앱 확대).
-편지지 안 글씨(To. · 본문 · From.)만 손글씨 **온글잎 언즈체**(Ownglyph UNZ, `public/fonts/ownglyph-unz.woff2`, `--font-letter`). 원본 TTF 를 글자를 빼지 않고 woff2 로만 바꿨어요(파일 수정은 보이저엑스 사전 허가가 필요해서 서브셋하지 않아요).
+UI 는 도스이야기 굵은체(DOSIyagiBoldface, [hurss/fonts](https://github.com/hurss/fonts), MIT · `src/app/fonts`). 굵기가 한 벌이라 제목 · 본문 모두 같은 굵기로 보여요. 편지지 안 글씨도 같은 글꼴이에요. 16px 미만 입력 금지(iOS 인앱 확대).
+편지지 안 글씨(To. · 본문 · From. · 소인)도 도스이야기예요(`--font-letter` = `--font-ui`, #106). 픽셀 글꼴이라 16px 에서 가장 또렷해요.
 
 | 이름 | 크기/행간 | 굵기 | 쓰는 곳 |
 |---|---|---|---|
@@ -75,7 +75,7 @@ UI 는 도스이야기 굵은체(DOSIyagiBoldface, [hurss/fonts](https://github.
 | Caption | 12/17 | 400 | 이름표 · 캡션 |
 | Count | 30/36, tabular-nums | 600 | 숫자 (카운트다운은 36) |
 | Button | 16/22, -0.5% | 600 | 버튼 |
-| Letter (Milero/Letter) | 22/28, -0.3% · Ownglyph UNZ | 400 | 편지지 To. · 본문 · From. (`--letter-size` · `--letter-line` · `--letter-tracking`) |
+| Letter | 16/28 · 도스이야기 | 400 | 편지지 To. · 본문 · From. (`--letter-size` · `--letter-line` · `--letter-tracking`) |
 
 ## 4. 버튼 · 입력
 

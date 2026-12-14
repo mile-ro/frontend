@@ -32,9 +32,9 @@ export function useSealLetter(milemapId: string) {
   });
 }
 
-/** 봉인 실패 문구. 무엇이 안 됐는지와 다음 행동을 말해요 */
+/** 전달(봉인) 실패 문구. 무엇이 안 됐는지와 다음 행동을 말해요 */
 export function sealErrorMessage(e: unknown) {
   if (isApiError(e, "MISSING_FIELDS")) return "편지 내용과 출발 지역을 채워 주세요";
   if (isApiError(e, "NETWORK_ERROR")) return "인터넷 연결을 확인하고 다시 눌러 주세요";
-  return "봉인하지 못했어요. 다시 눌러 주세요";
+  return "전달하지 못했어요. 봉투를 다시 눌러 주세요";
 }

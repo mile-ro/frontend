@@ -2,10 +2,11 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { notFound, useParams, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { track } from "@/analytics/track";
-import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
+import { useMileMap } from "@/entities/christmas-map/api";
 import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
 import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
@@ -25,12 +26,13 @@ import { createSegmenter, SegmenterLoadError } from "@/features/map-letter/lib/s
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
+import { MiloStage, type StageShot } from "@/features/map-letter/ui/MiloStage";
 import { NicknameStep } from "@/features/map-letter/ui/NicknameStep";
 import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
-import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, envelopeArt, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
+import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { afterOverlayClose } from "@/shared/lib/back-to-close";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
@@ -38,10 +40,14 @@ import { queryKeys } from "@/shared/query/keys";
 import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
 
 type Step = "nickname" | "object" | "sticker" | "location" | "compose" | "seal" | "sent";
+/** 단계마다 3D 무대 카메라 (features/map-letter/lib/milo-stage.ts) */
+const SHOT: Record<Exclude<Step, "sent">, StageShot> = { object: "pick", sticker: "pick", nickname: "name", location: "place", compose: "write", seal: "seal" };
+const SENT_PAUSE_MS = 500; // 마일로가 봉투를 받고 뛴 뒤 전송 완료로 넘어가기 전 잠깐
 
 /**
- * /c/[mapId]/write = 방문자 편지 남기기 (Figma B 방문자).
- * 닉네임 정하기 → B2 오브제 (→ B3 사진 스티커) → B4 보내는 위치 → B5 편지 쓰기(고른 오브제의 편지지) → B6 봉인 → B7 (→ B7-o)
+ * /c/[mapId]/write = 방문자 편지 남기기 (Figma B 방문자, #106).
+ * B2 오브제 담기 → 닉네임 정하기 → B4 보내는 위치 → B5 편지 쓰기(고른 옷의 편지지) → B6 전달 → B7 (→ B7-o)
+ * B2 ~ B6 은 3D 무대(MiloStage) 하나를 유지하며 카메라 · 연출만 바꿔요. 단계 화면은 그 위에 투명하게 올라가요.
  * 단계는 이 컴포넌트 상태예요. 본문 · 사진 위치는 서버에 자동 저장돼서 다시 들어와도 이어 써요.
  * - 주인이 자기 마일맵에 쓰려 하면(isOwner · 403 MAILBOX_OWNER_CANNOT_WRITE) /map 으로
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
@@ -58,7 +64,6 @@ export function WriteFlow() {
   const isOwner = Boolean(map.data?.isOwner);
   const draft = useLetterDraft(mapId);
   const refreshDraftImages = useRefreshDraftImages(mapId); // 사진 · 스티커 주소(5분 유효)가 깨지면
-  const refreshMaps = useRefreshMileMaps();
   const reroll = useRerollNickname(mapId);
   const saveNickname = useSaveNickname(mapId);
   const photo = useLetterPhoto(mapId);
@@ -69,7 +74,8 @@ export function WriteFlow() {
   const { toast, show } = useToast();
   const qc = useQueryClient();
   const busy = useRef(false); // isPending 은 다음 렌더에야 바뀌어서, 빠른 두 번 누름은 ref 로 막아요
-  const [step, setStep] = useState<Step>("nickname");
+  const [step, setStep] = useState<Step>("object");
+  const [flying, setFlying] = useState(false); // 봉투가 마일로에게 날아가는 동안은 봉인돼도 전달 화면에 머물러요
   /**
    * 단계마다 history 한 칸 (안드로이드 뒤로 키가 마일맵으로 나가지 않고 이전 단계로).
    * go: 앞으로 가기(push). replace 는 되돌아오면 안 되는 곳(봉인 뒤 · 스티커 저장 뒤)에서 써요
@@ -300,7 +306,7 @@ export function WriteFlow() {
     else setStep("object");
   };
 
-  // 뒤로 · 앞으로 키: history 에 적어 둔 단계로 (없으면 닉네임). 다른 화면으로 가는 거면 Next 가 처리해요
+  // 뒤로 · 앞으로 키: history 에 적어 둔 단계로 (없으면 오브제 담기). 다른 화면으로 가는 거면 Next 가 처리해요
   useEffect(() => {
     alive.current = true;
     const path = window.location.pathname;
@@ -308,14 +314,14 @@ export function WriteFlow() {
     // 글 · 닉네임 · 오브제 · 위치는 서버 초안에 있어서 그대로 이어져요. 스티커 만들기는 사진 · 작업이 메모리에만 있어 오브제로 돌려요
     const here = window.history.state;
     const saved: Step | undefined = here?.writeStep;
-    if (saved && saved !== "nickname" && saved !== "sent") { // sent 는 봉인된 초안이 알아서 C04 로 열어요
+    if (saved && saved !== "object" && saved !== "sent") { // sent 는 봉인된 초안이 알아서 C04 로 열어요
       const restored: Step = saved === "sticker" ? "object" : saved;
       if (restored !== saved) window.history.replaceState({ ...here, writeStep: restored }, "");
       setStep(restored); // eslint-disable-line react-hooks/set-state-in-effect -- 처음 한 번, 저장된 단계 복원
     }
     const onPop = (e: PopStateEvent) => {
       if (window.location.pathname !== path) return;
-      const next: Step = e.state?.writeStep ?? "nickname";
+      const next: Step = e.state?.writeStep ?? "object";
       if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 마일맵으로 (이 화면의 칸 + 1)
         window.history.go(-((e.state?.writeDepth ?? 0) + 1));
         return;
@@ -353,14 +359,40 @@ export function WriteFlow() {
     );
   }
   if (closedNow) return <ScreenLayout top={<TopBar onBack={back} />} cta={toast} />;
-  if (!letter || !map.data || ownerBlocked || closed) return <ScreenLayout top={<TopBar onBack={back} />} />;
 
-  if (step === "location" && letter.status !== "SEALED") {
+  // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
+  const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
+  const onStage = (screen: ReactNode) => (
+    <MiloStage outfit={milo.outfit} image={milo.image} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
+  );
+
+  if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
+
+  if ((step === "sent" || letter.status === "SEALED") && !flying) {
+    // C04 전송 완료. 봉인한 편지는 다시 고칠 수 없어서 「닫기」는 친구 마일섬으로
+    // 친구 화면 pins 에는 내 편지 표시가 없어서, 닉네임 · 출발 지역이 같은 핀 하나를 내 편지로 보고 지도를 그리로 옮겨요
+    const pins = map.data.pins;
+    const mineAt = pins.findLastIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
     return (
+      <SentStep
+        mapName={map.data.name}
+        map={<MapCanvas pins={pins} homeCode={map.data.ownerSigunguCode} focusIndex={mineAt >= 0 ? mineAt : null} mineIndex={mineAt >= 0 ? mineAt : null} focusTop={230} />}
+        onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
+        onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
+        onOneOnOne={() => setOneOnOneOpen(true)}
+      >
+        <OneOnOneDialog open={oneOnOneOpen} onClose={() => setOneOnOneOpen(false)} />
+        {toast}
+      </SentStep>
+    );
+  }
+
+  if (step === "location") {
+    return onStage(
       <LetterLocationStep
         code={regionCode}
         onCodeChange={setRegion}
-        onBack={() => { if (!saveLocation.isPending) stepBack(); }} // 저장 중에는 막아요. 끝나면 봉인 단계로 넘어가서 화면이 튀어요
+        onBack={() => { if (!saveLocation.isPending) stepBack(); }} // 저장 중에는 막아요. 끝나면 편지 쓰기로 넘어가서 화면이 튀어요
         onLocateFail={() => show("위치를 못 찾았어요. 직접 골라 주세요")}
         onNext={() => {
           if (saveLocation.isPending) return;
@@ -381,62 +413,46 @@ export function WriteFlow() {
         }}
         saving={saveLocation.isPending}
         toast={toast}
-      />
+      />,
     );
   }
 
-  if (step === "seal" && letter.status !== "SEALED") {
-    return (
+  if (step === "seal" || flying) {
+    return onStage(
       <SealStep
-        design={letter.envelopeDesign}
-        stickerUrl={letter.envelopeImageUrl}
         nickname={letter.senderNickname}
-        onStickerExpired={() => void refreshDraftImages()}
         onBack={() => { if (!seal.isPending) stepBack(); }}
-        onSeal={() => {
-          if (sealing.current) return;
+        onSeal={() => new Promise<void>((resolve, reject) => {
+          if (sealing.current) return reject(new Error("이미 보내는 중"));
           sealing.current = true;
+          setFlying(true); // 봉인이 끝나도 봉투가 마일로에게 닿을 때까지 이 화면에 머물러요
           seal.mutate(letter.letterId, {
             onSuccess: () => {
               navigator.vibrate?.(30); // 지원하는 기기만 (iOS 는 없어요)
               track("letter_sent", { sticker_count: letter.envelopeImageUrl ? 1 : 0, has_photo: Boolean(letter.photo) });
-              go("sent", true); // C04. replace 라서 뒤로 가도 봉인 · 위치 단계로 돌아오지 않아요
+              resolve();
             },
-            onError: (e) => fail(e, sealErrorMessage(e), "again", letter.letterId), // 봉인은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
+            onError: (e) => {
+              setFlying(false);
+              reject(e);
+              fail(e, sealErrorMessage(e), "again", letter.letterId); // 전달은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
+            },
             onSettled: () => { sealing.current = false; },
           });
-        }}
-        sealing={seal.isPending}
+        })}
+        onSent={() => setTimeout(() => {
+          if (!alive.current) return;
+          setFlying(false);
+          go("sent", true); // C04. replace 라서 뒤로 가도 전달 · 위치 단계로 돌아오지 않아요
+        }, SENT_PAUSE_MS)}
+        sealing={seal.isPending || flying}
         toast={toast}
-      />
+      />,
     );
   }
-
-  if (step === "sent" || letter.status === "SEALED") {
-    // C04 전송 완료. 봉인한 편지는 다시 고칠 수 없어서 「닫기」는 친구 마일맵으로
-    // 지도 조각의 다른 편지: 친구 마일맵 핀에서 내 편지(같은 닉네임 · 출발 지역 하나)를 빼고 앞에서부터
-    const others = [...map.data.pins];
-    const mineAt = others.findIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
-    if (mineAt >= 0) others.splice(mineAt, 1);
-    return (
-      <SentStep
-        mapName={map.data.name}
-        mine={{ name: letter.senderNickname, imageUrl: envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl) }}
-        others={others.map((p) => ({ name: p.senderNickname, imageUrl: envelopeArt(p.envelopeDesign, p.envelopeImageUrl) }))}
-        onImageExpired={() => { refreshMaps(); void refreshDraftImages(); }}
-        onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
-        onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
-        onOneOnOne={() => setOneOnOneOpen(true)}
-      >
-        <OneOnOneDialog open={oneOnOneOpen} onClose={() => setOneOnOneOpen(false)} />
-        {toast}
-      </SentStep>
-    );
-  }
-
 
   if (step === "sticker" && sticker) {
-    // 올리는 중에는 「뒤로」 · 「다른 사진 고르기」를 막아요. 업로드는 중간에 멈출 수 없어서, 끝나면 위치 단계로 넘어가요
+    // 올리는 중에는 「뒤로」 · 「다른 사진 고르기」를 막아요. 업로드는 중간에 멈출 수 없어서, 끝나면 닉네임 단계로 넘어가요
     const saving = saveSticker.isPending;
     return (
       <StickerStep
@@ -456,7 +472,7 @@ export function WriteFlow() {
           const save = (letterId: number, retry: boolean) => saveSticker.mutate(
             { letterId, sticker: blob },
             {
-              onSuccess: () => { setPicked(PHOTO_DESIGN); go("location", true); }, // 스티커 단계로는 되돌아오지 않아요
+              onSuccess: () => { setPicked(PHOTO_DESIGN); go("nickname", true); }, // 스티커 단계로는 되돌아오지 않아요
               onError: (e) => fail(
                 e,
                 isApiError(e, "NETWORK_ERROR") ? "인터넷 연결을 확인해 주세요" : "스티커를 올리지 못했어요. 다시 눌러 주세요",
@@ -469,29 +485,6 @@ export function WriteFlow() {
         }}
         onUseDefault={() => { cancelSticker(); setPicked(DEFAULT_OBJECT); }}
         saving={saving}
-        toast={toast}
-      />
-    );
-  }
-
-  if (step === "object" || step === "sticker") {
-    return (
-      <ObjectPickStep
-        selected={pickChoice}
-        onSelect={setPicked}
-        onBack={stepBack}
-        onDone={() => {
-          if (saveObject.isPending) return;
-          const save = (letterId: number, retry: boolean) => saveObject.mutate(
-            { letterId, code: pickChoice },
-            {
-              onSuccess: () => go("location"),
-              onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
-            },
-          );
-          save(letter.letterId, true);
-        }}
-        saving={saveObject.isPending}
         toast={toast}
       />
     );
@@ -527,13 +520,11 @@ export function WriteFlow() {
         busy.current = false;
       }
     };
-    return (
+    return onStage(
       <LetterComposeStep
         to={map.data.name}
         nickname={letter.senderNickname}
-        paper={letterPaper(letter.envelopeDesign, letter.envelopeImageUrl)}
-        art={envelopeArt(letter.envelopeDesign, letter.envelopeImageUrl)}
-        onArtExpired={() => void refreshDraftImages()}
+        paper={letterPaper(letter.envelopeDesign)}
         region={letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) || null : null}
         content={content}
         onContentChange={setEdited}
@@ -572,14 +563,14 @@ export function WriteFlow() {
         saveStatus={autosave.status}
         onRetrySave={() => void autosave.retry()}
         toast={toast}
-      />
+      />,
     );
   }
 
-  // 첫 단계: 닉네임 정하기. 이름이 바뀌었으면 저장하고, 그대로면 요청 없이 오브제로 넘어가요
-  const trimmed = nickname.trim();
-  return (
-    <>
+  if (step === "nickname") {
+    // 이름이 바뀌었으면 저장하고, 그대로면 요청 없이 위치로 넘어가요
+    const trimmed = nickname.trim();
+    return onStage(
       <NicknameStep
         to={map.data.name}
         nickname={nickname}
@@ -595,11 +586,11 @@ export function WriteFlow() {
         onNext={() => {
           if (saveNickname.isPending || reroll.isPending) return;
           if (!trimmed) return show("닉네임을 적어 주세요");
-          if (trimmed === letter.senderNickname) return go("object");
+          if (trimmed === letter.senderNickname) return go("location");
           const save = (letterId: number, retry: boolean) => saveNickname.mutate(
             { letterId, nickname: trimmed },
             {
-              onSuccess: () => { setNickEdited(null); go("object"); },
+              onSuccess: () => { setNickEdited(null); go("location"); },
               onError: (e) => fail(
                 e,
                 nicknameErrorMessage(e) ?? "저장하지 못했어요. 다시 눌러 주세요",
@@ -610,11 +601,35 @@ export function WriteFlow() {
           );
           save(letter.letterId, true);
         }}
-        onBack={leave}
+        onBack={stepBack}
         saving={saveNickname.isPending}
+        toast={toast}
+      />,
+    );
+  }
+
+  // 첫 단계: B2 오브제 담기. 나가기 전에 저장 안 된 글이 있으면 물어요
+  return onStage(
+    <>
+      <ObjectPickStep
+        selected={pickChoice}
+        onSelect={setPicked}
+        onBack={leave}
+        onDone={() => {
+          if (saveObject.isPending) return;
+          const save = (letterId: number, retry: boolean) => saveObject.mutate(
+            { letterId, code: pickChoice },
+            {
+              onSuccess: () => go("nickname"),
+              onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
+            },
+          );
+          save(letter.letterId, true);
+        }}
+        saving={saveObject.isPending}
         toast={toast}
       />
       {leaveDialog}
-    </>
+    </>,
   );
 }

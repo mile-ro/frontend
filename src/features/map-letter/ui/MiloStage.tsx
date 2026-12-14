@@ -1,28 +1,48 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MiloOutfit } from "@/seasons/christmas/milo-3d";
 import { RemoteImage } from "@/shared/ui";
-import type { MiloStage as Stage } from "../lib/milo-stage";
+import type { PinMood, MiloStage as Stage, StageShot } from "../lib/milo-stage";
 import styles from "./MiloStage.module.css";
 
+export type { PinMood, StageShot };
+
+/** 단계 화면이 무대에 시키는 연출. 3D 가 없으면(받는 중 · WebGL 없음) 아무 일도 안 하고, send 는 바로 끝나요 */
+export type StageControls = {
+  ready: boolean; // 3D 가 그려졌는지. 아니면 2D 그림 · CSS 봉투로 대신해요
+  hop: (small?: boolean) => void;
+  setPin: (m: PinMood | null) => void;
+  dropPin: () => void;
+  charge: (p: number) => void;
+  send: () => Promise<void>;
+  resetEnvelope: () => void;
+};
+const StageContext = createContext<StageControls>({
+  ready: false, hop: () => {}, setPin: () => {}, dropPin: () => {}, charge: () => {}, send: async () => {}, resetEnvelope: () => {},
+});
+export const useMiloStage = () => useContext(StageContext);
+
 /**
- * B2 화면 전체 3D 무대 (#102, ScreenLayout background 자리). three 를 받는 동안 · WebGL 을 못 쓰면 같은 옷의 2D 그림을 보여 줘요.
- * 첫 장면이 그려지면 2D 그림에서 3D 로 바뀌어요
+ * 편지 쓰기 3D 무대 (#102 → #106). 오브제 담기 → 닉네임 → 위치 → 편지 쓰기 → 전달 내내 이 무대 하나를 유지하고,
+ * 단계(shot)가 바뀌면 카메라 · 연출만 바꿔요. 단계 화면(children)은 그 위에 투명하게(ScreenLayout theme="stage") 올라가요.
+ * - 이름표 · 핀 이름표처럼 마일로를 따라가야 하는 건 CSS 변수 --anchor-x/y 로 자리를 받아요(position: fixed)
+ * - three 를 받는 동안 · WebGL 을 못 쓰면 같은 옷의 2D 그림을 단계에 맞는 자리에 보여 줘요. 첫 장면이 그려지면 3D 로 바뀌어요
  */
-export function MiloStage({ outfit, image }: { outfit: MiloOutfit; image: string }) {
+export function MiloStage({ outfit, image, shot, children }: { outfit: MiloOutfit; image: string; shot: StageShot; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
-  const latest = useRef(outfit);
+  const latest = useRef({ outfit, shot });
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let alive = true;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     void import("../lib/milo-stage").then(({ createMiloStage }) => {
-      if (!alive || !canvas.current) return;
-      const s = createMiloStage(canvas.current, { reducedMotion, onReady: () => setReady(true) });
-      s?.setOutfit(latest.current);
+      if (!alive || !canvas.current || !root.current) return;
+      const s = createMiloStage(canvas.current, { reducedMotion, shot: latest.current.shot, anchorEl: root.current, onReady: () => setReady(true) });
+      s?.setOutfit(latest.current.outfit);
       stage.current = s;
     }).catch(() => {}); // 못 받으면 2D 그림 그대로
     return () => {
@@ -33,18 +53,36 @@ export function MiloStage({ outfit, image }: { outfit: MiloOutfit; image: string
   }, []);
 
   useEffect(() => {
-    latest.current = outfit;
+    if (latest.current.outfit === outfit) return;
+    latest.current.outfit = outfit;
     stage.current?.setOutfit(outfit);
   }, [outfit]);
+  useEffect(() => {
+    latest.current.shot = shot;
+    stage.current?.setShot(shot);
+  }, [shot]);
+
+  const controls = useMemo<StageControls>(() => ({
+    ready,
+    hop: (small) => stage.current?.hop(small),
+    setPin: (m) => stage.current?.setPin(m),
+    dropPin: () => stage.current?.dropPin(),
+    charge: (p) => stage.current?.charge(p),
+    send: () => (ready && stage.current ? stage.current.send() : Promise.resolve()),
+    resetEnvelope: () => stage.current?.resetEnvelope(),
+  }), [ready]);
 
   return (
-    <div className={styles.stage} data-ready={ready || undefined}>
-      <canvas ref={canvas} className={styles.canvas} aria-hidden />
-      {!ready && (
-        <span key={outfit} className={styles.fallback}>
-          <RemoteImage src={image} alt="" draggable={false} />
-        </span>
-      )}
+    <div ref={root} className={styles.root} data-shot={shot} data-ready={ready || undefined}>
+      <div className={styles.stage}>
+        <canvas ref={canvas} className={styles.canvas} aria-hidden />
+        {!ready && (
+          <span key={outfit} className={styles.fallback} aria-hidden>
+            <RemoteImage src={image} alt="" draggable={false} />
+          </span>
+        )}
+      </div>
+      <StageContext.Provider value={controls}>{children}</StageContext.Provider>
     </div>
   );
 }

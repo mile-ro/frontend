@@ -13,8 +13,8 @@
 .backdrop ~ .layer { --halo: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
 .title { text-shadow: var(--halo, none); }
 /* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
-.screen[data-theme="map"] .layer, .screen[data-theme="map"] .body { pointer-events: none; }
-.screen[data-theme="map"] .layer > :not(.body), .screen[data-theme="map"] .body > * { pointer-events: auto; }
+.screen:is([data-theme="map"], [data-theme="stage"]) .layer, .screen:is([data-theme="map"], [data-theme="stage"]) .body { pointer-events: none; }
+.screen:is([data-theme="map"], [data-theme="stage"]) .layer > :not(.body), .screen:is([data-theme="map"], [data-theme="stage"]) .body > * { pointer-events: auto; }
 .top { display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 20px 0 18px; }
 .topTitle { position: absolute; left: 50%; transform: translateX(-50%); font-weight: 500; }
 .topRight { margin-left: auto; color: var(--text-sub); }
@@ -24,6 +24,10 @@
 .heading[data-hero] { font-size: 34px; line-height: 44px; letter-spacing: -0.025em; }
 .sub { color: var(--text-sub); }
 .body { flex: 1; padding: 28px var(--gutter) 0; }
+/* fit: 한 화면 높이. 본문(body)은 남은 높이만 쓰고, 안쪽 목록이 스스로 스크롤해요 */
+.screen[data-fit] { height: var(--fit-height, 100dvh); min-height: 0; } /* --fit-height: iOS 키보드가 올라와 보이는 높이가 줄었을 때 */
+.screen[data-fit] .layer { min-height: 0; }
+.screen[data-fit] .body { display: flex; flex-direction: column; min-height: 0; padding-bottom: 4px; }
 .cta { position: sticky; bottom: 0; margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding: 16px var(--gutter) var(--cta-bottom); }
 
 .countdown {
