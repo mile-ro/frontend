@@ -42,7 +42,7 @@ function ownerMap(mapId: string): MockMap | Reply {
 }
 const isMapReply = (v: MockMap | Reply): v is Reply => "status" in v;
 
-/** 랜드마크 종류 = 출발 시군구 코드로 정해요. 프론트 landmarkKind(entities/christmas-map/landmark.ts)와 같은 식 */
+/** 첫 개봉 보상 종류(rewardKind) = 출발 시군구 코드로 정해요. 백엔드 #78 의 계산식과 같아요 */
 const landmarkKind = (code: string) => (Number(code) ^ (Number(code) >>> 4)) % 4;
 
 /** 장식 배치 값 검사 (backend#75). 잘못되면 null → 400 LANDMARK_LAYOUT_INVALID, 아무것도 저장하지 않아요 */
@@ -122,7 +122,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       departedAt: l.departedAt,
       // 도착은 12/25 0시(오픈)에 한꺼번에. 그 전에는 이동 중(3D 지도에서는 기차에 실려요). openedAt = 주인이 처음 연 시각
       arrivedAt: mockNow() >= Date.parse(OPENS_AT) ? OPENS_AT : null,
-      openedAt: mockNow() >= Date.parse(OPENS_AT) ? l.firstOpenedAt : null,
+      openedAt: isOwner && mockNow() >= Date.parse(OPENS_AT) ? l.firstOpenedAt : null, // 열람 여부는 주인만 알아요(백엔드 #79)
     }));
     return ok({
       milemapId: mapId, name: map.name, status: mapStatus(mapId), letterCount: pins.length,

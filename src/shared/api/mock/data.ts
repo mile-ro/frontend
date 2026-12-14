@@ -73,9 +73,9 @@ function initialState() {
     hasSession: scenario !== "no-session",
     maps,
     letters: new Map(letters.map((l) => [l.letterId, l])),
-    // 마일맵별 장식 배치 · 기찻길. 없으면 "저장한 적 없음"(빈 배치 · 빈 경로)
+    // 마일맵별 장식 배치. 없으면 "저장한 적 없음"(빈 배치). 기찻길은 프론트가 자동으로 만들어서 저장하지 않아요
     layouts: new Map<string, MockLandmarkLayout>(scenario === "default" ? [[OWNER_MAP_ID, {
-      // 종류는 출발 시군구 코드로 정해져요: 11680 → 2, 26350 → 0, 50110 → 1 (프론트 landmarkKind 와 같은 식)
+      // 보상 종류는 출발 시군구 코드로 정해져요: 11680 → 2, 26350 → 0, 50110 → 1 (백엔드 #78 과 같은 식)
       placements: {
         "0": { code: "26350", site: null, turn: 0 },
         "1": { code: "50110", site: null, turn: 1 },
