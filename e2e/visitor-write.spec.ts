@@ -39,6 +39,27 @@ test("4a. 방문자 쿠키 소실: 새 초안으로 복구되고 마일로 옷 �
   await expect(page.getByRole("radio", { name: "눈사람", exact: true })).toHaveAttribute("aria-checked", "true");
 });
 
+test("위치: 긴 검색 결과는 카드 안에서만 스크롤되고 「다음」은 늘 화면 아래, 핀 이름표는 목록을 가리지 않아요", async ({ page }) => {
+  await openNicknameStep(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  await page.getByRole("searchbox", { name: "동네, 구 이름" }).fill("전남");
+  await expect(page.getByRole("button", { name: /전남 목포시/ })).toBeVisible();
+  const view = page.viewportSize()!;
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(view.height); // 페이지는 안 늘어나요
+  const next = page.getByRole("button", { name: "다음" });
+  expect((await next.boundingBox())!.y + (await next.boundingBox())!.height).toBeLessThanOrEqual(view.height);
+  const rows = page.getByRole("listitem");
+  const last = rows.last();
+  await expect(last).not.toBeInViewport(); // 넘치는 줄은 카드 아래로 숨어 있다가
+  await last.scrollIntoViewIfNeeded(); // 목록 안에서 스크롤
+  await last.locator("button").click();
+  await expect(page.getByRole("button", { name: /에서 보내기$/ })).toBeInViewport();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  // 이름표는 카드 뒤에 있어요: 카드 한가운데를 가리키면 이름표가 아니라 카드가 잡혀요
+  const card = (await page.locator('[data-theme="light"]').first().boundingBox())!;
+  expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[data-theme="light"]')), [card.x + card.width / 2, card.y + 40])).toBe(true);
+});
+
 test("4b. 복구는 최대 2회, 3번째는 복구하지 않고 에러 안내", async ({ page }) => {
   const name = await openNicknameStep(page);
   await name.fill("세번잃는산타");
