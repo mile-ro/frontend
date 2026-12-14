@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "sync:sigungu": "node scripts/sync-sigungu.mjs",
+    "build:grid": "node scripts/build-district-grid.mjs",
     "e2e": "playwright test"
   },
   "dependencies": {
