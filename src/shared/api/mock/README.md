@@ -24,7 +24,7 @@ NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00   # 비우면 지금 시각. 
 - 상태(`COLLECTING` · `READY_TO_OPEN` · `OPENED` · `CLOSED`)는 계약서 규칙대로 목업 시각으로 계산해요.
 - 응답마다 250ms 늦게 오고, `Date` 헤더가 목업 시각이라 `serverNow()`도 따라가요.
 - 개발용 훅: 콘솔에서 `__mockUploadFail = 2` 로 두면 다음 사진 올리기 2번이 403(`UPLOAD_FAILED`)으로 실패해요 (업로드 재시도 확인용).
-- **3D 마일맵용** (백엔드 #75 · #78 계약. 기찻길은 프론트가 편지 지역으로 자동으로 만들어서 API가 없어요): 모두 주인 전용이라 세션 없음 401 `NO_SESSION` · 없는 마일맵 404 `MAILBOX_NOT_FOUND` · 주인 아님 403 `NOT_MAILBOX_OWNER`.
+- **3D 마일맵용** (백엔드 #75 · #79 계약. 기찻길은 프론트가 편지 지역으로 자동으로 만들어서 API가 없어요): 모두 주인 전용이라 세션 없음 401 `NO_SESSION` · 없는 마일맵 404 `MAILBOX_NOT_FOUND` · 주인 아님 403 `NOT_MAILBOX_OWNER`.
   - `GET/PUT /api/milemaps/{id}/landmarks` 장식 배치. 저장하면 통째로 덮어써요. 값이 틀리면 400 `LANDMARK_LAYOUT_INVALID`(저장 안 됨). `default`에는 종류 0·1·2가 놓인 배치가 있고 다른 시나리오는 빈 배치예요.
   - 마일맵 핀에 `arrivedAt`(오픈 12/25 0시 전에는 `null` = 이동 중) · `openedAt`(주인이 처음 연 시각, 친구에게는 항상 `null`)이 들어 있어요(백엔드 #79). 3D 화면은 이렇게 봐요: **기차(이동 중)** = 평소 시각으로 `/map`. **도착한 편지(오브제 · 눈 치움)** = `NEXT_PUBLIC_API_MOCK_NOW=2026-12-25T09:00:00+09:00`로 켜면 주인 `/map`은 먼저 `/map/open`으로 가니, 편지를 모두 연 뒤 `/map`으로 오거나 친구 시점(`/c/<mapId>`, `NEXT_PUBLIC_API_MOCK_SCENARIO=no-session`)으로 봐요. 편지를 모두 연 뒤에는 `openedAt`이 차서 **안 연 편지가 빛나는 모습은 mock으로 볼 수 없어요**.
 - 메모리에만 저장해서 새로고침하면 처음으로 돌아가요.
