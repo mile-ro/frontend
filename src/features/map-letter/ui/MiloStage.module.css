@@ -6,9 +6,17 @@
 .root { position: relative; isolation: isolate; min-height: 100dvh; --anchor-x: 50%; --anchor-y: 26dvh; }
 .root[data-shot="place"] { --anchor-y: 19dvh; }
 .root > :not(.stage) { position: relative; z-index: 1; }
+/* 한 화면짜리 단계: 화면 높이에 딱 맞추고 스크롤 몸짓을 받지 않아요(버튼 · 이름표 입력 · 마일로 끌기는 그대로) */
+/* 고르기(B2): 화면(main)이 3D 무대를 덮고 있어서, main 자체도 터치를 통과시켜야 빈 자리를 끌어 마일로를 돌릴 수 있어요. 다른 단계는 빈 자리를 밀면 페이지가 스크롤돼요 */
+.root[data-shot="pick"] :global(main[data-theme="stage"]) { pointer-events: none; }
+.root[data-locked] { height: 100dvh; min-height: 0; overflow: hidden; touch-action: none; }
 
+/*
+ * 높이는 가장 큰 화면 높이(lvh)로 고정해요. bottom: 0 이면 스크롤할 때 주소창이 접혔다 펴질 때마다 캔버스 크기가 바뀌고,
+ * 크기를 바꾸면 캔버스가 한 번 지워져서 편지지를 스크롤할 때 마일로가 깜빡였어요
+ */
 .stage {
-  position: fixed; top: 0; bottom: 0; left: 50%; z-index: 0; width: min(100vw, var(--app-max-width)); transform: translateX(-50%);
+  position: fixed; top: 0; height: 100vh; height: 100lvh; left: 50%; z-index: 0; width: min(100vw, var(--app-max-width)); transform: translateX(-50%);
   background: var(--sky-gradient);
 }
 .canvas {

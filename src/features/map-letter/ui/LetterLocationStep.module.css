@@ -1,17 +1,21 @@
 /*
  * B4 (#106): 위쪽은 마일로 + 3D 핀이 보이게 비우고, 아래 밝은 유리 카드에 지역 고르기.
- * 카드는 본문 남은 높이 안에서만 커지고(ScreenLayout fit), 넘치면 목록만 스크롤해요. 핀 이름표(.tag, z 2)보다 위(z 3)
+ * 카드는 목록만큼 길어지고 페이지가 스크롤해요. 아래 여백은 「다음」에 마지막 줄이 가리지 않게. 핀 이름표(.tag, z 2)보다 위(z 3)
  */
 .panel {
-  position: relative; z-index: 3; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
-  margin-top: max(200px, 36dvh); /* 812 에서 약 290 */ padding: 16px 16px 6px; border-radius: var(--r-card);
+  position: relative; z-index: 3; display: flex; flex-direction: column;
+  margin-top: max(200px, 36dvh); /* 812 에서 약 290 */ margin-bottom: 8px; padding: 16px 16px 6px; border-radius: var(--r-card);
   background: var(--glass-strong); backdrop-filter: var(--glass-strong-blur); box-shadow: var(--shadow-glass-strong);
   color: var(--text);
 }
 
 
-/* 키보드가 올라와 있는 동안: 카드를 제목 밑으로 (「다음」 · 핀 이름표는 숨겨요) */
-.panel[data-keyboard] { margin-top: 8px; margin-bottom: 8px; }
+/* 키보드가 올라와 있는 동안: 카드를 키보드 바로 위(--dock-bottom)에 붙이고, 내용만큼만(최대 --dock-max) 커요. 넘치면 목록만 스크롤 */
+.panel[data-keyboard] {
+  position: fixed; left: 50%; top: var(--dock-bottom); width: calc(min(100vw, var(--app-max-width)) - 2 * var(--gutter));
+  max-height: var(--dock-max); margin: 0; padding: 14px 16px 14px; transform: translate(-50%, -100%); overflow: hidden;
+}
+.panel[data-keyboard] > * { min-height: 0; }
 .tag[data-hidden] { visibility: hidden; }
 
 /* 핀 위 이름표 (자리: MiloStage --anchor-x/y = 핀 꼭대기) */

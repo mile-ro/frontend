@@ -65,7 +65,7 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
     <ScreenLayout
       theme="stage"
       top={<TopBar onBack={onBack} />}
-      title={<ScreenTitle center sub="사진은 이 폰 안에서만 써요">{"얼굴을 타원에\n맞춰 주세요"}</ScreenTitle>}
+      title={<ScreenTitle center sub="원본 사진은 저장하지 않아요">{"얼굴을 타원에\n맞춰 주세요"}</ScreenTitle>}
       cta={
         <>
           {toast}

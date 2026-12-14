@@ -11,8 +11,10 @@ const KEYBOARD_PX = 150; // 화면이 이만큼 넘게 줄면 키보드가 올�
  * 「글 입력 칸에 포커스가 있고, 보이는 높이가 키보드 없을 때보다 많이 줄었을 때」 열렸다고 보고, 높이가 돌아오면 닫혔다고 봐요.
  * 데스크톱처럼 키보드가 없으면 포커스만으로는 열렸다고 보지 않아요
  */
-export function useKeyboard(): { open: boolean; height: number | null } {
-  const [state, setState] = useState<{ open: boolean; height: number | null }>({ open: false, height: null });
+type Keyboard = { open: boolean; height: number | null; bottom: number | null }; // bottom: 보이는 영역의 아래 끝(페이지 위에서부터 px, position: fixed 기준)
+
+export function useKeyboard(): Keyboard {
+  const [state, setState] = useState<Keyboard>({ open: false, height: null, bottom: null });
   useEffect(() => {
     const vv = window.visualViewport;
     let full = Math.max(window.innerHeight, vv?.height ?? 0); // 키보드가 없을 때의 높이
@@ -25,18 +27,21 @@ export function useKeyboard(): { open: boolean; height: number | null } {
       // 여는 건 입력 칸에 포커스가 있을 때만. 닫는 건 높이가 실제로 돌아왔을 때(목록을 누르는 순간 포커스가 빠져도 화면이 바로 튀지 않게)
       open = (typing || open) && full - h > KEYBOARD_PX;
       const height = open ? Math.round(h) : null;
-      setState((s) => (s.open === open && s.height === height ? s : { open, height }));
+      const bottom = open ? Math.round((vv?.offsetTop ?? 0) + h) : null;
+      setState((s) => (s.open === open && s.height === height && s.bottom === bottom ? s : { open, height, bottom }));
     };
     const onRotate = () => { full = 0; open = false; window.setTimeout(() => { full = Math.max(window.innerHeight, vv?.height ?? 0); update(); }, 300); };
     // 포커스 직후에는 키보드가 아직 올라오는 중이라 조금 뒤에 한 번 더 봐요
     const onFocus = () => { update(); window.setTimeout(update, 350); };
     vv?.addEventListener("resize", update);
+    vv?.addEventListener("scroll", update); // iOS 는 입력 칸을 보이게 하려고 보이는 영역을 밀어 올려요
     window.addEventListener("resize", update);
     window.addEventListener("orientationchange", onRotate);
     document.addEventListener("focusin", onFocus);
     document.addEventListener("focusout", onFocus);
     return () => {
       vv?.removeEventListener("resize", update);
+      vv?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
       window.removeEventListener("orientationchange", onRotate);
       document.removeEventListener("focusin", onFocus);
