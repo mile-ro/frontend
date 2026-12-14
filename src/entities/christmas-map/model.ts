@@ -44,5 +44,7 @@ export const mileMapSchema = z.object({
   pins: z.array(mapPinSchema),
   isOwner: z.boolean(),
   shareUrl: z.string().nullable(),
+  /** 랜드마크 해금 점수(백엔드 #80). 구서버 응답에는 없어서 optional 이에요. 없으면 프론트가 시·군 수로 대신 센다 */
+  unlockScore: z.number().int().nonnegative().optional(),
 });
 export type MileMap= z.infer<typeof mileMapSchema>;

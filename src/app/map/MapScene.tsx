@@ -12,7 +12,7 @@ import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/i
 import { drawStoryCard } from "@/shared/lib/story-card";
 import { CaptureView } from "@/shared/ui";
 import { useBackToClose } from "@/shared/lib/back-to-close";
-import { api } from "@/shared/api/http";
+import { api, isApiError } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
 import styles from "@/features/christmas-map/MapScene.module.css";
@@ -44,13 +44,14 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,data.isOwner,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.letterId])]),[data]);
   const pinClick=useRef(onPinClick);
   useEffect(()=>{pinClick.current=onPinClick;}); // 3D 장면은 data 가 바뀔 때만 다시 만들어요. 콜백은 ref 로 최신 것을 불러요
-  // 지도에 놓을 수 있는 지역 = 편지가 도착한 지역. 이동 중인 편지의 지역은 제외 (해금 수는 아래 cities 에서 따로 센다).
+  // 지도에 놓을 수 있는 지역 = 편지가 도착한 지역. 이동 중인 편지의 지역은 제외 (해금 점수는 아래 score 에서 따로 센다).
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   const regions=useMemo(()=>[...new Set(data.pins.filter(pin=>!isInTransit(pin)).map(pin=>pin.departureSigunguCode))],[sceneKey]);
-  // 해금(열람)은 편지가 온 서로 다른 시 · 군 수로, 이동 중인 편지도 세요. 지도에 놓는 것은 도착한 지역(위 regions)에서만 해요
+  // 해금 점수는 서버가 센다: 편지가 온 서로 다른 시 · 군 수 + 서로 다른 보낸 사람 10명 이상이 보낸 시 · 군 수(이동 중인 편지도 포함).
+  // 구서버(unlockScore 없음)에서는 시 · 군 수만 직접 센다. 지도에 놓는 것은 도착한 지역(위 regions)에서만 해요
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
-  const cities=useMemo(()=>cityCount(data.pins.map(pin=>pin.departureSigunguCode)),[sceneKey]);
-  const unlocked=(kind:number)=>isUnlocked(kind,cities);
+  const score=useMemo(()=>data.unlockScore??cityCount(data.pins.map(pin=>pin.departureSigunguCode)),[sceneKey,data.unlockScore]);
+  const unlocked=(kind:number)=>isUnlocked(kind,score);
   // 장식 배치는 주인만 서버에서 읽고 쓴다. 저장 중이거나 방금 바꾼 값은 edited에 두고, 나머지는 서버 응답을 그대로 쓴다.
   const layoutQuery=useQuery({queryKey:queryKeys.landmarks(mapId),enabled:!!mapId && data.isOwner,retry:false,
     queryFn:({signal})=>api.get(endpoints.landmarks(mapId),layoutSchema,{signal})});
@@ -85,11 +86,14 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
     if(code && replaceKind!==null)delete next[replaceKind];
     if(code)next[kind]={code,site,turn};else delete next[kind];
     const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
-    setReplaceAsk(null);setEdited(updated);setStage(code?"done":"shelf");
+    setReplaceAsk(null);setEdited(updated);if(!code)setStage("shelf");
     const chain=(saveChains.get(mapId)??Promise.resolve())
       .then(()=>api.put(endpoints.landmarks(mapId),updated,layoutSchema))
       // 성공하면 쿼리 캐시도 새 값으로 바꿔서, 다시 들어왔을 때 옛 배치가 저장분을 덮어쓰지 않게 한다
-      .then(saved=>{queryClient.setQueryData(queryKeys.landmarks(mapId),saved);setSaveError(false);},()=>setSaveError(true));
+      .then(saved=>{queryClient.setQueryData(queryKeys.landmarks(mapId),saved);setSaveError(false);setStage(s=>s==="place"?"done":s);},e=>{
+        setSaveError(true);
+        if(isApiError(e,"NO_SESSION"))void queryClient.invalidateQueries({queryKey:queryKeys.me}); // 쿠키를 잃었어요 → 내 지도 화면이 C09 로 보낸다
+      });
     saveChains.set(mapId,chain);
   }
   // 빈자리 클릭은 지도 세팅(placeOnMap)에서 오래 살아 있으므로, 매 렌더마다 최신 값을 가리키게 둔다.
@@ -416,8 +420,9 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
     }
     canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",move);
     canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);
+    let cw=canvas.clientWidth,ch=canvas.clientHeight; // 매 프레임 clientWidth 를 읽으면 쓰기와 번갈아 강제 레이아웃이 일어나서, 크기가 바뀔 때만 읽는다
     const resize=()=>{
-      const w=canvas.clientWidth,h=canvas.clientHeight,span=Math.max(7.3,11*w/h);
+      const w=cw=canvas.clientWidth,h=ch=canvas.clientHeight,span=Math.max(7.3,11*w/h);
       Object.assign(camera,{left:-span/2,right:span/2,top:span*h/w/2,bottom:-span*h/w/2});
       camera.updateProjectionMatrix();renderer.setSize(w,h,false);
     };
@@ -442,10 +447,10 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
         let edgeX=0,edgeY=Infinity;
         for(const point of outline){
           projected.copy(point).applyMatrix4(island.matrixWorld).project(camera);
-          const y=(1-projected.y)*canvas.clientHeight/2;
-          if(y<edgeY){edgeY=y;edgeX=(1+projected.x)*canvas.clientWidth/2;}
+          const y=(1-projected.y)*ch/2;
+          if(y<edgeY){edgeY=y;edgeX=(1+projected.x)*cw/2;}
         }
-        const x=THREE.MathUtils.clamp(edgeX+22,60,canvas.clientWidth-60),y=edgeY-24;
+        const x=THREE.MathUtils.clamp(edgeX+22,60,cw-60),y=edgeY-24;
         selectedTag.hidden=false;leader.hidden=false;
         selectedTag.style.left=x+"px";selectedTag.style.top=y+"px";
         leader.style.left=edgeX+"px";leader.style.top=edgeY+"px";
@@ -456,7 +461,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
       for(const {marker,tag,code} of tags){
         if(outline.length && code===selectedCode){tag.hidden=true;continue;}
         const v=marker.getWorldPosition(new THREE.Vector3());v.y+=marker.userData.home?1.22*marker.scale.y:.65;v.project(camera);
-        const x=(1+v.x)*canvas.clientWidth/2,y=(1-v.y)*canvas.clientHeight/2;
+        const x=(1+v.x)*cw/2,y=(1-v.y)*ch/2;
         tag.hidden=occupied.some(p=>Math.abs(p.x-x)<75 && Math.abs(p.y-y)<22);
         if(!tag.hidden){tag.style.left=x+"px";tag.style.top=y+"px";occupied.push({x,y});}
       }
@@ -480,10 +485,10 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   },[sceneKey,focusLetterId,glAttempt]);
   useEffect(()=>{
-    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>isUnlocked(Number(kind),cities) && regions.includes(p.code)));
+    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>isUnlocked(Number(kind),score) && regions.includes(p.code)));
     if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
     placeOnMap.current(shown,previewKind,grown.length,stage==="done",dropPoint);
-  },[sceneKey,regions,cities,placements,previewKind,destination,site,turn,grown,stage,dropPoint,glAttempt]);
+  },[sceneKey,regions,score,placements,previewKind,destination,site,turn,grown,stage,dropPoint,glAttempt]);
   function selectItem(kind:number){
     const saved=placements[kind];
     setDropPoint(null);setDropHint("");setEditing(kind);
@@ -536,7 +541,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={dragIcon} alt="끌어서 옮길 랜드마크" draggable={false} width="42" height="42"/>
       </span>}{stage==="shelf"?"랜드마크 보관함":editing!==null?landmarkNames[editing]:""}</h2>
-      <p>{stage==="shelf"?"모델 4종 중 "+UNLOCK_AT.filter(n=>cities>=n).length+"종 열림"+(regions.length?"":" · 편지가 도착하면 지도에 놓을 수 있어요"):
+      <p>{stage==="shelf"?"모델 4종 중 "+UNLOCK_AT.filter(n=>score>=n).length+"종 열림"+(regions.length?"":" · 편지가 도착하면 지도에 놓을 수 있어요"):
         stage==="done"?regionLabel(destination)+"에 배치했어요.":
         dropHint?dropHint:options.choices.length?"모델을 지역 이름 위로 끌어 놓거나 지역을 눌러 주세요.":"빈자리가 부족해요. 지도에서 다른 지역을 눌러 주세요."}</p>
       <div ref={gallery} hidden={stage!=="shelf"} className={styles.cards}>
@@ -554,7 +559,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
           {placements[editing] && <button onClick={()=>save(editing,null,null,null)}>회수</button>}
           <button className={styles.primary} disabled={!regions.length || !layoutReady} onClick={()=>setStage("place")}>{placements[editing]?"다시 옮기기":"배치 시작"}</button>
         </div>:
-        <details key={editing} open><summary>잠금 해제 조건</summary><p>서로 다른 시·군에서 편지를 {UNLOCK_AT[editing]}곳 이상 받으면 열려요. (지금 {cities}곳)</p></details>:
+        <details key={editing} open><summary>잠금 해제 조건</summary><p>해금 점수가 {UNLOCK_AT[editing]}점 이상이면 열려요. 서로 다른 시·군에서 편지를 받을 때마다 1점, 한 시·군에서 서로 다른 10명이 보내면 1점이 더해져요. (지금 {score}점)</p></details>:
         stage==="place"?<div className={styles.actions}>
           <button disabled={!options.choices.length} onClick={()=>setTurn((turn+1)%4)}>↻ 방향</button>
           <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>options.selectedSite!==null && spotPick.current(options.selectedSite,options.replaces[options.selectedSite]??null)}>여기에 놓기</button>
