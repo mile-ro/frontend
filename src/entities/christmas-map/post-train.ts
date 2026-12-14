@@ -46,7 +46,7 @@ function carriage(engine:boolean){
   mesh.castShadow=true;return mesh;
 }
 
-/** carCount: 이동 중인 편지 수만큼 객차를 붙여요. 기관차는 항상 1대. points: 편지가 온 지역을 잇는 자동 기찻길(autoRail, 없으면 기본 경로) */
+/** carCount: 이동 중인 편지 수만큼 객차를 붙여요(길 길이에 들어가는 만큼까지). 기관차는 항상 1대. points: 편지가 온 지역을 잇는 자동 기찻길(autoRail, 없으면 기본 경로) */
 export function postRailway(height:Height, carCount:number, points:RailPoints=DEFAULT_RAIL){
   const group=new T.Group();
   const route=new T.CatmullRomCurve3(points.map(([x,z])=>new T.Vector3(x,0,z)),true);
@@ -75,8 +75,11 @@ export function postRailway(height:Height, carCount:number, points:RailPoints=DE
   }
   group.add(ties);
   // 객차 모양(geometry · material)은 한 벌만 만들고 복제해서 나눠 쓴다. 편지가 많아도 초기화 비용이 늘지 않는다
-  const passenger=carCount?carriage(false):null;
-  const cars=[carriage(true),...Array.from({length:carCount},(_,i)=>i?passenger!.clone():passenger!)];group.add(...cars);
+  // 길 길이에 들어가는 만큼만 붙인다(객차 한 칸 약 0.5). 그보다 많은 편지는 객차가 겹쳐 보이니 더 붙이지 않는다.
+  const fit=Math.max(1,Math.floor(route.getLength()/.5)-1);
+  const passengers=Math.min(carCount,fit);
+  const passenger=passengers?carriage(false):null;
+  const cars=[carriage(true),...Array.from({length:passengers},(_,i)=>i?passenger!.clone():passenger!)];group.add(...cars);
   const mail=new T.Group();
   mail.add(new T.Mesh(new T.BoxGeometry(.12,.084,.018),new T.MeshStandardMaterial({color:0xd34746})));
   const flap=new T.BufferGeometry().setFromPoints([new T.Vector3(-.052,.034,.012),new T.Vector3(0,-.007,.012),new T.Vector3(.052,.034,.012)]);

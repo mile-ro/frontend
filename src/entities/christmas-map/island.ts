@@ -85,7 +85,8 @@ function model(kind: "tree" | "gift" | "mail") {
 
 export type LandmarkPlacement = {code:string;site:number|null;turn:number};
 
-export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null}[]) {
+/** glowUnopened: 안 연 편지를 빛내기. 주인에게만 켠다 (백엔드가 친구에게는 openedAt 을 가려서, 읽은 편지도 안 읽은 것처럼 보이기 때문) */
+export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null;openedAt?:string|null}[], glowUnopened=true) {
   const group=new T.Group();
   const anchors=new Map([...new Set([ownerCode,...pins.map(pin=>pin.departureSigunguCode)])].map(code=>[code,point(code)]));
   const owner=anchors.get(ownerCode);
@@ -288,7 +289,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     const p=point(code);if(!p)continue;
     const gift=pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && /gift|present/i.test(pin.envelopeDesign??""));
     const marker=model(gift?"gift":"mail");
-    if(pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && isUnopened(pin)))glow(marker);
+    if(glowUnopened && pins.some(pin=>!isInTransit(pin) && pin.departureSigunguCode===code && isUnopened(pin)))glow(marker);
     // Leave the district center available for its landmark. Keep the envelope on land.
     const offset=coast.vertices.reduce((best,v)=>{
       const d=Math.hypot(v[0]-p.x,v[1]-p.z);
@@ -415,16 +416,20 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       const chosen=isPreview
         ? spotsHere.find(c=>c.id===site)??free[0]??spotsHere[0]
         : free.find(c=>c.id===site)??free[0];
-      if(!chosen){landmark.geometry.dispose();landmark.material.dispose();continue;}
+      // 작은 구는 편지 · 트리가 자리를 다 차지해 후보가 없을 수 있다. 이미 저장된 배치가 사라지지 않게, 작게 줄여 지역 중심에 둔다.
+      const squeezed=!chosen && !isPreview ? {id:site??0,position:new T.Vector3(anchor.x,relief(anchor.x,anchor.z).y,anchor.z),replaces:null} : null;
+      if(squeezed)landmark.scale.setScalar(.4);
+      const place=chosen??squeezed;
+      if(!place){landmark.geometry.dispose();landmark.material.dispose();continue;}
       if(isPreview){
         spots=spotsHere;
-        selectedSite=chosen.id;
-        target=chosen.position.clone();
+        selectedSite=place.id;
+        target=place.position.clone();
         landmark.userData.preview=true;
       }
-      landmark.position.copy(chosen.position);landmark.userData.landmark=code;
+      landmark.position.copy(place.position);landmark.userData.landmark=code;
       scenery.add(landmark);
-      placedFootprints.push({kind:Number(kind),fp:footprint(bounds.clone().translate(chosen.position))});
+      placedFootprints.push({kind:Number(kind),fp:footprint(bounds.clone().translate(place.position))});
     }
     return {target,selectedSite,spots};
   }
@@ -451,7 +456,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       const at=spread(pin.departureSigunguCode,order++)!;
       const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
       const object=model(kind);
-      if(isUnopened(pin))glow(object);
+      if(glowUnopened && isUnopened(pin))glow(object);
       object.scale.setScalar(.55);
       object.position.copy(at);
       object.traverse(part=>{part.userData.pinIndex=index;});
