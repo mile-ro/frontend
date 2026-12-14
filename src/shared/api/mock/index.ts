@@ -4,7 +4,7 @@
  */
 import {
   FRIEND_MAP_ID, OPENS_AT, ORIGIN, OWNER_MAP_ID, countedLetters, mapStatus, mockImageUrl, mockNow, pickNickname, store,
-  type MockLetter,
+  type MockLandmarkLayout, type MockLetter, type MockMap, type MockRailway,
 } from "./data";
 
 type Body = Record<string, unknown> | undefined;
@@ -31,6 +31,45 @@ function notEditable(l: MockLetter): Reply | null {
   return null;
 }
 const isReply = (v: MockLetter | Reply): v is Reply => "status" in v && !("letterId" in v);
+
+/** 마일맵 주인만 쓰는 API 공통 검사. 백엔드 계약: 401 NO_SESSION → 404 MAILBOX_NOT_FOUND → 403 NOT_MAILBOX_OWNER */
+function ownerMap(mapId: string): MockMap | Reply {
+  if (!store.hasSession) return noSession();
+  const map = store.maps.get(mapId);
+  if (!map) return fail(404, "MAILBOX_NOT_FOUND", "마일섬을 찾을 수 없습니다.");
+  if (!map.isOwner) return fail(403, "NOT_MAILBOX_OWNER", "내 마일섬이 아닙니다.");
+  return map;
+}
+const isMapReply = (v: MockMap | Reply): v is Reply => "status" in v;
+
+/** 랜드마크 종류 = 출발 시군구 코드로 정해요. 프론트 landmarkKind(entities/christmas-map/landmark.ts)와 같은 식 */
+const landmarkKind = (code: string) => (Number(code) ^ (Number(code) >>> 4)) % 4;
+
+/** 장식 배치 값 검사 (backend#75). 잘못되면 null → 400 LANDMARK_LAYOUT_INVALID, 아무것도 저장하지 않아요 */
+function parseLayout(body: Body): MockLandmarkLayout | null {
+  const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+  if (!isObj(body) || !isObj(body.placements) || !Array.isArray(body.grown)) return null;
+  const placements: MockLandmarkLayout["placements"] = {};
+  for (const [kind, v] of Object.entries(body.placements)) {
+    if (!/^[0-3]$/.test(kind) || !isObj(v)) return null;
+    const { code, site = null, turn } = v;
+    if (typeof code !== "string" || !/^\d{5}$/.test(code)) return null;
+    if (site !== null && !(Number.isInteger(site) && (site as number) >= 0 && (site as number) <= 999)) return null;
+    if (!Number.isInteger(turn) || (turn as number) < 0 || (turn as number) > 3) return null;
+    placements[kind] = { code, site: site as number | null, turn: turn as number };
+  }
+  const grown = body.grown as unknown[];
+  if (!grown.every((k): k is string => typeof k === "string" && /^[0-3]$/.test(k)) || new Set(grown).size !== grown.length) return null;
+  return { placements, grown };
+}
+
+/** 기찻길 값 검사 (backend#77). 점은 0개(빈 경로) 또는 4~24개, 각 점은 유한한 [x, z] 이고 절댓값 10 이하 */
+function parseRailway(body: Body): MockRailway | null {
+  const points = body?.points;
+  if (!Array.isArray(points) || (points.length !== 0 && (points.length < 4 || points.length > 24))) return null;
+  const valid = points.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 10));
+  return valid ? { points: points as [number, number][] } : null;
+}
 
 const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
   // ── 1. 세션 ──
@@ -89,11 +128,42 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       envelopeImageUrl: l.envelopeImageKey ? mockImageUrl(l.envelopeImageKey) : null,
       departureSigunguCode: l.departureSigunguCode,
       departedAt: l.departedAt,
+      // 도착은 12/25 0시(오픈)에 한꺼번에. 그 전에는 이동 중(3D 지도에서는 기차에 실려요). openedAt = 주인이 처음 연 시각
+      arrivedAt: mockNow() >= Date.parse(OPENS_AT) ? OPENS_AT : null,
+      openedAt: mockNow() >= Date.parse(OPENS_AT) ? l.firstOpenedAt : null,
     }));
     return ok({
       milemapId: mapId, name: map.name, status: mapStatus(mapId), letterCount: pins.length,
       ownerSigunguCode: map.ownerSigunguCode, pins, isOwner, shareUrl: isOwner ? `${ORIGIN}/c/${mapId}` : null,
     });
+  }],
+
+  // ── 2-1. 3D 마일맵: 장식 배치 · 기찻길 (주인 전용, 저장은 전체 덮어쓰기. 새로고침하면 초기화) ──
+  ["GET", /^\/api\/milemaps\/([^/]+)\/landmarks$/, ([mapId]) => {
+    const map = ownerMap(mapId);
+    if (isMapReply(map)) return map;
+    return ok(store.layouts.get(mapId) ?? { placements: {}, grown: [] });
+  }],
+  ["PUT", /^\/api\/milemaps\/([^/]+)\/landmarks$/, ([mapId], body) => {
+    const map = ownerMap(mapId);
+    if (isMapReply(map)) return map;
+    const layout = parseLayout(body);
+    if (!layout) return fail(400, "LANDMARK_LAYOUT_INVALID", "장식 배치 값이 올바르지 않습니다.");
+    store.layouts.set(mapId, layout);
+    return ok(layout);
+  }],
+  ["GET", /^\/api\/milemaps\/([^/]+)\/railway$/, ([mapId]) => {
+    const map = ownerMap(mapId);
+    if (isMapReply(map)) return map;
+    return ok(store.railways.get(mapId) ?? { points: [] });
+  }],
+  ["PUT", /^\/api\/milemaps\/([^/]+)\/railway$/, ([mapId], body) => {
+    const map = ownerMap(mapId);
+    if (isMapReply(map)) return map;
+    const railway = parseRailway(body);
+    if (!railway) return fail(400, "RAILWAY_INVALID", "기찻길 값이 올바르지 않습니다.");
+    store.railways.set(mapId, railway);
+    return ok(railway);
   }],
 
   // ── 3. 편지 ──
@@ -217,13 +287,23 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     const map = store.maps.get(l.mapId);
     if (!map?.isOwner) return fail(403, "NOT_RECIPIENT", "받은 편지가 아닙니다.");
     if (mockNow() < Date.parse(OPENS_AT)) return fail(409, "NOT_YET_ARRIVED", "아직 도착하지 않았습니다.");
+    const firstOpen = !l.firstOpenedAt;
     l.firstOpenedAt ??= new Date(mockNow()).toISOString();
+    // backend#78: 처음 열 때만, 그 편지 출발 지역의 랜드마크 종류를 아직 안 받았으면 보상. 아니면 null
+    let rewardKind: number | null = null;
+    if (firstOpen && l.departureSigunguCode) {
+      const kind = landmarkKind(l.departureSigunguCode);
+      if (!store.rewardKinds.has(kind)) {
+        store.rewardKinds.add(kind);
+        rewardKind = kind;
+      }
+    }
     return ok({
       senderNickname: l.senderNickname, recipientName: map.name, envelopeDesign: l.envelopeDesign,
       envelopeDecoration: l.envelopeDecoration, envelopeImageUrl: l.envelopeImageKey ? mockImageUrl(l.envelopeImageKey) : null,
       content: l.content, hanmadi: null, photo: l.photo ? { url: mockImageUrl(l.photo.key), layout: l.photo.layout } : null,
       departureSigunguCode: l.departureSigunguCode, arrivalSigunguCode: map.ownerSigunguCode,
-      departedAt: l.departedAt, arrivedAt: OPENS_AT,
+      departedAt: l.departedAt, arrivedAt: OPENS_AT, rewardKind,
     });
   }],
 ];

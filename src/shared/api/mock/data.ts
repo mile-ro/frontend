@@ -32,6 +32,14 @@ export type MockLetter = {
   departedAt: string | null; // 봉인 시각 = 출발 시각
   firstOpenedAt: string | null;
 };
+/** 장식 배치(랜드마크). 백엔드 docs/milemap-api.md 의 GET/PUT /api/milemaps/{id}/landmarks 와 같은 모양 */
+export type MockLandmarkLayout = {
+  placements: Record<string, { code: string; site: number | null; turn: number }>; // 키 "0"~"3" = 랜드마크 종류
+  grown: string[]; // 한 번이라도 놓아서 자란 종류 (회수해도 남아요)
+};
+/** 기찻길 점 [x, z] 목록. 빈 배열 = 아직 편집한 적 없음(프론트가 기본 경로를 써요) */
+export type MockRailway = { points: [number, number][] };
+
 export type MockMap = { milemapId: string; name: string; ownerSigunguCode: string; isOwner: boolean };
 
 const received = (
@@ -67,6 +75,18 @@ function initialState() {
     hasSession: scenario !== "no-session",
     maps,
     letters: new Map(letters.map((l) => [l.letterId, l])),
+    // 마일맵별 장식 배치 · 기찻길. 없으면 "저장한 적 없음"(빈 배치 · 빈 경로)
+    layouts: new Map<string, MockLandmarkLayout>(scenario === "default" ? [[OWNER_MAP_ID, {
+      // 종류는 출발 시군구 코드로 정해져요: 11680 → 2, 26350 → 0, 50110 → 1 (프론트 landmarkKind 와 같은 식)
+      placements: {
+        "0": { code: "26350", site: null, turn: 0 },
+        "1": { code: "50110", site: null, turn: 1 },
+        "2": { code: "11680", site: null, turn: 0 },
+      },
+      grown: ["0", "1", "2"],
+    }]] : []),
+    railways: new Map<string, MockRailway>(),
+    rewardKinds: new Set<number>(), // 이미 받은 랜드마크 보상 종류 (backend#78: 처음 연 편지의 종류, 종류마다 한 번)
     nextLetterId: 1001,
     manageToken: "mock-manage-token",
   };
