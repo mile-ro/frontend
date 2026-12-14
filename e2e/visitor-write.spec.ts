@@ -60,6 +60,20 @@ test("위치: 긴 검색 결과는 카드 안에서만 스크롤되고 「다음
   expect(await page.evaluate(([x, y]) => Boolean(document.elementFromPoint(x, y)?.closest('[data-theme="light"]')), [card.x + card.width / 2, card.y + 40])).toBe(true);
 });
 
+test("위치: 키보드가 올라오면 카드가 제목 밑으로 올라오고 「다음」은 숨었다가, 내려가면 돌아와요", async ({ page }) => {
+  await openNicknameStep(page);
+  await page.getByRole("button", { name: "다음" }).click();
+  const view = page.viewportSize()!;
+  await page.getByRole("searchbox", { name: "동네, 구 이름" }).fill("전남");
+  await page.setViewportSize({ width: view.width, height: view.height - 330 }); // 안드로이드 · 인앱: 키보드만큼 화면이 줄어요
+  await expect(page.getByRole("button", { name: "다음" })).toHaveCount(0);
+  const first = page.getByRole("button", { name: /전남 목포시/ });
+  await expect(first).toBeInViewport({ ratio: 1 });
+  await first.click(); // 누르는 순간 포커스가 빠져도 화면이 튀지 않아 그대로 골라져요
+  await page.setViewportSize(view); // 키보드가 내려가요
+  await expect(page.getByRole("button", { name: "목포시에서 보내기" })).toBeInViewport();
+});
+
 test("4b. 복구는 최대 2회, 3번째는 복구하지 않고 에러 안내", async ({ page }) => {
   const name = await openNicknameStep(page);
   await name.fill("세번잃는산타");

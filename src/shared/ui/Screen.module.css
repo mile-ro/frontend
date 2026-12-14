@@ -25,7 +25,7 @@
 .sub { color: var(--text-sub); }
 .body { flex: 1; padding: 28px var(--gutter) 0; }
 /* fit: 한 화면 높이. 본문(body)은 남은 높이만 쓰고, 안쪽 목록이 스스로 스크롤해요 */
-.screen[data-fit] { height: 100dvh; min-height: 0; }
+.screen[data-fit] { height: var(--fit-height, 100dvh); min-height: 0; } /* --fit-height: iOS 키보드가 올라와 보이는 높이가 줄었을 때 */
 .screen[data-fit] .layer { min-height: 0; }
 .screen[data-fit] .body { display: flex; flex-direction: column; min-height: 0; padding-bottom: 4px; }
 .cta { position: sticky; bottom: 0; margin-top: auto; display: flex; flex-direction: column; gap: 4px; padding: 16px var(--gutter) var(--cta-bottom); }

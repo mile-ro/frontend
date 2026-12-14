@@ -10,6 +10,10 @@
 }
 
 
+/* 키보드가 올라와 있는 동안: 카드를 제목 밑으로 (「다음」 · 핀 이름표는 숨겨요) */
+.panel[data-keyboard] { margin-top: 8px; margin-bottom: 8px; }
+.tag[data-hidden] { visibility: hidden; }
+
 /* 핀 위 이름표 (자리: MiloStage --anchor-x/y = 핀 꼭대기) */
 .tag {
   position: fixed; left: var(--anchor-x); top: var(--anchor-y); z-index: 2;

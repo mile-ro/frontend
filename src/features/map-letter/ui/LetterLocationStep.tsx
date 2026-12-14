@@ -3,6 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { regionLabel, shortLabel } from "@/entities/sigungu/lib/regions";
 import { RegionPicker } from "@/entities/sigungu/ui/RegionPicker";
+import { useKeyboard } from "@/shared/lib/keyboard";
 import { Button, ScreenLayout, ScreenTitle, TopBar } from "@/shared/ui";
 import { useMiloStage, type PinMood } from "./MiloStage";
 import styles from "./LetterLocationStep.module.css";
@@ -16,6 +17,7 @@ import styles from "./LetterLocationStep.module.css";
  * - 지역을 고르면: 핀이 떨어져 꽂히며 금빛 고리 · 반짝이, 마일로가 폴짝. 핀 위에 「서울 마포구」
  * 화면은 한 화면 높이(ScreenLayout fit): 「다음」은 늘 아래에 있고, 지역 목록은 카드 안에서만 스크롤해요. 카드는 늘 같은 자리라 검색하는 동안에도 마일로 · 핀 연출이 보여요.
  * 카드는 핀 이름표보다 위에 그려서, 이름표가 목록을 가리지 않아요.
+ * 휴대폰 키보드가 올라와 있는 동안만: 남은 높이가 적어서 카드를 제목 밑으로 올리고, 「다음」과 핀 이름표는 숨겨요(키보드를 내리면 그대로 돌아와요).
  * 화면만 그려요. 고른 지역 · 저장은 app/c/[mapId]/write 에서 해요(주인 화면과 같은 RegionPicker).
  */
 export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocateFail, saving, toast }: {
@@ -28,6 +30,15 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
   toast: ReactNode;
 }) {
   const stage = useMiloStage();
+  const keyboard = useKeyboard();
+  // iOS 는 키보드가 화면을 줄이지 않아서, 보이는 높이에 화면을 맞춰요(ScreenLayout fit 이 --fit-height 를 써요)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (keyboard.height) root.style.setProperty("--fit-height", `${keyboard.height}px`);
+    else root.style.removeProperty("--fit-height");
+    if (keyboard.open) window.scrollTo(0, 0);
+    return () => { root.style.removeProperty("--fit-height"); };
+  }, [keyboard.height, keyboard.open]);
   const [mood, setMood] = useState<PinMood>(code ? "set" : "idle");
   useEffect(() => {
     stage.setPin(mood);
@@ -41,17 +52,17 @@ export function LetterLocationStep({ code, onCodeChange, onNext, onBack, onLocat
       fit
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub="상세 주소 없이 ‘구’ 단위까지만 표시돼요">어디에서 보낼까요?</ScreenTitle>}
-      cta={
+      cta={keyboard.open ? toast : (
         <>
           {toast}
           <Button aria-disabled={!code || undefined} aria-busy={saving || undefined} onClick={onNext}>{code ? `${shortLabel(code)}에서 보내기` : "다음"}</Button>
         </>
-      }
+      )}
     >
-      <div className={styles.tag} data-mood={mood} aria-live="polite">
+      <div className={styles.tag} data-mood={mood} data-hidden={keyboard.open || undefined} aria-live="polite">
         <span key={tag} className={styles.tagText}>{tag}</span>
       </div>
-      <div className={styles.panel} data-theme="light">
+      <div className={styles.panel} data-theme="light" data-keyboard={keyboard.open || undefined}>
         <RegionPicker
           value={code}
           onChange={(c) => { setMood("set"); stage.dropPin(); onCodeChange(c); }}
