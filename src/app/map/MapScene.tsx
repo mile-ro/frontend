@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -24,6 +24,7 @@ const layoutSchema=z.object({
 });
 type Layout=z.infer<typeof layoutSchema>;
 const EMPTY_LAYOUT:Layout={placements:{},grown:[]};
+const saveChains=new Map<string,Promise<unknown>>(); // 지도 id → 마지막 저장 요청. 저장은 한 줄로 이어서 보낸다
 /**
  * /map 의 3D 지도. 지도 그림과 3D 전용 도구(랜드마크 보관함 · 스토리 카드)만 그려요.
  * 데이터 조회 · 헤더 · 「편지 받기」 · 편지 팝업은 MyMapPage 가 맡아요 (2D 지도 MapCanvas 와 같은 자리).
@@ -68,7 +69,8 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   // 기존 배치를 읽기 전에(또는 읽기에 실패하고) 저장하면 빈 배치로 서버의 배치를 덮어쓰게 되므로, 읽은 뒤에만 편집한다.
   const layoutReady=layoutQuery.isSuccess;
   // 저장 요청은 한 줄로 이어서 보낸다. 빠르게 배치 · 회수해도 서버에 마지막 편집이 마지막으로 닿는다.
-  const saveChain=useRef<Promise<unknown>>(Promise.resolve());
+  // 화면을 나갔다 다시 들어와도 앞 요청 뒤에 보내도록 지도마다 모듈 전역으로 둔다.
+  const queryClient=useQueryClient();
   function save(kind:number,code:string|null,site:number|null,replaceKind:number|null){
     if(!layoutReady || !data.isOwner || !mapId || !unlocked(kind) || (code && !destinations.includes(code)))return;
     if(code && site===null)return;
@@ -77,9 +79,11 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
     if(code)next[kind]={code,site,turn};else delete next[kind];
     const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
     setReplaceAsk(null);setEdited(updated);setStage(code?"done":"shelf");
-    saveChain.current=saveChain.current
+    const chain=(saveChains.get(mapId)??Promise.resolve())
       .then(()=>api.put(endpoints.landmarks(mapId),updated,layoutSchema))
-      .then(()=>setSaveError(false),()=>setSaveError(true));
+      // 성공하면 쿼리 캐시도 새 값으로 바꿔서, 다시 들어왔을 때 옛 배치가 저장분을 덮어쓰지 않게 한다
+      .then(saved=>{queryClient.setQueryData(queryKeys.landmarks(mapId),saved);setSaveError(false);},()=>setSaveError(true));
+    saveChains.set(mapId,chain);
   }
   // 빈자리 클릭은 지도 세팅(placeOnMap)에서 오래 살아 있으므로, 매 렌더마다 최신 값을 가리키게 둔다.
   const spotPick=useRef<(site:number,replaces:number|null)=>void>(()=>{});
@@ -139,7 +143,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,select,selectionOutline,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins);
+    const {group:island,animate,select,selectionOutline,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins,data.isOwner);
     snapshot.current=()=>{renderer.render(scene,camera);return canvas!.toDataURL("image/png");};
 
     scene.add(island,new THREE.HemisphereLight(0xfffae9,0x998060,1.6));
@@ -464,13 +468,14 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   },[data,readable,glAttempt,tools]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
   useEffect(()=>{
-    focusCamera.current(data.pins.find(pin=>pin.letterId===focusLetterId)?.departureSigunguCode??null);
-  },[data,focusLetterId]);
+    // focusLetterId 가 없으면(친구 지도 등) 전체 보기. 편지 번호가 없는 핀(null)과 우연히 일치하지 않게 먼저 거른다
+    focusCamera.current(focusLetterId===null?null:data.pins.find(pin=>pin.letterId===focusLetterId)?.departureSigunguCode??null);
+  },[data,focusLetterId,glAttempt]);
   useEffect(()=>{
     const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>isUnlocked(Number(kind),cities) && regions.includes(p.code)));
     if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
     placeOnMap.current(shown,previewKind,grown.length,stage==="done",dropPoint);
-  },[data,regions,cities,placements,previewKind,destination,site,turn,grown,stage,dropPoint]);
+  },[data,regions,cities,placements,previewKind,destination,site,turn,grown,stage,dropPoint,glAttempt]);
   function selectItem(kind:number){
     const saved=placements[kind];
     setDropPoint(null);setDropHint("");setEditing(kind);
@@ -538,11 +543,12 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
           <button disabled={!options.choices.length} onClick={()=>setTurn((turn+1)%4)}>↻ 방향</button>
           <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>options.selectedSite!==null && spotPick.current(options.selectedSite,options.replaces[options.selectedSite]??null)}>여기에 놓기</button>
         </div>:<div className={styles.actions}><button className={styles.primary} onClick={()=>{selectItem(editing);setStage("place");}}>다시 옮기기</button></div>)}
-      {replaceAsk && editing!==null && replaceAsk.by===editing && replaceAsk.code===destination && <div role="alertdialog" aria-label="교체 확인" className={styles.actions}>
+      {replaceAsk && editing!==null && stage==="place" && replaceAsk.by===editing && replaceAsk.code===destination && <div role="alertdialog" aria-label="교체 확인" className={styles.actions}>
         <p style={{gridColumn:"1 / -1"}}>이미 {landmarkNames[replaceAsk.kind]}이(가) 있는데 교체하시겠습니까?</p>
         <button onClick={()=>setReplaceAsk(null)}>아니요</button>
         <button className={styles.primary} onClick={()=>save(editing,destination,replaceAsk.site,replaceAsk.kind)}>예</button>
       </div>}
+      {layoutQuery.isError && <small role="status">저장된 배치를 불러오지 못했어요. <button type="button" onClick={()=>layoutQuery.refetch()}>다시 불러오기</button></small>}
       {saveError && <small role="status">배치를 서버에 저장하지 못했어요. 이번 화면에만 남아 있어요.</small>}
     </section>
     <div ref={labels} hidden={inventoryOpen} className={styles.regionLabels} />

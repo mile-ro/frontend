@@ -9,7 +9,6 @@ export const endpoints = {
   milemapSessions: "/api/milemaps/sessions", // POST { token } 관리 링크로 주인 세션 받기
   manageLink: (milemapId: string) => `/api/milemaps/${id(milemapId)}/manage-link`, // POST 관리 링크 새로 받기
   landmarks: (milemapId: string) => `/api/milemaps/${id(milemapId)}/landmarks`, // GET · PUT 랜드마크 장식 배치 (3D 마일맵)
-  railway: (milemapId: string) => `/api/milemaps/${id(milemapId)}/railway`, // GET · PUT 기찻길 점 위치 (3D 마일맵)
   // 편지
   letters: "/api/letters", // POST 편지 초안 만들기 (201 새로 · 200 쓰던 초안)
   letter: (letterId: number) => `/api/letters/${id(letterId)}`, // GET 편지 하나 보기 · PATCH 임시 저장 (사진 붙이기도 photoKey 로 여기)
