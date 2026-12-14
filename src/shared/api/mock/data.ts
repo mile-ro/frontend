@@ -37,8 +37,6 @@ export type MockLandmarkLayout = {
   placements: Record<string, { code: string; site: number | null; turn: number }>; // 키 "0"~"3" = 랜드마크 종류
   grown: string[]; // 한 번이라도 놓아서 자란 종류 (회수해도 남아요)
 };
-/** 기찻길 점 [x, z] 목록. 빈 배열 = 아직 편집한 적 없음(프론트가 기본 경로를 써요) */
-export type MockRailway = { points: [number, number][] };
 
 export type MockMap = { milemapId: string; name: string; ownerSigunguCode: string; isOwner: boolean };
 
@@ -85,7 +83,6 @@ function initialState() {
       },
       grown: ["0", "1", "2"],
     }]] : []),
-    railways: new Map<string, MockRailway>(),
     rewardKinds: new Set<number>(), // 이미 받은 랜드마크 보상 종류 (backend#78: 처음 연 편지의 종류, 종류마다 한 번)
     nextLetterId: 1001,
     manageToken: "mock-manage-token",

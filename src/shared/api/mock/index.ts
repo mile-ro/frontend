@@ -4,7 +4,7 @@
  */
 import {
   FRIEND_MAP_ID, OPENS_AT, ORIGIN, OWNER_MAP_ID, countedLetters, mapStatus, mockImageUrl, mockNow, pickNickname, store,
-  type MockLandmarkLayout, type MockLetter, type MockMap, type MockRailway,
+  type MockLandmarkLayout, type MockLetter, type MockMap,
 } from "./data";
 
 type Body = Record<string, unknown> | undefined;
@@ -61,14 +61,6 @@ function parseLayout(body: Body): MockLandmarkLayout | null {
   const grown = body.grown as unknown[];
   if (!grown.every((k): k is string => typeof k === "string" && /^[0-3]$/.test(k)) || new Set(grown).size !== grown.length) return null;
   return { placements, grown };
-}
-
-/** 기찻길 값 검사 (backend#77). 점은 0개(빈 경로) 또는 4~24개, 각 점은 유한한 [x, z] 이고 절댓값 10 이하 */
-function parseRailway(body: Body): MockRailway | null {
-  const points = body?.points;
-  if (!Array.isArray(points) || (points.length !== 0 && (points.length < 4 || points.length > 24))) return null;
-  const valid = points.every((p) => Array.isArray(p) && p.length === 2 && p.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) <= 10));
-  return valid ? { points: points as [number, number][] } : null;
 }
 
 const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
@@ -138,7 +130,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     });
   }],
 
-  // ── 2-1. 3D 마일맵: 장식 배치 · 기찻길 (주인 전용, 저장은 전체 덮어쓰기. 새로고침하면 초기화) ──
+  // ── 2-1. 3D 마일맵: 장식 배치 (주인 전용, 저장은 전체 덮어쓰기. 새로고침하면 초기화) ──
   ["GET", /^\/api\/milemaps\/([^/]+)\/landmarks$/, ([mapId]) => {
     const map = ownerMap(mapId);
     if (isMapReply(map)) return map;
@@ -151,19 +143,6 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     if (!layout) return fail(400, "LANDMARK_LAYOUT_INVALID", "장식 배치 값이 올바르지 않습니다.");
     store.layouts.set(mapId, layout);
     return ok(layout);
-  }],
-  ["GET", /^\/api\/milemaps\/([^/]+)\/railway$/, ([mapId]) => {
-    const map = ownerMap(mapId);
-    if (isMapReply(map)) return map;
-    return ok(store.railways.get(mapId) ?? { points: [] });
-  }],
-  ["PUT", /^\/api\/milemaps\/([^/]+)\/railway$/, ([mapId], body) => {
-    const map = ownerMap(mapId);
-    if (isMapReply(map)) return map;
-    const railway = parseRailway(body);
-    if (!railway) return fail(400, "RAILWAY_INVALID", "기찻길 값이 올바르지 않습니다.");
-    store.railways.set(mapId, railway);
-    return ok(railway);
   }],
 
   // ── 3. 편지 ──
