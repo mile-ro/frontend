@@ -12,7 +12,8 @@ export type DraftSnapshot = { senderNickname: string | null; content: string; en
 
 /**
  * 쿠키를 잃은 방문자 복구: POST /api/sessions(새 익명 사용자) → POST /api/letters(새 초안 · 새 닉네임)
- * → 화면의 닉네임 · 본문 · 오브제 · 지역을 PATCH → 초안 캐시 교체. 새 편지를 돌려줘요.
+ * → 화면의 본문 · 오브제 · 지역을 PATCH → 닉네임은 따로 PATCH → 초안 캐시 교체. 새 편지를 돌려줘요.
+ * 닉네임은 서버가 거절할 수 있어서(빈 값 · 10자 초과 · 제어문자) 따로 보내고, 실패해도 새로 뽑힌 이름으로 이어 써요(본문은 지켜요).
  * 동시에 여러 요청이 실패해도 복구는 한 번만 하고(같은 Promise), 횟수는 MAX_RECOVERIES 까지예요.
  * 닫힘 · 주인 에러 등은 그대로 던져서 부르는 쪽이 같은 에러 매핑으로 처리해요.
  */
@@ -28,11 +29,12 @@ export function createLetterRecovery(qc: QueryClient, milemapId: string, snapsho
       const { letterId } = await api.post(endpoints.letters, { milemapId }, letterDraftSchema);
       const s = snapshot();
       const body: Record<string, string> = {};
-      if (s.senderNickname?.trim()) body.senderNickname = s.senderNickname.trim();
       if (s.content.trim()) body.content = s.content;
       if (s.envelopeDesign) body.envelopeDesign = s.envelopeDesign;
       if (s.sigunguCode) body.sigunguCode = s.sigunguCode;
       if (Object.keys(body).length > 0) await api.patch(endpoints.letter(letterId), body);
+      const nickname = s.senderNickname?.trim();
+      if (nickname) await api.patch(endpoints.letter(letterId), { senderNickname: nickname }).catch(() => {}); // 못 바꾸면 화면이 「이름이 ○○(으)로 바뀌었어요」라고 알려요
       const fresh = await api.get(endpoints.letter(letterId), letterSchema);
       qc.setQueryData<Letter>(queryKeys.letterDraft(milemapId), fresh);
       void qc.invalidateQueries({ queryKey: queryKeys.me });

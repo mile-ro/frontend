@@ -1,0 +1,83 @@
+import type * as Ort from "onnxruntime-web/wasm";
+
+/**
+ * 누른 곳의 물체를 따는 누끼 모델 (A03-b). 사용자가 사진에서 주인공을 한 번 누르면, 그 점을 감싸는 마스크 후보 3개(서로 다른 범위)를 돌려줘요.
+ * - 모델: MobileSAM(Apache-2.0)을 int8 로 줄인 것. 인코더 14.1MB + 디코더 4.7MB 이고 public/models/mobile-sam 에 있어요(만든 방법: scripts/export-mobile-sam.py)
+ * - 엔진: onnxruntime-web(MIT) WASM 약 14.8MB 를 jsDelivr 에서 받아요. 한 번 받으면 브라우저가 기억해요
+ * - 인앱 브라우저는 SharedArrayBuffer(교차 출처 격리)가 없어서 1스레드로 돌려요
+ * - 인코더(사진 한 장에 한 번, 데스크톱 약 3.5초)와 디코더(누를 때마다, 약 0.2초)를 나눠서, 사진을 고르자마자 인코더를 먼저 돌려 둬요
+ * - 사진은 이 브라우저 안에서만 처리하고 어디에도 보내지 않아요
+ */
+const ORT_VERSION = "1.31.1"; // package.json 의 onnxruntime-web 과 같게 맞춰요 (엔진 파일 주소에 써요)
+const WASM_URL = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+const MODEL_URL = "/models/mobile-sam";
+const INPUT = 1024; // 인코더 입력 한 변. 긴 변을 1024 로 줄이고 오른쪽 · 아래를 0 으로 채워요
+const MEAN = [123.675, 116.28, 103.53];
+const STD = [58.395, 57.12, 57.375];
+
+type PhotoInput = { pixels: Uint8ClampedArray; width: number; height: number };
+
+// 사진별 워커 안에 임베딩을 보관해 다시 눌러도 인코더를 한 번만 실행해요.
+async function encode({ pixels, width, height }: PhotoInput) {
+  const ort = await import("onnxruntime-web/wasm");
+  ort.env.wasm.wasmPaths = WASM_URL;
+  ort.env.wasm.numThreads = 1;
+  const options: Ort.InferenceSession.SessionOptions = { executionProviders: ["wasm"] };
+  const [encoder, decoder] = await Promise.all([
+    ort.InferenceSession.create(`${MODEL_URL}/encoder.int8.onnx`, options),
+    ort.InferenceSession.create(`${MODEL_URL}/decoder.int8.onnx`, options),
+  ]);
+  const scale = INPUT / Math.max(width, height);
+  const w = Math.max(1, Math.round(width * scale));
+  const h = Math.max(1, Math.round(height * scale));
+  const n = INPUT * INPUT;
+  const input = new Float32Array(3 * n); // 채운 곳 밖은 0
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * INPUT + x;
+      const p = (y * w + x) * 4;
+      for (let ch = 0; ch < 3; ch++) input[ch * n + i] = (pixels[p + ch] - MEAN[ch]) / STD[ch];
+    }
+  }
+  const out = await encoder.run({ image: new ort.Tensor("float32", input, [1, 3, INPUT, INPUT]) });
+
+  await encoder.release();
+  return { ort, decoder, tensor: out.image_embeddings, scale, width, height };
+}
+
+type EncodedPhoto = Awaited<ReturnType<typeof encode>>;
+async function decode({ ort, decoder, tensor, scale, width, height }: EncodedPhoto, x: number, y: number) {
+  const out = await decoder.run({
+    image_embeddings: tensor,
+    point_coords: new ort.Tensor("float32", new Float32Array([x * scale, y * scale, 0, 0]), [1, 2, 2]), // 두 번째는 빈 자리 표시(-1)
+    point_labels: new ort.Tensor("float32", new Float32Array([1, -1]), [1, 2]),
+    mask_input: new ort.Tensor("float32", new Float32Array(256 * 256), [1, 1, 256, 256]),
+    has_mask_input: new ort.Tensor("float32", new Float32Array([0]), [1]),
+    orig_im_size: new ort.Tensor("float32", new Float32Array([height, width]), [2]),
+  }, ["masks"]);
+  const logits = out.masks.data as Float32Array; // [1, 4, H, W]. 0번은 한 장짜리 답이라 빼고 1~3번(여러 장 답)을 써요
+
+  const hw = width * height;
+  const masks: Float32Array[] = [];
+  for (let k = 1; k <= 3; k++) {
+    const prob = new Float32Array(hw);
+    for (let i = 0; i < hw; i++) prob[i] = 1 / (1 + Math.exp(-logits[k * hw + i]));
+    masks.push(prob);
+  }
+  return masks;
+}
+
+let photo: EncodedPhoto | undefined;
+self.onmessage = async ({ data }: MessageEvent<PhotoInput | { x: number; y: number }>) => {
+  try {
+    if ("pixels" in data) {
+      photo = await encode(data);
+      self.postMessage({ kind: "ready" });
+    } else if (photo) {
+      const masks = await decode(photo, data.x * photo.width, data.y * photo.height);
+      self.postMessage({ kind: "masks", masks }, { transfer: masks.map(m => m.buffer) });
+    }
+  } catch (error) {
+    self.postMessage({ kind: "error", message: String(error) });
+  }
+};
