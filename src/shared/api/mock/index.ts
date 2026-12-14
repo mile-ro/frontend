@@ -42,9 +42,6 @@ function ownerMap(mapId: string): MockMap | Reply {
 }
 const isMapReply = (v: MockMap | Reply): v is Reply => "status" in v;
 
-/** 첫 개봉 보상 종류(rewardKind) = 출발 시군구 코드로 정해요. 백엔드 #78 의 계산식과 같아요 */
-const landmarkKind = (code: string) => (Number(code) ^ (Number(code) >>> 4)) % 4;
-
 /** 장식 배치 값 검사 (backend#75). 잘못되면 null → 400 LANDMARK_LAYOUT_INVALID, 아무것도 저장하지 않아요 */
 function parseLayout(body: Body): MockLandmarkLayout | null {
   const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -266,23 +263,13 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     const map = store.maps.get(l.mapId);
     if (!map?.isOwner) return fail(403, "NOT_RECIPIENT", "받은 편지가 아닙니다.");
     if (mockNow() < Date.parse(OPENS_AT)) return fail(409, "NOT_YET_ARRIVED", "아직 도착하지 않았습니다.");
-    const firstOpen = !l.firstOpenedAt;
     l.firstOpenedAt ??= new Date(mockNow()).toISOString();
-    // backend#78: 처음 열 때만, 그 편지 출발 지역의 랜드마크 종류를 아직 안 받았으면 보상. 아니면 null
-    let rewardKind: number | null = null;
-    if (firstOpen && l.departureSigunguCode) {
-      const kind = landmarkKind(l.departureSigunguCode);
-      if (!store.rewardKinds.has(kind)) {
-        store.rewardKinds.add(kind);
-        rewardKind = kind;
-      }
-    }
     return ok({
       senderNickname: l.senderNickname, recipientName: map.name, envelopeDesign: l.envelopeDesign,
       envelopeDecoration: l.envelopeDecoration, envelopeImageUrl: l.envelopeImageKey ? mockImageUrl(l.envelopeImageKey) : null,
       content: l.content, hanmadi: null, photo: l.photo ? { url: mockImageUrl(l.photo.key), layout: l.photo.layout } : null,
       departureSigunguCode: l.departureSigunguCode, arrivalSigunguCode: map.ownerSigunguCode,
-      departedAt: l.departedAt, arrivedAt: OPENS_AT, rewardKind,
+      departedAt: l.departedAt, arrivedAt: OPENS_AT,
     });
   }],
 ];

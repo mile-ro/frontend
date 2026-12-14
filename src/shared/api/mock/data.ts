@@ -83,7 +83,6 @@ function initialState() {
       },
       grown: ["0", "1", "2"],
     }]] : []),
-    rewardKinds: new Set<number>(), // 이미 받은 랜드마크 보상 종류 (backend#78: 처음 연 편지의 종류, 종류마다 한 번)
     nextLetterId: 1001,
     manageToken: "mock-manage-token",
   };
