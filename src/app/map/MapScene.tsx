@@ -11,6 +11,7 @@ import { isInTransit, type MapPin, type MileMap } from "@/entities/christmas-map
 import { createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
 import { drawStoryCard } from "@/shared/lib/story-card";
 import { CaptureView } from "@/shared/ui";
+import { useBackToClose } from "@/shared/lib/back-to-close";
 import { api } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
@@ -39,12 +40,16 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   const mapId=mapData.milemapId;
   // 3D 섬은 출발 지역이 있어야 그릴 수 있어요. 봉인된 편지는 항상 있지만 타입이 null 을 허용해서 주인 지역으로 대신해요(순서는 그대로)
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
+  // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
+  const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,data.isOwner,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.letterId])]),[data]);
   const pinClick=useRef(onPinClick);
   useEffect(()=>{pinClick.current=onPinClick;}); // 3D 장면은 data 가 바뀔 때만 다시 만들어요. 콜백은 ref 로 최신 것을 불러요
   // 지도에 놓을 수 있는 지역 = 편지가 도착한 지역. 이동 중인 편지의 지역은 제외 (해금 수는 아래 cities 에서 따로 센다).
-  const regions=useMemo(()=>[...new Set(data.pins.filter(pin=>!isInTransit(pin)).map(pin=>pin.departureSigunguCode))],[data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
+  const regions=useMemo(()=>[...new Set(data.pins.filter(pin=>!isInTransit(pin)).map(pin=>pin.departureSigunguCode))],[sceneKey]);
   // 해금(열람)은 편지가 온 서로 다른 시 · 군 수로, 이동 중인 편지도 세요. 지도에 놓는 것은 도착한 지역(위 regions)에서만 해요
-  const cities=useMemo(()=>cityCount(data.pins.map(pin=>pin.departureSigunguCode)),[data]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
+  const cities=useMemo(()=>cityCount(data.pins.map(pin=>pin.departureSigunguCode)),[sceneKey]);
   const unlocked=(kind:number)=>isUnlocked(kind,cities);
   // 장식 배치는 주인만 서버에서 읽고 쓴다. 저장 중이거나 방금 바꾼 값은 edited에 두고, 나머지는 서버 응답을 그대로 쓴다.
   const layoutQuery=useQuery({queryKey:queryKeys.landmarks(mapId),enabled:!!mapId && data.isOwner,retry:false,
@@ -54,6 +59,8 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   const {placements,grown}=collection;
   const [inventoryOpen,setInventoryOpen]=useState(false);
   const [stage,setStage]=useState<"shelf"|"place"|"done">("shelf");
+  // 인앱 브라우저에서 뒤로 가기를 누르면 보관함만 닫고 지도에 남는다
+  useBackToClose(inventoryOpen,()=>{setInventoryOpen(false);setStage("shelf");});
   const [options,setOptions]=useState<{selectedSite:number|null;choices:number[];replaces:Record<number,number>}>({selectedSite:null,choices:[],replaces:{}});
   // 빈자리를 누르면 바로 놓는다. 다른 랜드마크가 있는 자리면 교체할지 먼저 묻는다.
   const [replaceAsk,setReplaceAsk]=useState<{site:number;kind:number;by:number;code:string}|null>(null); // by · code: 물은 때의 종류 · 지역. 달라지면 옛 질문은 보이지 않는다
@@ -103,7 +110,6 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   const spotLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(code:string|null)=>void>(()=>{});
-  const readable=!!onPinClick;
   const canvasRef=useRef<HTMLCanvasElement>(null);
   // 지도 한 장면을 PNG 주소로 바꾼다. 효과(useEffect)가 그리기 함수를 채운다.
   const snapshot=useRef<()=>string>(()=>"");
@@ -123,7 +129,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   async function makeCard(){
     setCardBusy(true);setCardError(false);
     try{
-      const blob=await drawStoryCard({eyebrow:data.name+" 마일맵",title:`편지 ${data.letterCount}통`,imageSrc:snapshot.current()},document.documentElement);
+      const blob=await drawStoryCard({eyebrow:data.name+" 마일섬",title:`편지 ${data.letterCount}통`,imageSrc:snapshot.current()},document.documentElement);
       if(cardGone.current)return; // 만드는 사이에 화면을 떠났으면 주소를 만들지 않는다
       cardUrl.current=URL.createObjectURL(blob);
       setCard(cardUrl.current);
@@ -465,17 +471,19 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
       if(o instanceof THREE.InstancedMesh)o.dispose();
       if(o instanceof THREE.Mesh || o instanceof THREE.Points || o instanceof THREE.Line){o.geometry.dispose();o.material.map?.dispose();o.material.dispose();}
     });sun.shadow.dispose();renderer.dispose();};
-  },[data,readable,glAttempt,tools]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
+  },[sceneKey,glAttempt,tools]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
   useEffect(()=>{
     // focusLetterId 가 없으면(친구 지도 등) 전체 보기. 편지 번호가 없는 핀(null)과 우연히 일치하지 않게 먼저 거른다
     focusCamera.current(focusLetterId===null?null:data.pins.find(pin=>pin.letterId===focusLetterId)?.departureSigunguCode??null);
-  },[data,focusLetterId,glAttempt]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
+  },[sceneKey,focusLetterId,glAttempt]);
   useEffect(()=>{
     const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>isUnlocked(Number(kind),cities) && regions.includes(p.code)));
     if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
     placeOnMap.current(shown,previewKind,grown.length,stage==="done",dropPoint);
-  },[data,regions,cities,placements,previewKind,destination,site,turn,grown,stage,dropPoint,glAttempt]);
+  },[sceneKey,regions,cities,placements,previewKind,destination,site,turn,grown,stage,dropPoint,glAttempt]);
   function selectItem(kind:number){
     const saved=placements[kind];
     setDropPoint(null);setDropHint("");setEditing(kind);
@@ -486,14 +494,22 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
     const i=(regions.indexOf(destination)+offset+regions.length)%regions.length;
     setDropPoint(null);setDropHint("");setDestination(regions[i]);setSite(null);setReplaceAsk(null);
   }
-  return <div className={styles.screen}><canvas key={glAttempt} className={styles.canvas} ref={canvasRef} aria-label="눈 산맥과 주인 트리가 있는 공중섬"/>
+  return <div className={styles.screen}><canvas key={glAttempt} className={styles.canvas} ref={canvasRef} role="img" aria-label={`${data.name}의 마일섬. 편지 ${data.letterCount}통`}/>
+    {/* 3D 는 화면을 눌러야만 지역 · 편지가 열려서, 키보드 · 스크린리더용 목록을 따로 둔다 (화면에는 안 보임) */}
+    <ul className={styles.srOnly} aria-label="편지가 도착한 지역">
+      {regions.map(code=><li key={code}>
+        <button type="button" onClick={()=>chooseRegion.current(code)}>{regionLabel(code)} 편지 {data.pins.filter(p=>!isInTransit(p)&&p.departureSigunguCode===code).length}통 보기</button>
+        {onPinClick && data.pins.filter(p=>!isInTransit(p)&&p.departureSigunguCode===code&&p.letterId!==null).map(p=>
+          <button key={p.letterId} type="button" onClick={()=>pinClick.current?.([p])}>{p.senderNickname} 님의 편지 열기</button>)}
+      </li>)}
+    </ul>
     <div ref={spotLayer} className={styles.spotLayer} />
     {glFailed && <div className={styles.glFailed} role="alert">
       <p>이 기기에서는 3D 지도를 그리지 못했어요</p>
       <button type="button" onClick={()=>{setGlFailed(false);setGlAttempt(n=>n+1);}}>다시 시도</button>
     </div>}
     {/* 인앱 브라우저는 파일 저장 · 공유가 막힐 수 있어서, 화면 가득 크게 띄워 캡처하게 한다 (다른 스토리 카드 화면과 같은 방식) */}
-    {card && <CaptureView src={card} alt="스토리에 올릴 마일맵 카드 1080×1920" hint="화면을 캡처해서 스토리에 올려 주세요" onClose={closeCard} />}
+    {card && <CaptureView src={card} alt="스토리에 올릴 마일섬 카드 1080×1920" hint="화면을 캡처해서 스토리에 올려 주세요" onClose={closeCard} />}
     {cardError && <small className={styles.cardError} role="status">카드를 만들지 못했어요. 스토리 카드 버튼을 다시 눌러 주세요.</small>}
     {tools && !glFailed && <div className={styles.tools}>
     {!inventoryOpen && card===null && <button type="button" className={styles.cardToggle} disabled={cardBusy} onClick={makeCard}>{cardBusy?"만드는 중":"스토리 카드"}</button>}
