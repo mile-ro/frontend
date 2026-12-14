@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { DecalGeometry } from "three/examples/jsm/geometries/DecalGeometry.js";
 
 /**
  * 3D 마일로 (B2 옷 고르기, #102). 도형만으로 만들어서 GLB 를 받지 않아요.
@@ -37,7 +38,7 @@ function kit(g: THREE.Group) {
 }
 type Kit = ReturnType<typeof kit>;
 
-function base({ add, ball, onHead }: Kit, look: Look) {
+function base({ add, ball, onHead }: Kit, look: Look, face: THREE.Texture | null) {
   // 몸통: 아래가 넓고 둥근 종
   const body: [number, number][] = [[0, 0], [0.36, 0], [0.44, 0.06], [0.47, 0.2], [0.45, 0.38], [0.38, 0.52], [0.24, 0.6], [0, 0.62]];
   add(new THREE.LatheGeometry(body.map(([x, y]) => new THREE.Vector2(x, y)), 48), look.body);
@@ -47,13 +48,30 @@ function base({ add, ball, onHead }: Kit, look: Look) {
     const ear = new THREE.ConeGeometry(0.19, 0.5, 32).translate(0, 0.25, 0);
     add(ear, SKIN, [s * 0.44, HEAD.y + 0.02, -0.04], [1, 1, 0.6], [0, -s * 0.15, -s * 0.95]);
     add(ear, 0xefb9a4, [s * 0.47, HEAD.y + 0.03, 0.02], [0.6, 0.78, 0.4], [0, -s * 0.15, -s * 0.95]); // 귀 안쪽
+    if (face) continue; // 사진 얼굴이면 눈 · 볼은 사진이 대신해요
     add(ball(0.055), clay(0x141110, 0.25), onHead(s * 0.18, HEAD.y - 0.02, -0.015), [1, 1.1, 0.7]); // 눈
     if (look.cheek) add(ball(0.08), clay(0xf3a69b, 0.9), onHead(s * 0.27, HEAD.y - 0.15, -0.045), [1, 0.7, 0.3]);
   }
-  add(ball(HR), SKIN, HEAD.toArray() as Vec, [1.04, 0.98, 0.95]);
+  const head = add(ball(HR), SKIN, HEAD.toArray() as Vec, [1.04, 0.98, 0.95]);
+  if (face) return photoFace(add, head, face);
   add(ball(0.085), look.nose ?? 0xf3c0a7, onHead(0, HEAD.y - 0.12, -0.02), [1, 0.95, 1.05]);
   // 앞머리: 이마 위로 두 갈래
   for (const [x, dy, rz] of [[-0.11, 0.21, -0.35], [0.12, 0.2, 0.4]]) add(ball(0.14), HAIR, onHead(x, HEAD.y + dy, -0.07), [1.2, 0.62, 0.55], [-0.45, 0, rz]);
+}
+
+/**
+ * 사진 얼굴 (#110): 머리 앞면에 정면에서 비춘 데칼(DecalGeometry)로 붙여요. 머리 곡면을 그대로 따라서 돌려 보면 얼굴이 머리와 같이 휘어요.
+ * 모자 테두리 · 후드 구멍 아래에 오게 조금 내려 두고, 밤 조명에 어두워지지 않게 사진 자체를 살짝 빛나게 해요
+ */
+const FACE_D = 0.7; // 얼굴 지름 (머리 지름 약 1.04)
+function photoFace(add: Kit["add"], head: THREE.Mesh, map: THREE.Texture) {
+  head.updateMatrixWorld(true); // 아직 부모가 없어서 그룹 기준 좌표예요
+  const geo = new DecalGeometry(head, new THREE.Vector3(0, HEAD.y - 0.05, HR * 0.8), new THREE.Euler(), new THREE.Vector3(FACE_D, FACE_D, 0.5));
+  const m = new THREE.MeshStandardMaterial({
+    map, transparent: true, roughness: 0.8, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.28,
+    depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4,
+  });
+  add(geo, m).castShadow = false;
 }
 
 /** 끝이 옆으로 휘는 산타 모자. stripes: 테두리 위 띠 색 */
@@ -145,9 +163,10 @@ const OUTFITS: Record<MiloOutfit, { look: Look; wear: (k: Kit) => void }> = {
   },
 };
 
-export function buildMilo(outfit: MiloOutfit): THREE.Group {
+/** face: 사진 얼굴 텍스처(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요 */
+export function buildMilo(outfit: MiloOutfit, face: THREE.Texture | null = null): THREE.Group {
   const g = new THREE.Group(), k = kit(g), o = OUTFITS[outfit];
-  base(k, o.look);
+  base(k, o.look, face);
   o.wear(k);
   return g;
 }

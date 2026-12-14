@@ -10,11 +10,14 @@ import styles from "./ObjectPickStep.module.css";
  * B2 편지를 맡길 마일로 고르기 (#102). 뒤에 깔린 3D 무대(MiloStage, app 에서 감싸요)의 눈섬을 보며 아래 글자 칸으로 옷을 골라요:
  * 마일로(기본) · 산타 · 눈사람 · 루돌프 · 붕어빵. 고를 때마다 마일로가 섬 위로 다시 떨어지며 나타나요.
  * 여기서 고른 옷의 편지지가 편지 쓰기(B5)에 자동으로 나와요.
+ * 「내 사진으로 만들기」: 사진을 고르면 마일로 얼굴에 넣어요(#110, 시험). 넣은 뒤에는 「원래 얼굴」로 뺄 수 있어요.
  * 화면만 그려요. 저장 · 다음 단계는 app/c/[mapId]/write 에서 조합해요.
  */
-export function ObjectPickStep({ selected, onSelect, onBack, onDone, saving, toast }: {
+export function ObjectPickStep({ selected, onSelect, hasFace, onRemoveFace, onBack, onDone, saving, toast }: {
   selected: EnvelopeChoice;
   onSelect: (selection: EnvelopeChoice | File) => void;
+  hasFace: boolean;
+  onRemoveFace: () => void;
   onBack: () => void;
   onDone: () => void;
   saving: boolean;
@@ -43,19 +46,22 @@ export function ObjectPickStep({ selected, onSelect, onBack, onDone, saving, toa
               </button>
             ))}
           </div>
-          <label className={styles.photo}>
-            <input
-              type="file"
-              accept={STICKER_ACCEPT}
-              disabled={saving}
-              onChange={(event) => {
-                const file = event.currentTarget.files?.[0];
-                event.currentTarget.value = "";
-                if (file) onSelect(file);
-              }}
-            />
-            내 사진으로 만들기
-          </label>
+          <div className={styles.photoRow}>
+            <label className={styles.photo}>
+              <input
+                type="file"
+                accept={STICKER_ACCEPT}
+                disabled={saving}
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = "";
+                  if (file) onSelect(file);
+                }}
+              />
+              {hasFace ? "다른 사진으로 바꾸기" : "내 사진으로 만들기"}
+            </label>
+            {hasFace && <button type="button" className={styles.photo} onClick={onRemoveFace}>원래 얼굴</button>}
+          </div>
           <Button onClick={onDone} aria-busy={saving || undefined}>{`${milo.label} 요정에게 보내기`}</Button>
         </>
       }
