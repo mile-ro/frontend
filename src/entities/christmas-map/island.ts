@@ -14,6 +14,10 @@ import coast from "./korea-coast.json";
 
 /** 지역 안 칸 번호의 상한(백엔드 landmarks 가 받는 site 는 0~999) */
 const MAX_SITE_ID=1000;
+/** 지역을 눌러 펼칠 때 그리는 편지 오브제 수의 상한. 넘으면 나선이 이웃 지역 · 바다로 번진다 */
+const MAX_EXPANDED=24;
+/** 기찻길이 지나지 않는 외딴 섬: 제주(시 · 도 코드 50) · 울릉군 */
+const isRemoteIsland=(code:string)=>code.startsWith("50")||code==="47940";
 
 function point(code: string) {
   const district = districts.find(d => d.code === code);
@@ -85,6 +89,60 @@ function model(kind: "tree" | "gift" | "mail") {
 
 export type LandmarkPlacement = {code:string;site:number|null;turn:number};
 
+/** 시군구 중심(평면 좌표). 다각형이 없거나 어디에도 안 들면 가장 가까운 중심으로 정한다 */
+const centers=districts.map(d=>({
+  code:d.code,x:d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48,
+  z:d.name==="울릉군"?-2.45:(36-d.latitude)*1.84
+}));
+type Shape={polys:number[][][][];minX:number;maxX:number;minZ:number;maxZ:number};
+// 시군구 다각형(평면 좌표). 배열 순서가 아니라 코드로 짝짓는다: sync:sigungu 로 목록 순서가 바뀌어도 엉뚱한 지역에 붙지 않는다.
+// 코드가 없는 지역은 null(다각형 없음)이라 중심점 거리로 정한다.
+const polygonByCode=new Map(polygonsDev.map(d=>[d.code,d]));
+const shapes:(Shape|null)[]=districts.map(d=>{
+  const pts=(polygonByCode.get(d.code)?.polys??[]).flatMap(poly=>poly.flat());
+  if(!pts.length)return null;
+  const xs=pts.map(p=>p[0]), zs=pts.map(p=>p[1]);
+  return {polys:polygonByCode.get(d.code)!.polys,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
+});
+if(process.env.NODE_ENV!=="production"){
+  const known=new Set(districts.map(d=>d.code));
+  const missing=polygonsDev.filter(d=>!known.has(d.code)).map(d=>d.code);
+  if(missing.length)console.warn("sigungu-polys.json 에 있고 sigungu.json 에 없는 코드:",missing);
+}
+function insideShape(s:Shape,x:number,z:number){
+  if(x<s.minX||x>s.maxX||z<s.minZ||z>s.maxZ)return false;
+  let inside=false;
+  for(const poly of s.polys)for(const ring of poly){
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [xi,zi]=ring[i],[xj,zj]=ring[j];
+      if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;
+    }
+  }
+  return inside;
+}
+function districtAt(x:number,z:number){
+  for(let i=0;i<shapes.length;i++){
+    const s=shapes[i];
+    if(s && insideShape(s,x,z))return i;
+  }
+  let best=0, distance=Infinity;
+  centers.forEach((c,i)=>{
+    const d=(c.x-x)**2+(c.z-z)**2;
+    if(d<distance){distance=d;best=i;}
+  });
+  return best;
+}
+const MASK_W=256, MASK_H=384;
+/** 구역 번호 판. 편지와 상관없이 늘 같아서 한 번만 만든다(픽셀 98,304개 × 시군구 검사라 모바일에서 수 초가 걸린다) */
+let districtGrid:Uint16Array|null=null;
+function districtIdGrid(){
+  if(districtGrid)return districtGrid;
+  const grid=new Uint16Array(MASK_W*MASK_H);
+  for(let row=0;row<MASK_H;row++)for(let col=0;col<MASK_W;col++)
+    grid[row*MASK_W+col]=districtAt(-4+(col+.5)*8/MASK_W,-6+(row+.5)*12/MASK_H);
+  return districtGrid=grid;
+}
+
 /** glowUnopened: 안 연 편지를 빛내기. 주인에게만 켠다 (백엔드가 친구에게는 openedAt 을 가려서, 읽은 편지도 안 읽은 것처럼 보이기 때문) */
 export function createIsland(ownerCode:string, pins:{departureSigunguCode:string;envelopeDesign?:string|null;departedAt?:string|null;arrivedAt?:string|null;openedAt?:string|null}[], glowUnopened=true) {
   const group=new T.Group();
@@ -92,40 +150,6 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   const owner=anchors.get(ownerCode);
   const codes=new Set(pins.filter(p=>!isInTransit(p)).map(p=>p.departureSigunguCode));
   const clearings=[...new Set([ownerCode,...codes])].map(point).filter(p=>p!==undefined);
-  const centers=districts.map(d=>({
-    code:d.code,x:d.name==="울릉군"?2.73:(d.longitude-127.65)*1.48,
-    z:d.name==="울릉군"?-2.45:(36-d.latitude)*1.84
-  }));
-  // 시군구 다각형(평면 좌표)을 먼저 보고, 없으면 중심점 거리(기존 방식)로 정한다.
-  const shapes=polygonsDev.map(d=>{
-    const pts=d.polys.flatMap(poly=>poly.flat());
-    if(!pts.length)return null;
-    const xs=pts.map(p=>p[0]), zs=pts.map(p=>p[1]);
-    return {polys:d.polys,minX:Math.min(...xs),maxX:Math.max(...xs),minZ:Math.min(...zs),maxZ:Math.max(...zs)};
-  });
-  function insideShape(s:{polys:number[][][][];minX:number;maxX:number;minZ:number;maxZ:number},x:number,z:number){
-    if(x<s.minX||x>s.maxX||z<s.minZ||z>s.maxZ)return false;
-    let inside=false;
-    for(const poly of s.polys)for(const ring of poly){
-      for(let i=0,j=ring.length-1;i<ring.length;j=i++){
-        const [xi,zi]=ring[i],[xj,zj]=ring[j];
-        if((zi>z)!==(zj>z) && x<(xj-xi)*(z-zi)/(zj-zi)+xi)inside=!inside;
-      }
-    }
-    return inside;
-  }
-  function districtAt(x:number,z:number){
-    for(let i=0;i<shapes.length;i++){
-      const s=shapes[i];
-      if(s && insideShape(s,x,z))return i;
-    }
-    let best=0, distance=Infinity;
-    centers.forEach((c,i)=>{
-      const d=(c.x-x)**2+(c.z-z)**2;
-      if(d<distance){distance=d;best=i;}
-    });
-    return best;
-  }
   function relief(x:number,z:number){
     const distance=clearings.reduce((min,p)=>Math.min(min,Math.hypot(x-p.x,z-p.z)),Infinity);
     const mask=T.MathUtils.smoothstep(distance,.42,.88);
@@ -199,7 +223,8 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     vertexColors:true,map:texture,bumpMap:texture,bumpScale:.024,roughness:.9,side:T.DoubleSide
   }));
   // A shared region mask resolves dense city districts even inside one terrain triangle.
-  const width=256,height=384, maskBytes=new Uint8Array(width*height*4);
+  const width=MASK_W,height=MASK_H, maskBytes=new Uint8Array(width*height*4);
+  const grid=districtIdGrid();
   // Store land coverage alongside the district ID so coastal selections have a closed outline.
   const coastline=document.createElement("canvas");
   coastline.width=width;coastline.height=height;
@@ -215,7 +240,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
   }
   const coastPixels=coverage.getImageData(0,0,width,height).data;
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
-    const index=districtAt(-4+(col+.5)*8/width,-6+(row+.5)*12/height);
+    const index=grid[row*width+col];
     const offset=(row*width+col)*4;
     maskBytes[offset]=index%256;maskBytes[offset+1]=Math.floor(index/256);
     maskBytes[offset+2]=codes.has(centers[index].code)||centers[index].code===ownerCode?0:255;
@@ -418,7 +443,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
         : free.find(c=>c.id===site)??free[0];
       // 작은 구는 편지 · 트리가 자리를 다 차지해 후보가 없을 수 있다. 이미 저장된 배치가 사라지지 않게, 작게 줄여 지역 중심에 둔다.
       const squeezed=!chosen && !isPreview ? {id:site??0,position:new T.Vector3(anchor.x,relief(anchor.x,anchor.z).y,anchor.z),replaces:null} : null;
-      if(squeezed)landmark.scale.setScalar(.4);
+      if(squeezed)landmark.scale.setScalar(.4); // 줄인 크기로 다시 잰 풋프린트를 아래에서 쓴다
       const place=chosen??squeezed;
       if(!place){landmark.geometry.dispose();landmark.material.dispose();continue;}
       if(isPreview){
@@ -429,7 +454,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
       }
       landmark.position.copy(place.position);landmark.userData.landmark=code;
       scenery.add(landmark);
-      placedFootprints.push({kind:Number(kind),fp:footprint(bounds.clone().translate(place.position))});
+      placedFootprints.push({kind:Number(kind),fp:footprint(squeezed?new T.Box3().setFromObject(landmark):bounds.clone().translate(place.position))});
     }
     return {target,selectedSite,spots};
   }
@@ -453,6 +478,7 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     let order=0;
     pins.forEach((pin,index)=>{
       if(isInTransit(pin) || pin.departureSigunguCode!==code)return;
+      if(order>=MAX_EXPANDED)return; // 한 지역에 편지가 아주 많아도 펼치는 오브제는 상한까지만(나머지는 모아 둔 표시에 포함)
       const at=spread(pin.departureSigunguCode,order++)!;
       const kind=pin.envelopeDesign==="TREE"?"tree":pin.envelopeDesign==="GIFT"?"gift":"mail";
       const object=model(kind);
@@ -488,9 +514,9 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     }
   }
   // 이동 중(출발했고 아직 도착 전)인 편지마다 객차 한 칸
-  const inTransit=pins.filter(pin=>pin.departedAt && !pin.arrivedAt).length;
+  const inTransit=pins.filter(isInTransit).length;
   // 기찻길은 편지가 출발한 지역 + 내 지역을 지나가요. 제주 · 울릉은 육지와 떨어져 있어 레일이 바다 위로 가므로 뺀다
-  const stops=[...anchors].filter(([code,at])=>at && !code.startsWith("50") && code!=="47940").map(([,at])=>at!);
+  const stops=[...anchors].filter(([code,at])=>at && !isRemoteIsland(code)).map(([,at])=>at!);
   const railway=postRailway((x,z)=>relief(x,z).y,inTransit,autoRail(stops));
   group.add(railway.group);
   function animate(seconds:number){
