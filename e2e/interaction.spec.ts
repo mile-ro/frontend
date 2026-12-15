@@ -97,7 +97,18 @@ test.describe("17. 사진 업로드 403", () => {
   });
 });
 
-test.describe("18. 누끼 지연 · 실패", () => {
+test("18-0. 「내 사진으로 만들기」 → 얼굴 맞추기 → 마일로 얼굴 (#110 시험)", async ({ page }) => {
+  await openObjectStep(page);
+  await page.locator("label input[type=file]").setInputFiles(PNG);
+  await expect(page.getByRole("heading", { name: /얼굴을 타원에/ })).toBeVisible();
+  await page.getByRole("button", { name: "이 얼굴로 할게요" }).click();
+  await expect(page.getByRole("button", { name: "원래 얼굴" })).toBeVisible();
+  await page.getByRole("button", { name: "원래 얼굴" }).click();
+  await expect(page.getByLabel("내 사진으로 만들기")).toBeAttached();
+});
+
+// #110 시험: 「내 사진으로 만들기」가 얼굴 넣기로 바뀌어 사진 스티커(누끼) 흐름은 입구가 없어요. 얼굴을 채택하지 않으면 skip 을 되돌려요
+test.describe.skip("18. 누끼 지연 · 실패", () => {
   /** 오브제 단계에서 「사진」 고르고 주인공 누르기. 누끼 엔진(jsdelivr wasm)을 route 로 조절해요 */
   const pickPhoto = async (page: Page, expectMaking = true) => {
     await openObjectStep(page);

@@ -21,8 +21,10 @@ import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
 import { NoSubjectError, preparePhoto, stickerFromCutout, stickerFromMask, StickerTimeoutError, within, type PreparedPhoto } from "@/features/map-letter/lib/make-sticker";
+import { drawFace, loadFacePhoto, type FaceCrop, type FacePhoto } from "@/features/map-letter/lib/face-photo";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
 import { createSegmenter, SegmenterLoadError } from "@/features/map-letter/lib/sam-segmenter";
+import { FaceStep } from "@/features/map-letter/ui/FaceStep";
 import { LetterComposeStep } from "@/features/map-letter/ui/LetterComposeStep";
 import { LetterLocationStep } from "@/features/map-letter/ui/LetterLocationStep";
 import { LetterPhoto } from "@/features/map-letter/ui/LetterPhoto";
@@ -39,9 +41,9 @@ import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
 
-type Step = "nickname" | "object" | "sticker" | "location" | "compose" | "seal" | "sent";
+type Step = "nickname" | "object" | "face" | "sticker" | "location" | "compose" | "seal" | "sent";
 /** 단계마다 3D 무대 카메라 (features/map-letter/lib/milo-stage.ts) */
-const SHOT: Record<Exclude<Step, "sent">, StageShot> = { object: "pick", sticker: "pick", nickname: "name", location: "place", compose: "write", seal: "seal" };
+const SHOT: Record<Exclude<Step, "sent">, StageShot> = { object: "pick", face: "face", sticker: "pick", nickname: "name", location: "place", compose: "write", seal: "seal" };
 const SENT_PAUSE_MS = 500; // 마일로가 봉투를 받고 뛴 뒤 전송 완료로 넘어가기 전 잠깐
 
 /**
@@ -253,10 +255,31 @@ export function WriteFlow() {
       });
     }).catch(stickerFailed(run));
   };
-  // 옷은 바로 선택하고 사진은 완성된 스티커를 저장한 뒤에 PHOTO로 확정해요.
+  // 「내 사진으로 만들기」 = 마일로 얼굴에 내 사진 (#110, 시험). 사진은 이 브라우저 메모리에만 있고 서버에 올리지 않아요.
+  // 그래서 새로고침하면 사라지고, 친구 지도 · 편지에는 아직 원래 마일로로 보여요(저장하려면 API 가 필요해요)
+  const [face, setFace] = useState<FacePhoto | null>(null);
+  const [faceVersion, setFaceVersion] = useState(0);
+  const faceBefore = useRef<FacePhoto | null>(null); // 얼굴 맞추기를 취소하면 돌아갈 얼굴
+  const startFace = (file: File) => {
+    loadFacePhoto(file).then((f) => {
+      if (!alive.current) return;
+      if (step !== "face") faceBefore.current = face;
+      setFace(f);
+      setFaceVersion((v) => v + 1);
+      go("face", step === "face");
+    }, () => show("이 사진은 열 수 없어요. 다른 사진을 골라 주세요"));
+  };
+  const cropFace = (crop: FaceCrop) => {
+    if (!face) return;
+    const next = { ...face, crop };
+    drawFace(next);
+    setFace(next);
+    setFaceVersion((v) => v + 1);
+  };
+  // 옷은 바로 선택해요. 사진은 얼굴 맞추기로 가요(사진 스티커 StickerStep 은 #102 부터 입구 없이 남아 있어요)
   const setPicked = (selection: EnvelopeChoice | File) => {
     if (typeof selection === "string") setPickedCode(selection);
-    else startSticker(selection);
+    else startFace(selection);
   };
 
   // 후보 순서와 무관하게 다듬은 뒤 남은 면적이 가장 큰 스티커를 먼저 보여 줘요.
@@ -315,7 +338,7 @@ export function WriteFlow() {
     const here = window.history.state;
     const saved: Step | undefined = here?.writeStep;
     if (saved && saved !== "object" && saved !== "sent") { // sent 는 봉인된 초안이 알아서 C04 로 열어요
-      const restored: Step = saved === "sticker" ? "object" : saved;
+      const restored: Step = saved === "sticker" || saved === "face" ? "object" : saved;
       if (restored !== saved) window.history.replaceState({ ...here, writeStep: restored }, "");
       setStep(restored); // eslint-disable-line react-hooks/set-state-in-effect -- 처음 한 번, 저장된 단계 복원
     }
@@ -363,7 +386,7 @@ export function WriteFlow() {
   // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
   const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
   const onStage = (screen: ReactNode) => (
-    <MiloStage outfit={milo.outfit} image={milo.image} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
+    <MiloStage outfit={milo.outfit} image={milo.image} faceAt={milo.faceAt} face={face} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
@@ -446,6 +469,20 @@ export function WriteFlow() {
           go("sent", true); // C04. replace 라서 뒤로 가도 전달 · 위치 단계로 돌아오지 않아요
         }, SENT_PAUSE_MS)}
         sealing={seal.isPending || flying}
+        toast={toast}
+      />,
+    );
+  }
+
+  if (step === "face" && face) {
+    return onStage(
+      <FaceStep
+        face={face}
+        version={faceVersion}
+        onCrop={cropFace}
+        onRepick={startFace}
+        onDone={() => { faceBefore.current = null; stepBack(); }}
+        onBack={() => { setFace(faceBefore.current); setFaceVersion((v) => v + 1); faceBefore.current = null; stepBack(); }}
         toast={toast}
       />,
     );
@@ -614,6 +651,8 @@ export function WriteFlow() {
       <ObjectPickStep
         selected={pickChoice}
         onSelect={setPicked}
+        hasFace={Boolean(face)}
+        onRemoveFace={() => { setFace(null); setFaceVersion((v) => v + 1); }}
         onBack={leave}
         onDone={() => {
           if (saveObject.isPending) return;

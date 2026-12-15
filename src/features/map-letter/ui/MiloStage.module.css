@@ -6,9 +6,17 @@
 .root { position: relative; isolation: isolate; min-height: 100dvh; --anchor-x: 50%; --anchor-y: 26dvh; }
 .root[data-shot="place"] { --anchor-y: 19dvh; }
 .root > :not(.stage) { position: relative; z-index: 1; }
+/* 한 화면짜리 단계: 화면 높이에 딱 맞추고 스크롤 몸짓을 받지 않아요(버튼 · 이름표 입력 · 마일로 끌기는 그대로) */
+/* 고르기(B2): 화면(main)이 3D 무대를 덮고 있어서, main 자체도 터치를 통과시켜야 빈 자리를 끌어 마일로를 돌릴 수 있어요. 다른 단계는 빈 자리를 밀면 페이지가 스크롤돼요 */
+.root[data-shot="pick"] :global(main[data-theme="stage"]) { pointer-events: none; }
+.root[data-locked] { height: 100dvh; min-height: 0; overflow: hidden; touch-action: none; }
 
+/*
+ * 높이는 가장 큰 화면 높이(lvh)로 고정해요. bottom: 0 이면 스크롤할 때 주소창이 접혔다 펴질 때마다 캔버스 크기가 바뀌고,
+ * 크기를 바꾸면 캔버스가 한 번 지워져서 편지지를 스크롤할 때 마일로가 깜빡였어요
+ */
 .stage {
-  position: fixed; top: 0; bottom: 0; left: 50%; z-index: 0; width: min(100vw, var(--app-max-width)); transform: translateX(-50%);
+  position: fixed; top: 0; height: 100vh; height: 100lvh; left: 50%; z-index: 0; width: min(100vw, var(--app-max-width)); transform: translateX(-50%);
   background: var(--sky-gradient);
 }
 .canvas {
@@ -24,7 +32,13 @@
   transition: top 600ms cubic-bezier(0.2, 0.8, 0.2, 1), width 600ms, height 600ms;
 }
 .fallback img { width: 100%; height: 100%; object-fit: contain; }
+/* 사진 얼굴(#110): 2D 그림의 얼굴 자리(그림 기준 비율)에 타원으로 얹어요. 높이는 캔버스 비율대로 */
+.face {
+  position: absolute; left: calc(var(--face-x) * 100%); top: calc(var(--face-y) * 100%);
+  width: calc(var(--face-d) * 100%); height: auto; transform: translate(-50%, -50%);
+}
 .root[data-shot="name"] .fallback, .root[data-shot="seal"] .fallback { top: calc(26dvh + 120px); width: 190px; height: 190px; }
+.root[data-shot="face"] .fallback { top: 37dvh; width: 240px; height: 240px; }
 .root[data-shot="place"] .fallback { top: calc(19dvh + 76px); width: 120px; height: 120px; }
 .root[data-shot="write"] .fallback { top: 96px; width: 120px; height: 120px; }
 @media (prefers-reduced-motion: reduce) { .fallback { transition: none; } }

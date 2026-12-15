@@ -3,16 +3,19 @@
  * 카드는 본문 남은 높이 안에서만 커지고(ScreenLayout fit), 넘치면 목록만 스크롤해요. 핀 이름표(.tag, z 2)보다 위(z 3)
  */
 .panel {
-  position: relative; z-index: 3; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  position: relative; z-index: 3; display: flex; flex-direction: column; min-height: 0; /* 넘치지 않아요(목록만 스크롤). 밖에 붙는 「현재 위치」가 잘리지 않게 overflow 는 두지 않아요 */
   margin-top: max(200px, 36dvh); /* 812 에서 약 290 */ padding: 16px 16px 6px; border-radius: var(--r-card);
   background: var(--glass-strong); backdrop-filter: var(--glass-strong-blur); box-shadow: var(--shadow-glass-strong);
   color: var(--text);
 }
 
 
-/* 키보드가 올라와 있는 동안: 카드를 제목 밑으로 (「다음」 · 핀 이름표는 숨겨요) */
-.panel[data-keyboard] { margin-top: 8px; margin-bottom: 8px; }
-.tag[data-hidden] { visibility: hidden; }
+/* 키보드가 올라와 있는 동안: 제목과 「현재 위치」 밑(위 끝 + 190)부터 키보드 바로 위(아래 끝)까지. 카드만 옮기고 뒤 화면은 그대로예요 */
+.panel[data-keyboard] {
+  position: fixed; left: 50%; width: calc(min(100vw, var(--app-max-width)) - 2 * var(--gutter)); margin: 0;
+  top: calc(var(--dock-top) + env(safe-area-inset-top) + 190px); bottom: auto; max-height: calc(var(--dock-bottom) - var(--dock-top) - env(safe-area-inset-top) - 190px - 8px);
+  transform: translateX(-50%); /* 결과가 적으면 내용만큼만: 아래로 마일로 · 이름표가 보여요 */
+}
 
 /* 핀 위 이름표 (자리: MiloStage --anchor-x/y = 핀 꼭대기) */
 .tag {

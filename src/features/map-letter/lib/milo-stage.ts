@@ -1,21 +1,24 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { MILO_HEIGHT, buildMilo, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
+import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 
 /**
  * 편지 쓰기 3D 무대 (#102 → #106): 밤하늘에 떠 있는 눈섬 위 마일로. 편지 쓰기 내내 이 무대 하나를 유지하고 카메라 · 연출만 바꿔요.
  * - pick(오브제 담기): 섬 둘레를 천천히 돌고, 끌어 돌리기 · 두 손가락 당기기
  * - name(닉네임) · seal(전달): 마일로에게 다가가 머리 위 이름표 자리(--anchor-x/y)를 알려요
  * - place(위치): 머리 위에 3D 위치 핀. 검색 · 현재 위치 · 지역 고르기에 맞춰 반응해요(PinMood · dropPin)
+ * - face(사진 얼굴 맞추기, #110): 얼굴에 바짝 다가가요
  * - write(편지 쓰기): 마일로가 화면 위에서 편지지 너머로 내다봐요
  * - seal: 앞에 3D 봉투. 꾹 누르면 차오르고(charge), 보내면 마일로에게 날아가 안기고 마일로가 폴짝 뛰어요(send)
  * 모션 줄이기면 돌기 · 카메라 이동 · 튀기 · 눈 없이 바로 보여요. WebGL 을 못 쓰면 null(화면은 2D 그림)
  * three 는 이 파일을 import() 할 때만 받아요(첫 화면 번들에 안 들어가요)
  */
-export type StageShot = "pick" | "name" | "place" | "write" | "seal";
+export type StageShot = "pick" | "name" | "face" | "place" | "write" | "seal";
 export type PinMood = "idle" | "search" | "locating" | "set";
 export type MiloStage = {
   setOutfit: (o: MiloOutfit) => void;
+  /** 사진 얼굴(#110)과 사진에서 뽑은 피부색. 같은 캔버스를 다시 넘기면 텍스처 · 피부색만 바꿔요(끌어 옮기는 동안). null = 원래 얼굴 */
+  setFace: (face: { canvas: HTMLCanvasElement; skin: number } | null) => void;
   setShot: (s: StageShot) => void;
   setPin: (m: PinMood | null) => void; // null = 핀 숨김
   dropPin: () => void; // 지역을 골랐을 때: 핀이 떨어져 꽂히고 마일로가 폴짝
@@ -32,6 +35,7 @@ const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const SHOTS: Record<StageShot, Shot> = {
   pick: { target: v3(0, -0.2, 0), dist: 15.7, elev: 0.3, lift: 0, anchor: null },
   name: { target: v3(0, 1, 0), dist: 12, elev: 0.14, lift: 0, anchor: "head" },
+  face: { target: v3(0, 1.05, 0), dist: 9.6, elev: 0.08, lift: -0.1, anchor: null }, // 얼굴 맞추기(#110): 얼굴을 크게, 아래 사진 칸 위로
   place: { target: v3(0, 1.75, 0), dist: 18.7, elev: 0.2, lift: -0.095, anchor: "pin" },
   write: { target: v3(0, 0.98, 0), dist: 15, elev: 0.06, lift: -0.34, anchor: null },
   seal: { target: v3(0, 1, 0), dist: 12, elev: 0.14, lift: 0, anchor: "head" },
@@ -166,13 +170,19 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
   let milo: THREE.Group | null = null;
   let headTop = HEIGHT; // 모자 · 뿔 끝 높이 (이름표 · 핀 자리)
   let spawnT = -1;
-  const setOutfit = (o: MiloOutfit) => {
+  let outfit: MiloOutfit | null = null, face: THREE.CanvasTexture | null = null, skin = 0;
+  const dress = () => {
+    if (!outfit) return;
     if (milo) { holder.remove(milo); disposeMilo(milo); }
-    milo = buildMilo(o);
+    milo = buildMilo(outfit, face && { map: face, skin });
     milo.scale.setScalar(HEIGHT / MILO_HEIGHT);
     milo.updateMatrixWorld(true);
     headTop = new THREE.Box3().setFromObject(milo).max.y;
     holder.add(milo);
+  };
+  const setOutfit = (o: MiloOutfit) => {
+    outfit = o;
+    dress();
     if (reducedMotion) { glowMat.opacity = 0.35; return; }
     spawnT = 0; holder.scale.setScalar(0.001); glowMat.opacity = 0;
   };
@@ -443,8 +453,23 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
     if (first) { first = false; onReady(); }
   });
 
+  const setFace = (f: { canvas: HTMLCanvasElement; skin: number } | null) => {
+    if (f) skin = f.skin;
+    if (f && face?.image === f.canvas) {
+      face.needsUpdate = true;
+      if (milo) tintSkin(milo, skin);
+      return;
+    }
+    face?.dispose();
+    face = f ? new THREE.CanvasTexture(f.canvas) : null;
+    if (face) { face.colorSpace = THREE.SRGBColorSpace; face.anisotropy = 4; }
+    dress(); // 얼굴을 붙이거나 뗄 때만 다시 만들어요. 떨어지는 등장 없이 바로 바뀌어요
+    hop(true);
+  };
+
   return {
     setOutfit,
+    setFace,
     setShot,
     setPin,
     dropPin,
@@ -469,6 +494,7 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
       controls.dispose();
       flyDone?.();
       if (milo) disposeMilo(milo);
+      face?.dispose();
       disposeMilo(island); disposeMilo(pin); disposeMilo(envelope);
       sparks.children.forEach((s) => ((s as THREE.Mesh).material as THREE.Material).dispose());
       sparkGeo.dispose(); ringGeo.dispose(); flakes.dispose(); flakeMat.dispose();

@@ -73,3 +73,7 @@
 .cta { animation: screen-fade 420ms ease-out 160ms backwards; }
 @keyframes screen-fade { from { opacity: 0; } }
 @keyframes screen-rise { from { opacity: 0; transform: translateY(12px); } }
+
+/* 편지 쓰기 무대 화면: hidden 이면 화면이 스크롤 기준이 돼서 sticky 「다음」이 길어진 화면 끝에 머물러요. clip 은 넘침만 자르고 기준을 만들지 않아
+   위치 고르기처럼 긴 화면에서도 「다음」이 늘 화면 아래에 붙어 있어요 */
+.screen[data-theme="stage"] { overflow: clip; }

@@ -1,7 +1,15 @@
 /* Figma v3.3 A07 (3293:49483): 검색 54 → 12 → 칩 34 → 20 → 지역 카드 */
 .picker { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; }
 .picker > :first-child { align-self: stretch; }
+.picker > :not(.listBox) { flex-shrink: 0; } /* 높이가 모자라면 목록만 줄고 스크롤해요 */
 .chip { margin-top: 12px; }
 /* 높이가 정해진 곳(편지 쓰기 B4)에서는 목록만 스크롤해요. 높이 제한이 없으면 그대로 다 보여요 */
-.list { align-self: stretch; margin-top: 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.listBox { position: relative; display: flex; flex-direction: column; align-self: stretch; margin-top: 20px; min-height: 0; }
+.list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.list::-webkit-scrollbar { display: none; } /* 기본 막대 대신 .bar (iOS 는 기본 막대가 굴릴 때만 잠깐 보여요) */
+/* 아래에 더 있으면 끝을 흐려서 다음 줄이 이어진다는 걸 보여요 */
+.listBox[data-more] .list { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); }
+.bar { position: absolute; top: 6px; right: 3px; width: 4px; border-radius: 2px; background: var(--text-faint); opacity: 0.7; pointer-events: none; }
+/* 「현재 위치」를 카드 밖 왼쪽 위에 */
+.picker[data-chip-out] .chip { position: absolute; left: 0; bottom: calc(100% + 8px); margin: 0; }
 .empty { margin-top: 20px; font-size: 14px; line-height: 21px; color: var(--text-sub); }
