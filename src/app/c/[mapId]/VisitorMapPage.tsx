@@ -13,7 +13,7 @@ import { isApiError } from "@/shared/api/http";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
-const MapScene = dynamic(() => import("@/app/map/MapScene").then((m) => m.MapScene), { ssr: false });
+const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").then((m) => m.MapScene), { ssr: false });
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.

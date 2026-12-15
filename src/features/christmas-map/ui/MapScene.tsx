@@ -15,7 +15,7 @@ import { useBackToClose } from "@/shared/lib/back-to-close";
 import { api, isApiError } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
-import styles from "@/features/christmas-map/MapScene.module.css";
+import styles from "./MapScene.module.css";
 
 const districtCode=z.string().regex(/^\d{5}$/);
 const kindKey=z.string().regex(/^[0-3]$/);
