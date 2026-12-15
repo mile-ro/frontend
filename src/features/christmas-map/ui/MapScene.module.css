@@ -4,7 +4,7 @@
 .regionLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .regionLabels span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border-radius:12px;padding:3px 8px;color:#fff9e9;background:#123b2bdd;font-size:11px}
 .landmarkBack{position:absolute;z-index:2;left:50%;transform:translateX(-50%);white-space:nowrap;padding:10px 16px;border:1px solid #ffffff35;border-radius:22px;background:#193e32ed;color:#fff9e9}
-.landmarkBack{top:18%;bottom:auto}
+.landmarkBack{top:auto;bottom:calc(max(28px,env(safe-area-inset-bottom)) + 64px)} /* 위쪽은 헤더(이름 · 편지 수 · 오픈까지 시계)가 차지해서, 아래 버튼 줄(보관함 · 스토리 카드) 바로 위에 둔다 */
 .inventoryToggle{position:absolute;z-index:2;bottom:max(28px,env(safe-area-inset-bottom));left:16px;border:1px solid #d5cc9d60;border-radius:28px;padding:14px 18px;background:#193d30ed;color:#fff6e3;font-weight:650}
 .buildHud,.tray,.toast{position:absolute;z-index:3}
 .buildHud{inset:max(18px,env(safe-area-inset-top)) 16px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
