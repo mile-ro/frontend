@@ -11,6 +11,6 @@
 .photo img { display: block; }
 
 /* 여는 중 · 못 열었을 때 (편지지 안) */
-/* 글자는 letterText.letter(도스이야기). 본문 자리(112)만큼 높이를 둬서 열린 뒤에 편지지가 덜 출렁여요 */
+/* 글자는 letterText.letter(갈무리). 본문 자리(112)만큼 높이를 둬서 열린 뒤에 편지지가 덜 출렁여요 */
 .state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 112px; color: var(--letter-sub); text-align: center; }
 .retry { padding: 6px 12px; font-family: var(--font-letter); border-radius: var(--r-chip); background: var(--fill); color: var(--letter-ink); font-size: 14px; line-height: 21px; }

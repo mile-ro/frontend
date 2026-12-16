@@ -22,7 +22,7 @@ export function PaperFrame({ paper = "MILO_ELF", art, region, children }: { pape
 
 /**
  * 받은 편지 한 통 (C2 편지 보기 · 지도에서 다시 보기가 같이 써요). 쓴 사람이 고른 오브제의 편지지(편지지-v2)로 보여요.
- * 오브제 그림 → 출발 지역 → To. → 본문 → 사진(있을 때만) → From. 모두 도스이야기
+ * 오브제 그림 → 출발 지역 → To. → 본문 → 사진(있을 때만) → From. 모두 갈무리
  * onPhotoExpired: 사진 · 스티커 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요
  */
 export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; onPhotoExpired?: () => void }) {

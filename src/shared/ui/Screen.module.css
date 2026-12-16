@@ -38,7 +38,7 @@
 .countdown[data-plain] { padding: 0; background: none; backdrop-filter: none; border: 0; box-shadow: none; }
 .countdownLabel { font-size: 16px; line-height: 17px; color: var(--on-dark-sub); }
 /*
- * 숫자는 도스이야기(16×16 픽셀 글꼴)의 픽셀 하나하나를 동그란 점으로 그려요(전광판 느낌).
+ * 숫자는 도스이야기(16×16 픽셀 글꼴, UI 글꼴과 따로)의 픽셀 하나하나를 동그란 점으로 그려요(전광판 느낌).
  * --dot = 글꼴 픽셀 하나 = font-size / 16. line-height 를 1em 으로 두면 글자 픽셀 격자가 상자 왼쪽 위에서 딱 맞아요.
  * 「DD : HH : MM : SS」 17칸 × 8픽셀 = 136점이 화면 폭에 들어가게 줄이고, 최대 3px.
  * 빛(금색)은 바깥 span 의 filter 로: mask 가 filter 결과까지 자르기 때문에 점 마스크는 안쪽 span 에만 둬요.
@@ -51,7 +51,7 @@
 }
 .countdownDots {
   display: inline-block; vertical-align: top; white-space: pre;
-  font-family: var(--font-ui); font-size: calc(var(--dot) * 16); font-weight: 400; line-height: 1; letter-spacing: 0;
+  font-family: var(--font-dos-iyagi), var(--font-ui); font-size: calc(var(--dot) * 16); font-weight: 400; line-height: 1; letter-spacing: 0;
   color: var(--snow);
   -webkit-mask: radial-gradient(circle closest-side, #000 82%, transparent 100%) 0 0 / var(--dot) var(--dot) repeat;
   mask: radial-gradient(circle closest-side, #000 82%, transparent 100%) 0 0 / var(--dot) var(--dot) repeat;
