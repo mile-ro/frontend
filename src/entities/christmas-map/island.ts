@@ -266,7 +266,7 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     placedHomes.push(at);
     return {pin,index,code,at};
   });
-  // 녹은 지역: 요정이 있는 지역마다 (가운데 x, z, 반지름). 반지름은 그 시군구 크기쯤이고 가장자리는 은은하게 번져요(경계를 딱 자르지 않아요)
+  // 녹은 지역: 요정이 있는 지역마다 (가운데 x, z, 반지름). 눈이 녹아 흙 · 풀밭이 드러나요. 가까운 지역끼리는 한 덩어리로 이어지고 경계는 뭉뚱그려요
   const melts=Array.from({length:MAX_MELTS},()=>new T.Vector3(0,0,0));
   const byCode=new Map<string,T.Vector3[]>();
   for(const h of homes)byCode.set(h.code,[...(byCode.get(h.code)??[]),h.at]);
@@ -285,21 +285,35 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
       uniform int meltCount;
       varying float vTop;
       varying vec2 vGround;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      float fbm(vec2 p){return .55*noise(p)+.3*noise(p*2.3+7.1)+.15*noise(p*5.1-3.7);}
       `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
       float melt=0.;
       if(vTop>.99){
-        float wobble=.05*sin(9.*vGround.x+5.*vGround.y)+.04*sin(7.*vGround.y-6.*vGround.x);
+        // 지역마다 둥근 무게를 더해서(메타볼) 가까운 지역은 한 덩어리로 이어지고, 가장자리는 노이즈로 울퉁불퉁 뭉개요
+        float field=0.;
         for(int i=0;i<${MAX_MELTS};i++){
           if(i>=meltCount)break;
-          float d=distance(vGround,melts[i].xy)/(melts[i].z*(1.+wobble));
-          melt=max(melt,1.-smoothstep(.15,1.,d));
+          float d=distance(vGround,melts[i].xy)/melts[i].z;
+          field+=exp(-d*d*1.1);
         }
-        // 조명이 밝아서 바탕색은 진하게 둬야 풀빛이 날아가지 않아요. 풀 + 금빛을 섞은 노란 풀밭
-        vec3 grass=mix(vec3(.25,.43,.22),vec3(.34,.48,.22),.5+.5*sin(13.*vGround.x+9.*vGround.y));
-        vec3 golden=mix(grass,vec3(.66,.5,.16),.38);
-        diffuseColor.rgb=mix(diffuseColor.rgb,golden,melt);
+        float n=fbm(vGround*3.2), fine=noise(vGround*14.);
+        float edge=field+(n-.5)*.38+(fine-.5)*.08;
+        float soil=smoothstep(.2,.3,edge); // 눈이 녹아 드러난 흙
+        float grass=smoothstep(.34,.46,edge-(fbm(vGround*6.+4.)-.5)*.25); // 그 안쪽 풀밭(군데군데 흙이 비쳐요)
+        vec3 dirt=mix(vec3(.22,.14,.08),vec3(.34,.22,.12),fbm(vGround*9.));
+        vec3 green=mix(vec3(.11,.30,.10),vec3(.22,.44,.13),fbm(vGround*7.+2.));
+        green=mix(green,vec3(.36,.42,.14),smoothstep(.62,.8,fine)*.5); // 마른 풀 몇 군데
+        vec3 ground=mix(dirt,green,grass);
+        // 경계 바로 바깥에 녹다 만 눈 얼룩
+        float slush=smoothstep(.12,.22,edge)*(1.-soil);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.78,.8,.82),.5),slush*step(.55,fine));
+        diffuseColor.rgb=mix(diffuseColor.rgb,ground,soil);
+        melt=grass;
       }`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-      totalEmissiveRadiance+=vec3(.2,.13,.03)*melt*melt;`);
+      totalEmissiveRadiance+=vec3(.02,.05,.015)*melt;`);
   };
   land.userData.terrain=true;land.receiveShadow=true;group.add(land);
 
