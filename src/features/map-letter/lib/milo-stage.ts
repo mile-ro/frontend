@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
 import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 
 /**
@@ -226,39 +227,13 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
     pinDropT = 0;
   };
 
-  // 봉투: 크림색 몸 + 접힌 덮개 + 빨간 밀랍 봉인. 카메라 앞 아래쪽에 떠 있어요
-  const envelope = new THREE.Group();
-  const paperMat = (c: number) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, side: THREE.DoubleSide });
-  const tri = (pts: [number, number][], c: number, z: number) => {
-    const s = new THREE.Shape(); s.moveTo(...pts[0]); pts.slice(1).forEach((p) => s.lineTo(...p)); s.closePath();
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(s), paperMat(c)); m.position.z = z; return m;
-  };
-  const envBody = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.6, 0.03), paperMat(0xfff4e2));
-  envelope.add(
-    envBody,
-    tri([[-0.45, 0.3], [-0.45, -0.3], [0.02, 0]], 0xf0dcb8, 0.017),
-    tri([[0.45, 0.3], [0.45, -0.3], [-0.02, 0]], 0xf0dcb8, 0.018),
-    tri([[-0.45, -0.3], [0.45, -0.3], [0, 0.04]], 0xe8d0a8, 0.019),
-    tri([[-0.45, 0.3], [0.45, 0.3], [0, -0.06]], 0xfff8ec, 0.021),
-  );
-  const seal = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.08, 0.03, 28).rotateX(Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xc8322f, roughness: 0.45 }));
-  seal.position.set(0, -0.05, 0.035);
-  const sealRim = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 32), new THREE.MeshStandardMaterial({ color: 0xf2c063, roughness: 0.3, metalness: 0.4 }));
-  sealRim.position.set(0, -0.05, 0.052);
-  envelope.add(seal, sealRim);
-  const envGlowMat = new THREE.MeshBasicMaterial({ color: 0xffc95c, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
-  const envGlow = new THREE.Mesh(new THREE.CircleGeometry(0.62, 40), envGlowMat);
-  envGlow.position.z = -0.03;
-  envelope.add(envGlow);
-  envelope.traverse((o) => { o.castShadow = true; });
+  // 봉투: 크림색 몸 + 접힌 덮개 + 빨간 밀랍 봉인. 카메라 앞 아래쪽에 떠 있어요 (seasons/christmas/envelope-3d, 섬 요정 포커스와 같아요)
+  const { envelope, glowMat: envGlowMat } = buildEnvelope();
   envelope.scale.setScalar(0.001);
   scene.add(envelope);
   let envCharge = 0, flyT = -1, held = false, flyFrom = new THREE.Vector3(), flyDone: (() => void) | null = null, settleT = -1;
   const envRest = new THREE.Vector3();
-  const restPoint = (out: THREE.Vector3) => { // 카메라 앞 3.5, 화면 아래쪽(NDC y -0.6 = 화면 높이 80%, SealStep 봉투 버튼 자리)
-    const dir = new THREE.Vector3(0, -0.6, 0.5).unproject(camera).sub(camera.position).normalize();
-    return out.copy(camera.position).addScaledVector(dir, 3.5);
-  };
+  const restPoint = (out: THREE.Vector3) => envelopeRestPoint(camera, out); // SealStep 봉투 버튼 자리
   const chest = () => new THREE.Vector3(0, holder.position.y + 0.5 * holder.scale.y, 0.6);
 
   // 카메라: 지금 자리 → 다음 자리로 부드럽게(구면 좌표로). pick 에 도착하면 끌어 돌리기를 다시 켜요

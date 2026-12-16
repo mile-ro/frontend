@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Icon } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
-import { LetterPaper, type LetterPreview, PaperState, usePreloadNeighbors } from "./LetterPaper";
+import { LetterPaper, type LetterPreview, PaperState } from "./LetterPaper";
 import styles from "./LetterPopup.module.css";
 
 /**
@@ -13,13 +13,12 @@ import styles from "./LetterPopup.module.css";
  * - 여는 동안에도 핀 정보로 편지지를 먼저 그리고, 앞 · 뒤 편지 그림은 미리 받아 둬요. 본문은 미리 열지 않아요
  * - 바깥(딤) · Esc 로 닫아요(닫기 버튼은 없어요). 편지는 C06 과 같은 POST …/open (다시 열어도 같은 값)
  */
-export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, onPreviewExpired }: {
+export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost }: {
   letters: (LetterPreview & { letterId: number })[];
   start: number; // 처음에 보여 줄 편지 (누른 핀)
   onFocus: (letterId: number) => void; // 지금 보는 편지가 바뀔 때 (지도를 그 위치로)
   onClose: () => void;
   onSessionLost: () => void;
-  onPreviewExpired: () => void; // 핀의 스티커 주소가 만료됐어요 → 마일섬을 다시 받아요
 }) {
   const n = letters.length;
   const [index, setIndex] = useState(Math.min(start, n - 1));
@@ -30,7 +29,6 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   const move = (d: number) => setIndex((i) => (i + d + n) % n);
   const letterId = current?.letterId ?? null;
 
-  usePreloadNeighbors(letters, index, true);
 
   useEffect(() => {
     if (letterId !== null) onFocus(letterId);
@@ -64,7 +62,7 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
         <div key={letterId} className={styles.scroll}> {/* 편지가 바뀌면 스크롤도 맨 위로 */}
           {letter.data
             ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} />
-            : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={current ?? undefined} onPreviewExpired={onPreviewExpired} />}
+            : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={current ?? undefined} />}
         </div>
         {many && (
           <button type="button" className={styles.arrow} onClick={() => move(1)} aria-label="다음 편지">

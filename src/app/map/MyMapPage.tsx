@@ -5,10 +5,12 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
-import { useMileMap, useRefreshMileMaps } from "@/entities/christmas-map/api";
+import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
-import type { MapPin } from "@/entities/christmas-map/model";
+import { milestoneOf } from "@/entities/christmas-map/unlock";
+import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
+import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
@@ -43,7 +45,9 @@ const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").th
  * - A8: 모으는 중(COLLECTING)에 안 본 편지가 있으면 도착 팝업. 다른 카드 · 시트가 없을 때만 띄우고, 닫으면 지금 편지를 본 것으로 남겨요
  * - 「편지 받기」: 스토리에 올리기 시트(A6-s)
  * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
- * - 개봉 뒤(OPENED · CLOSED) 핀을 누르면 그 편지를 지도 위 팝업으로 다시 봐요
+ * - 요정을 누르면 다가가서(ElfFocus) 지역 · 남은 시간을 보여요. 개봉 뒤(OPENED · CLOSED)엔 봉투를 눌러 그 편지를 섬 위 팝업으로 봐요
+ * - 마일스톤을 누르면 마일스톤 장식(랜드마크 배치)
+ * - 「편지 받기」: 스토리에 올리기 시트(A6-s). 카드 그림은 지금 섬 모습이에요
  * - 세션 · 마일섬이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일섬을 찾았어요」
  */
 export function MyMapPage() {
@@ -59,10 +63,15 @@ export function MyMapPage() {
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [rereadStart, setRereadStart] = useState<number | null>(null); // 지도에서 다시 볼 편지 (받은 편지 목록에서 몇 번째부터)
-  const [focusId, setFocusId] = useState<number | null>(null); // 지금 보는 편지 → 지도가 그 핀으로
+  const [focusPin, setFocusPin] = useState<number | null>(null);
+  const [flat, setFlat] = useState(false); // 3D 를 못 그려 2D 섬일 때
+  const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정(핀 번호)
   const [renewOpen, setRenewOpen] = useState(false);
-  const [tooling, setTooling] = useState(false); // 3D 지도 도구가 열려 있어요 → 헤더 · 「편지 받기」 숨김
-  useBackToClose(rereadStart !== null, () => { setRereadStart(null); setFocusId(null); }); // 지도 위 편지 팝업
+  const [decorating, setDecorating] = useState(false); // 마일스톤 장식이 열려 있어요 → 헤더 · 「편지 받기」 숨김
+  const snapshot = useRef<(() => string) | null>(null); // 스토리 카드에 넣을 지금 섬 그림
+  const [storyImage, setStoryImage] = useState<string | undefined>();
+  useBackToClose(rereadStart !== null, () => setRereadStart(null)); // 섬 위 편지 팝업
+  useBackToClose(focusPin !== null && rereadStart === null, () => setFocusPin(null)); // 요정 포커스 → 섬 전체
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
   const renewing = useRef(false); // 새로 받기를 연달아 누르면 옛 링크가 또 막혀서, ref 로 한 번만 보내요
   const recoveredShown = useRef(false);
@@ -70,7 +79,6 @@ export function MyMapPage() {
   const open = useOpenWithToken();
   const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
-  const refreshMaps = useRefreshMileMaps();
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
@@ -204,11 +212,23 @@ export function MyMapPage() {
     setSeasonEndClosed(true);
   };
   const received = pins.flatMap((p) => (p.letterId === null ? [] : [{ ...p, letterId: p.letterId }])); // 주인일 때만 letterId 가 와요
-  const openLetters = (picked: MapPin[]) => {
-    const at = received.findIndex((p) => p.letterId === picked[0]?.letterId);
+  const opened = status === "OPENED" || status === "CLOSED";
+  const focused = focusPin === null ? null : pins[focusPin];
+  const openFocused = () => {
+    const at = received.findIndex((p) => p.letterId === focused?.letterId);
     if (at >= 0) setRereadStart(at);
   };
-  const closeReread = () => { setRereadStart(null); setFocusId(null); };
+  const closeReread = () => setRereadStart(null);
+  // 편지 팝업에서 앞뒤로 넘기면 섬도 그 요정에게 다가가요
+  const focusLetter = (letterId: number | null) => {
+    const at = pins.findIndex((p) => p.letterId === letterId);
+    if (at >= 0) setFocusPin(at);
+  };
+  const openShare = () => {
+    if (!shareUrl) return show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
+    try { setStoryImage(snapshot.current?.() ?? undefined); } catch { setStoryImage(undefined); }
+    setShareOpen(true);
+  };
   const creating = isNew && manageUrl !== null;
   // A8: 다른 카드 · 시트 · 토스트를 띄울 일이 없을 때만. 팝업 하나만 보여 줘요
   const arrival = status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
@@ -222,22 +242,46 @@ export function MyMapPage() {
     <MyMapScreen
       name={name}
       letterCount={letterCount}
+      milestone={milestoneOf(map.data)}
       countdown={status === "COLLECTING" && untilOpen ? formatCountdown(untilOpen) : null}
-      immersive={tooling}
+      immersive={decorating}
       map={
         <MapScene
           data={map.data}
-          onPinClick={status === "OPENED" || status === "CLOSED" ? openLetters : undefined}
-          focusLetterId={focusId}
-          onEditingChange={setTooling}
+          tools
+          focusPin={focusPin}
+          onFocusChange={setFocusPin}
+          unreadMark={opened}
+          decorating={decorating}
+          onDecoratingChange={setDecorating}
+          snapshot={snapshot}
+          envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
+          shake={shake}
+          onFlatChange={setFlat}
         />
       }
-      onShare={() => (shareUrl ? setShareOpen(true) : show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요"))}
+      focus={focused && (
+        <ElfFocus
+          region={regionLabel(focused.departureSigunguCode ?? map.data.ownerSigunguCode)}
+          regionCount={pins.filter((p) => p.departureSigunguCode === focused.departureSigunguCode).length}
+          nickname={focused.senderNickname}
+          owner={name}
+          untilOpen={opened ? 0 : status === "COLLECTING" ? untilOpen : 0}
+          onOpen={opened && focused.letterId !== null ? openFocused : undefined}
+          onBack={() => setFocusPin(null)}
+          flat={flat}
+          quiet={rereadStart !== null}
+          onEnvelopeTap={() => setShake((n) => n + 1)}
+          key={focusPin}
+        />
+      )}
+      onShare={openShare}
       onMenu={() => setMenuOpen(true)}
+      onMilestone={() => { setFocusPin(null); setDecorating(true); }}
     >
       {creating && !onboarded && <WelcomeOnboarding onNext={() => setOnboarded(true)} />}
       {creating && onboarded && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
-      {arrival && <LetterArrivalPopup arrival={arrival} onClose={closeArrival} onExpired={refreshMaps} />}
+      {arrival && <LetterArrivalPopup arrival={arrival} onClose={closeArrival} />}
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
       {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
@@ -249,14 +293,13 @@ export function MyMapPage() {
           show("새해 편지는 준비 중이에요");
         }}
       />
-      {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
+      {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} image={storyImage} onClose={() => setShareOpen(false)} />}
       {rereadStart !== null && (
         <LetterPopup
           letters={received}
           start={rereadStart}
-          onFocus={setFocusId}
+          onFocus={focusLetter}
           onClose={closeReread}
-          onPreviewExpired={refreshMaps}
           onSessionLost={() => { // 쿠키가 사라졌어요 → C09
             closeReread();
             void qc.invalidateQueries({ queryKey: queryKeys.me });

@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { canShareFile, drawArrivalCard } from "@/shared/lib/story-card";
 import { Snowfall } from "@/seasons/ui/Snowfall";
-import { Button, CaptureView, Icon, ScreenLayout } from "@/shared/ui";
+import { Button, CaptureView, Icon, pixelIconUrl, ScreenLayout } from "@/shared/ui";
 import styles from "./StoryShareScreen.module.css";
 
 /**
@@ -30,7 +30,7 @@ export function StoryShareScreen({ name, count, onClose, onCopyLink, children }:
     if (!box.current) return;
     let url = "";
     let gone = false;
-    drawArrivalCard({ count, name, imageSrc: "/seasons/christmas/welcome-letter.png" }, box.current)
+    drawArrivalCard({ count, name, imageSrc: pixelIconUrl("envelope", box.current) }, box.current)
       .then((blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);

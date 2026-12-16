@@ -7,6 +7,7 @@ export { Toast, useToast } from "./Toast";
 export { LinkBox } from "./LinkBox";
 export { ScreenLayout, TopBar, ScreenTitle, Countdown, type ScreenTheme, type ScreenBackdrop } from "./Screen";
 export { Icon, type IconName } from "./Icon";
+export { PixelIcon, pixelIconUrl, type PixelIconName } from "./PixelIcon";
 export { RemoteImage } from "./RemoteImage";
 export { CaptureView } from "./CaptureView";
 export { cx } from "./cx";

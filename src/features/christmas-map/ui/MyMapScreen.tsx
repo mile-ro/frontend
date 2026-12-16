@@ -1,32 +1,43 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Snowfall } from "@/seasons/ui/Snowfall";
-import { Fab, ScreenLayout } from "@/shared/ui";
+import { Button, ScreenLayout } from "@/shared/ui";
 import { MapHeader } from "./MapHeader";
+import styles from "./MyMapScreen.module.css";
 
 /**
- * C03 내 마일섬 · 오픈 전 (Figma v3.3 3293:49891). 밤 지도 + 헤더(이름 · 편지 수 · 카운트다운) + FAB 「편지 받기」.
+ * C03 내 마일섬 (#124). 눈섬 + 헤더(이름 · 편지 수 · 마일스톤 · 플레이어 · 카운트다운) + 아래 가운데 큰 「편지 받기」.
  * 화면만 그려요. 데이터 · 이동 · 시트는 app/map 에서 조합해요.
- * 편지 0통이어도 평소 지도 그대로예요.
+ * - focus: 요정에게 다가가 있으면 헤더 · 「편지 받기」 대신 이 화면(ElfFocus)을 보여요
+ * - immersive: 마일스톤 장식이 열려 있으면 헤더 · 버튼을 숨겨 화면을 비워요
+ * 3D 섬이 화면을 꽉 채우고 페이지는 스크롤되지 않아요(끌기는 섬 돌리기)
  */
-export function MyMapScreen({ name, letterCount, countdown, map, immersive = false, onShare, onMenu, children }: {
+export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, onShare, onMenu, onMilestone, children }: {
   name: string;
   letterCount: number;
+  milestone: number;
   countdown: string | null; // null = 아직 계산 전 · 오픈 뒤
   map: ReactNode;
-  immersive?: boolean; // 3D 지도 도구(랜드마크 보관함 · 카드)가 열려 있으면 헤더 · 「편지 받기」를 숨겨 화면을 비워요
+  immersive?: boolean;
+  focus?: ReactNode;
   onShare: () => void;
-  onMenu: () => void; // 유저 아이콘 → A6-m
+  onMenu: () => void; // 플레이어 아이콘 → A6-m
+  onMilestone: () => void; // 마일스톤 → 장식
   children?: ReactNode; // 시트 · 토스트
 }) {
+  const plain = !immersive && !focus;
   return (
     <ScreenLayout
       theme="map"
-      background={<>{map}<Snowfall /></>}
-      top={immersive ? undefined : <MapHeader name={name} letterCount={letterCount} countdown={countdown} onMenu={onMenu} />}
+      fit
+      background={<>{map}{!immersive && focus}</>}
+      top={plain ? <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} onMenu={onMenu} onMilestone={onMilestone} /> : undefined}
+      cta={plain ? (
+        <Button onClick={onShare} className={styles.receive}>
+          편지 받기
+        </Button>
+      ) : undefined}
     >
-      {!immersive && <Fab onClick={onShare}>편지 받기</Fab>}
       {children}
     </ScreenLayout>
   );

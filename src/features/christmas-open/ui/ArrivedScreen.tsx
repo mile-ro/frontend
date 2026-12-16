@@ -1,13 +1,14 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { EnvelopeHero } from "@/seasons/ui/EnvelopeHero";
 import { Snowfall } from "@/seasons/ui/Snowfall";
 import { Button, ScreenLayout } from "@/shared/ui";
 import styles from "./OpenScreens.module.css";
 
 /**
- * C05 12/25 0시 오픈 (Figma v3.3 3293:51258). 밤하늘 + 눈, 선물 더미 하나와 숫자 하나로 도착을 알려요. 화면만 그려요.
- * - 선물 더미 3D 그림이 아직 없어서 Figma 처럼 빈 자리(점선)로 둬요. 그림은 편지 수에 따라 1~5 / 6~20 / 21+ 세 단계예요
+ * C05 12/25 0시 오픈 (Figma v3.3 3293:51258). 밤하늘 + 눈, 떠 있는 봉투 하나와 숫자 하나로 도착을 알려요. 화면만 그려요.
+ * - 봉투는 편지 쓰기 · 섬 요정 포커스와 같은 3D 봉투(#124, 선물 더미 그림 대신). 누르면 부들부들
  * - 편지가 0통이면 「도착한 편지가 없어요」 변형 (문구 확정 12/6)
  */
 export function ArrivedScreen({ count, farthest, onOpen, onShare, onToMap, children }: {
@@ -40,7 +41,7 @@ export function ArrivedScreen({ count, farthest, onOpen, onShare, onToMap, child
         )
       }
     >
-      <div className={styles.gifts} aria-hidden><span>선물 더미 3D</span></div>
+      <EnvelopeHero label={empty ? "빈 봉투" : `도착한 편지 ${count}통`} />
       {empty ? (
         <div className={styles.count}>
           <p className={styles.countTitle}>도착한 편지가 없어요</p>

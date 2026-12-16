@@ -56,19 +56,18 @@ export function LandingIsland() {
 
     const scene = new THREE.Scene(), all = new THREE.Group();
     scene.add(all);
-    const island = createIsland(HOME, []);
+    const island = createIsland(HOME, [], { trees: false, calm });
     island.group.rotation.y = TURN;
     all.add(island.group);
     island.animate(0);
     island.group.updateMatrixWorld(true);
-    const tree = island.group.children.find((c) => c.userData.home);
-    const at = tree ? tree.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
-    if (tree) tree.visible = false; // 지도의 집 트리 대신 첫 화면용 크리스마스 트리(christmasTree)를 오른쪽 위에 세워요
+    const home = island.anchorOf(HOME);
+    const at = home ? island.group.localToWorld(home) : new THREE.Vector3(); // 이 둘레를 마일로가 돌아다녀요. 첫 화면용 크리스마스 트리(christmasTree)는 오른쪽 위에 세워요
 
     // 땅 높이: 트리 둘레를 한 번만 재 두고(격자) 사이는 이어 붙여요. 섬 밖(바다)은 갈 수 없는 칸이에요
     const N = 33, step = (ROAM * 2) / (N - 1), ground = new Float32Array(N * N).fill(NaN);
     const ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0);
-    const land = island.group.children.filter((c) => !c.userData.home);
+    const land = island.group.children.filter((c) => !c.userData.decor);
     for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
       const x = -ROAM + i * step, z = -ROAM + j * step;
       ray.set(new THREE.Vector3(at.x + x, 9, at.z + z), down);

@@ -6,10 +6,14 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { milestoneOf } from "@/entities/christmas-map/unlock";
+import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
+import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
+import { useBackToClose } from "@/shared/lib/back-to-close";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
@@ -21,6 +25,7 @@ const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").th
  * - 「편지 쓰기」: 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
  * - 「나도 받아 보기」: 이미 마일섬이 있으면 토스트, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
+ * - 요정을 누르면 다가가서 지역 · 남은 시간을 보여요(ElfFocus). 편지는 주인만 열어요
  * - 없는 마일섬(404) → not-found
  */
 export function VisitorMapPage() {
@@ -34,6 +39,10 @@ export function VisitorMapPage() {
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
   const [writing, setWriting] = useState(false);
+  const [focusPin, setFocusPin] = useState<number | null>(null);
+  const [flat, setFlat] = useState(false); // 3D 를 못 그려 2D 섬일 때
+  const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정
+  useBackToClose(focusPin !== null, () => setFocusPin(null));
 
   const isOwner = Boolean(map.data?.isOwner);
   useEffect(() => {
@@ -79,13 +88,34 @@ export function VisitorMapPage() {
     }
   };
 
+  const { pins, name, ownerSigunguCode } = map.data;
+  const focused = focusPin === null ? null : pins[focusPin];
   return (
     <VisitorMapScreen
-      name={map.data.name}
+      name={name}
       letterCount={map.data.letterCount}
+      milestone={milestoneOf(map.data)}
       countdown={!closed && untilOpen !== null ? formatCountdown(untilOpen) : null}
       closed={closed}
-      map={<MapScene data={map.data} tools={false} />}
+      map={
+        <MapScene
+          data={map.data} tools={false} focusPin={focusPin} onFocusChange={setFocusPin}
+          envelope={focused ? (closed ? "open" : "sealed") : null} shake={shake} onFlatChange={setFlat}
+        />
+      }
+      focus={focused && (
+        <ElfFocus
+          region={regionLabel(focused.departureSigunguCode ?? ownerSigunguCode)}
+          regionCount={pins.filter((p) => p.departureSigunguCode === focused.departureSigunguCode).length}
+          nickname={focused.senderNickname}
+          owner={name}
+          untilOpen={closed ? 0 : untilOpen}
+          onBack={() => setFocusPin(null)}
+          flat={flat}
+          onEnvelopeTap={() => setShake((n) => n + 1)}
+          key={focusPin}
+        />
+      )}
       writing={writing}
       onWrite={onWrite}
       onMakeMine={() => (me.data?.milemapId ? show("이미 마일섬이 있어요") : router.push("/start"))}

@@ -8,7 +8,8 @@ import { BottomSheet, Button, CaptureView, LinkBox, SheetActions, SheetHead, use
 import styles from "./ShareStorySheet.module.css";
 
 /**
- * A6-s 스토리에 올리기 (Figma A6-s1 iOS · A6-s Android). 스토리 카드 이미지를 크게 보여 주고, 링크는 복사가 막혔을 때만 링크 박스로 보여요.
+ * A6-s 스토리에 올리기 (Figma A6-s1 iOS · A6-s Android). 「편지 받기」를 누르면 떠요(#124: 스토리 카드는 이 시트 안에만 있어요).
+ * 스토리 카드 이미지(지금 내 섬 모습)를 크게 보여 주고, 링크는 복사가 막혔을 때만 링크 박스로 보여요.
  * - 파일 공유가 되는 브라우저(A6-s1): 이미지를 꾹 눌러 저장할 수 있어요. 「스토리 올리기」 한 번에 링크 복사(A6-s2 토스트) + 카드 공유창.
  *   공유창에서 인스타 스토리를 고르면 카드가 깔리고, 링크는 이미 복사돼 있어 링크 스티커에 붙여 넣기만 하면 돼요
  *   (12/3 iOS 인스타 · 카톡 인앱에서 확인, webview-test ①)
@@ -18,7 +19,11 @@ import styles from "./ShareStorySheet.module.css";
  *   캡처는 어느 폰 · 어느 앱에서나 돼요. 안내 문구는 2초 뒤 사라져요(shared/ui/CaptureView)
  * - 공유 링크는 언제든 다시 복사할 수 있어요 (관리 링크와 달라요)
  */
-export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boolean; name: string; shareUrl: string; onClose: () => void }) {
+export function ShareStorySheet({ open, name, shareUrl, image, onClose }: {
+  open: boolean; name: string; shareUrl: string;
+  image?: string; // 카드 가운데 그림: 지금 섬 모습(MapScene 스냅숏). 없으면 그림 없이 글자만
+  onClose: () => void;
+}) {
   const { toast, show } = useToast();
   const box = useRef<HTMLDivElement>(null);
   const [card, setCard] = useState<{ url: string; file: File } | null>(null);
@@ -29,7 +34,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
     if (!open || !box.current) return;
     let url = "";
     let gone = false;
-    drawStoryCard({ eyebrow: `${name}의 마일섬`, title: "크리스마스 편지를\n남겨 주세요", imageSrc: "/seasons/christmas/welcome-letter.png" }, box.current)
+    drawStoryCard({ eyebrow: `${name}의 마일섬`, title: "크리스마스 편지를\n남겨 주세요", imageSrc: image }, box.current)
       .then((blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);
@@ -42,7 +47,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
       setCard(null);
       setFull(false);
     };
-  }, [open, name]);
+  }, [open, name, image]);
 
   const copyLink = async (notify = true) => {
     const ok = await copyText(shareUrl);
@@ -84,7 +89,7 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
     <>
       <BottomSheet open={open} onClose={onClose} label="스토리에 올리기">
         <SheetHead
-          title="스토리에 올리기"
+          title="편지 받기"
           center={false}
           description={canShare
             ? "이미지를 꾹 눌러 저장하고\n링크를 인스타 스토리 스티커에 붙여넣어주세요"
@@ -117,8 +122,8 @@ export function ShareStorySheet({ open, name, shareUrl, onClose }: { open: boole
           onClose={() => setFull(false)}
         />
       )}
-      {/* 캡처 화면에는 토스트가 찍히지 않게. 시트 위에 뜨니까 지도 위여도 Light 토스트 */}
-      {open && !full && <div data-theme="light">{toast}</div>}
+      {/* 캡처 화면에는 토스트가 찍히지 않게. 시트와 같은 이름표 테마 토스트 */}
+      {open && !full && <div data-theme="plate">{toast}</div>}
     </>
   );
 }

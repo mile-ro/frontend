@@ -5,13 +5,7 @@
 .eyebrow { font-size: 13px; font-weight: 500; line-height: 18px; letter-spacing: -0.002em; color: var(--on-dark-sub); }
 .hero { font-size: 34px; font-weight: 600; line-height: 44px; letter-spacing: -0.025em; white-space: pre-line; color: var(--on-dark); }
 
-/* 선물 더미 자리 228×224 (모서리 130), 제목 아래 23 */
-.gifts {
-  display: grid; place-items: center; margin: 0 auto;
-  border: 1px dashed var(--slot-line); background: var(--slot);
-  font-size: 12px; line-height: 17px; color: var(--text-faint);
-}
-.gifts { width: 228px; height: 224px; margin-top: -5px; border-radius: 130px; } /* body 위 여백 28 → 23 */
+/* 그 아래 떠 있는 봉투(seasons/ui/EnvelopeHero) 260×224 */
 
 /* 「N 통의 편지가 도착했어요!」(Title 20), 8 아래 가장 먼 편지 (Body S 14) */
 .count { display: flex; flex-direction: column; gap: 8px; margin-top: 39px; text-align: center; white-space: pre-line; }
@@ -23,8 +17,7 @@
 .skyBg { position: absolute; inset: 0; background: var(--sky-gradient); }
 
 /* 초록 봉투 78×64, 화면 가운데보다 조금 위. 그 아래 20 에 제목 */
-.readArt { display: flex; justify-content: center; margin-top: 128px; }
-.readArt img { filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35)); }
+.readArt { display: flex; justify-content: center; margin-top: 96px; }
 .readHead { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; text-align: center; }
 .readTitle { font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; white-space: pre-line; color: var(--on-dark); }
 .readSub { font-size: 16px; line-height: 24px; letter-spacing: -0.005em; color: var(--on-dark-sub); }

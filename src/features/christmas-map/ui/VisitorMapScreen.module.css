@@ -1,5 +1,15 @@
-/* 시트: 제목 → 24 → 「편지 쓰기」 → 4 → 글자 버튼 두 개(가로) */
-.sheet { gap: 24px; }
-.actions { display: flex; flex-direction: column; gap: 4px; }
-/* 토스트는 시트 위에 떠요 (시트 높이만큼 올림) */
-.toast { display: contents; --toast-offset: 268px; }
+/* 아래 판: 시트와 같은 이름표 테마(밤 유리 + 금테). 제목 → 「편지 쓰기」 → 글자 버튼 두 개 */
+.panel {
+  position: fixed; left: 50%; bottom: 0; z-index: 10; width: 100%; max-width: var(--app-max-width); transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 18px; padding: 26px calc(var(--gutter) + 4px) calc(var(--cta-bottom) + 14px);
+  background: var(--plate-bg-solid); border: 2px solid var(--plate-line); border-bottom: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--plate-shadow); animation: up 360ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.panel > :last-child { margin-top: -6px; }
+.head { display: flex; flex-direction: column; gap: 6px; white-space: pre-line; }
+.title { font-size: 20px; font-weight: 400; line-height: 28px; letter-spacing: -0.01em; color: var(--on-dark); }
+.desc { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
+@keyframes up { from { transform: translate(-50%, 100%); } }
+/* 토스트는 판 위에 떠요 (판 높이만큼 올림). 포커스 중에는 판이 없어서 내려와요 */
+.toast { display: contents; --toast-offset: 248px; }
+.toast[data-low] { --toast-offset: 0px; }

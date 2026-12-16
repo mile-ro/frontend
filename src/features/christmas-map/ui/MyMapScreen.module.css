@@ -1,0 +1,2 @@
+/* 「편지 받기」: 화면에서 가장 눈에 띄는 버튼. 아래 가운데, 크림 버튼 + 금빛 */
+.receive { height: 58px; font-size: 18px; gap: 8px; box-shadow: var(--shadow-primary), var(--gold-glow); }

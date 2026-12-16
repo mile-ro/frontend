@@ -23,3 +23,11 @@ export const cityCount = (codes: string[]) => new Set(codes.map(cityKey)).size;
 
 /** 랜드마크 종류(0~3)가 열렸는지 */
 export const isUnlocked = (kind: number, cities: number) => cities >= UNLOCK_AT[kind];
+
+/**
+ * 마일스톤(예전 이름 「해금 점수」). 서버가 센 값(unlockScore)을 쓰고, 구서버라 없으면 편지가 온 시 · 군 수로 대신 세요.
+ * 서로 다른 시 · 군에서 편지를 받을 때마다 1, 한 시 · 군에서 서로 다른 10명이 보내면 1 더해요(서버 기준)
+ */
+export function milestoneOf(map: { unlockScore?: number; pins: { departureSigunguCode: string | null }[]; ownerSigunguCode: string }) {
+  return map.unlockScore ?? cityCount(map.pins.map((p) => p.departureSigunguCode ?? map.ownerSigunguCode));
+}
