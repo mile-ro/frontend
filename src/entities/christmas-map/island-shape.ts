@@ -42,6 +42,22 @@ export function islandPoint(code: string) {
   return { x: closest[0], z: closest[1] };
 }
 
+/** 한 섬에 세우는 요정 수 상한. 마일로 하나가 도형 30여 개라 폰에서 버거워지지 않게 최근 편지부터 이만큼만 세워요 */
+export const MAX_ELVES = 48;
+
+/** 섬에 요정이 서는 핀 번호(보낸 순서). 많으면 최근 MAX_ELVES 명, always(B7 방금 보낸 내 요정)는 그 안에 없어도 세워요 */
+export function elfPins(count: number, always: number | null = null) {
+  const latest = Array.from({ length: Math.min(count, MAX_ELVES) }, (_, i) => count - Math.min(count, MAX_ELVES) + i);
+  return always !== null && always < count - MAX_ELVES ? [always, ...latest.slice(1)] : latest;
+}
+
+/** 「‹ ›」로 옆 요정으로: 지금 요정에서 step 만큼 (끝에서 처음으로 돌아요) */
+export function stepElf(count: number, current: number, step: -1 | 1, always: number | null = null) {
+  const order = elfPins(count, always);
+  const at = order.indexOf(current);
+  return order[(at + step + order.length) % order.length];
+}
+
 /** 요정 자리(x, z). codes 순서대로, 같은 지역은 나선으로 벌어져요 */
 export function elfSpots(codes: string[]) {
   const orders = new Map<string, number>();

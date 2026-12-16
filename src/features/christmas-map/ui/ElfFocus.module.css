@@ -35,4 +35,20 @@
 @keyframes shake { 15%, 45%, 75% { transform: translateX(-5px) rotate(-5deg); } 30%, 60%, 90% { transform: translateX(5px) rotate(5deg); } }
 @keyframes glow { to { box-shadow: 0 0 14px 4px var(--gold-haze); } }
 @keyframes in { from { opacity: 0; } }
-.hint { min-height: 20px; margin-top: 18px; text-align: center; font-size: 14px; line-height: 20px; color: var(--on-dark-sub); text-shadow: 0 1px 6px rgba(2, 10, 22, 0.7); }
+/* 안내: 눈(흰 바탕) 위 · 밤하늘 위 어디서든 읽히게 남색 이름표 판 위에 흰 글자 */
+.hint { min-height: 30px; margin-top: 18px; text-align: center; }
+.hint > span {
+  display: inline-block; padding: 5px 12px; font-size: 14px; line-height: 20px; color: var(--on-dark);
+  background: var(--plate-bg); border: 1px solid var(--plate-line-soft); border-radius: 999px; box-shadow: var(--shadow-night-glass);
+  animation: in 200ms ease-out;
+}
+/* 「‹ ›」 이전 · 다음 요정 (편지 팝업 화살표와 같은 모양). 요정 양옆, 화면 세로 가운데 */
+.arrow {
+  position: absolute !important; top: calc(50% - 20px); display: grid; place-items: center; width: 40px; height: 40px;
+  padding: 0; color: var(--on-dark);
+  background: var(--plate-bg); border: 2px solid var(--plate-line-soft); border-radius: 50%; box-shadow: var(--shadow-night-glass);
+}
+.arrow[data-side="prev"] { left: 10px; }
+.arrow[data-side="next"] { right: 10px; }
+.arrow > svg { display: block; }
+.arrow:active { transform: scale(0.94); }

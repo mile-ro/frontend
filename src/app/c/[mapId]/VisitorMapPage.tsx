@@ -15,6 +15,7 @@ import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
+import { stepElf } from "@/entities/christmas-map/island-shape";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
 const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").then((m) => m.MapScene), { ssr: false });
@@ -113,6 +114,7 @@ export function VisitorMapPage() {
           onBack={() => setFocusPin(null)}
           flat={flat}
           onEnvelopeTap={() => setShake((n) => n + 1)}
+          onStep={(step) => setFocusPin((p) => (p === null ? p : stepElf(pins.length, p, step)))}
           key={focusPin}
         />
       )}

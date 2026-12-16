@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { PixelIcon } from "@/shared/ui";
+import { Icon, PixelIcon } from "@/shared/ui";
 import styles from "./ElfFocus.module.css";
 
 /** 남은 ms → 「9일 14시간」 · 「3시간 20분」 · 「12분」 */
@@ -21,7 +21,7 @@ function leftText(ms: number) {
  *   열린 뒤 주인은 봉투를 눌러 편지를 열어요(onOpen)
  * - 남은 시간은 serverNow() 로 계산한 untilOpen 을 받아요
  */
-export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onBack, owner, mine, flat = false, onEnvelopeTap, quiet = false, children }: {
+export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onBack, owner, mine, flat = false, onEnvelopeTap, quiet = false, onStep, children }: {
   region: string;
   regionCount: number;
   nickname: string;
@@ -32,7 +32,8 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
   mine?: boolean; // 보낸 사람이 나 (B7)
   flat?: boolean; // 3D 를 못 그려 2D 섬일 때: 봉투를 CSS 로 그려요
   onEnvelopeTap?: () => void; // 3D 봉투 부들부들 (MapScene shake)
-  quiet?: boolean; // 편지 팝업이 떠 있는 동안: 봉투 칸 · 안내를 숨겨요
+  quiet?: boolean; // 편지 팝업이 떠 있는 동안: 봉투 칸 · 안내 · 화살표를 숨겨요
+  onStep?: (step: -1 | 1) => void; // 「‹ ›」 이전 · 다음 요정으로 (겹쳐 있어 누르기 어려운 요정도 고를 수 있어요)
   children?: ReactNode; // 아래 봉투 대신 넣을 것 (B7 문구 등)
 }) {
   const opened = untilOpen === 0;
@@ -56,6 +57,12 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
           <p className={styles.sub}>{regionCount > 1 ? `이 동네에서 편지 ${regionCount}통이 왔어요` : "이 동네에서 편지 1통이 왔어요"}</p>
         </div>
       </header>
+      {onStep && !quiet && (
+        <>
+          <button type="button" className={styles.arrow} data-side="prev" onClick={() => onStep(-1)} aria-label="이전 요정"><Icon name="prev" size={20} /></button>
+          <button type="button" className={styles.arrow} data-side="next" onClick={() => onStep(1)} aria-label="다음 요정"><Icon name="chevron" size={20} /></button>
+        </>
+      )}
       <div className={styles.bottom}>
         {quiet ? null : children ?? (
           <>
@@ -66,7 +73,7 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
             >
               {flat && <span key={shakes} className={styles.flat} data-shake={shakes > 0 || undefined} aria-hidden><span className={styles.flap} /><span className={styles.wax} /></span>}
             </button>
-            <p className={styles.hint} role="status">{shakes > 0 || (opened && onOpen) ? hint : ""}</p>
+            <p className={styles.hint} role="status">{(shakes > 0 || (opened && onOpen)) && hint ? <span>{hint}</span> : null}</p>
           </>
         )}
       </div>

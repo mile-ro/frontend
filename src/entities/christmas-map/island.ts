@@ -10,7 +10,7 @@ import polygonsDev from "@/entities/sigungu/sigungu-polys.json";
 
 // Natural Earth 1:10m Admin 0 (public domain), clipped and triangulated offline.
 import coast from "./korea-coast.json";
-import { elfSpots, islandPoint, islandShape } from "./island-shape";
+import { elfPins, elfSpots, islandPoint, islandShape } from "./island-shape";
 
 /** 지역 안 칸 번호의 상한(백엔드 landmarks 가 받는 site 는 0~999) */
 const MAX_SITE_ID=1000;
@@ -63,8 +63,6 @@ function districtAt(x:number,z:number){
 }
 /** 요정 키(섬 단위). 섬 가로가 8 쯤이라 전체 보기에서는 콩알만 하고, 다가가면 또렷해요 */
 export const ELF_HEIGHT=.36;
-/** 한 섬에 세우는 요정 수 상한. 마일로 하나가 도형 30여 개라 폰에서 버거워지지 않게 최근 편지부터 이만큼만 세워요 */
-const MAX_ELVES=48;
 /** 셰이더가 받는 녹은 지역 수(상수여야 해요) */
 const MAX_MELTS=64;
 
@@ -124,8 +122,7 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   const group=new T.Group();
   // 기차가 없어져서(#124) 보낸 편지는 모두 바로 섬에 요정으로 서요. 서버는 12/25 전엔 arrivedAt 을 비워 두니 그걸로 거르지 않아요.
   // 많으면 최근 MAX_ELVES 명만. always(B7 방금 보낸 내 요정)는 그 안에 없어도 세워요
-  const latest=pins.map((pin,index)=>({pin,index})).slice(-MAX_ELVES);
-  const arrived=always!==null && always<pins.length-MAX_ELVES?[{pin:pins[always],index:always},...latest.slice(1)]:latest;
+  const arrived=elfPins(pins.length,always).map(index=>({pin:pins[index],index}));
   const codes=new Set(arrived.map(({pin})=>pin.departureSigunguCode));
   const verts=islandShape.verts;
   const clearings=[...new Set([ownerCode,...codes])].map(point).filter(p=>p!==undefined);
@@ -378,7 +375,8 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     }
     return box.clone().applyMatrix4(camera.matrixWorldInverse);
   }
-  function updateSightlines(camera:T.Camera){
+  /** 요정을 가리는 장식은 반투명하게. hide(요정 포커스 중)면 반투명 대신 아예 숨겨서 얼굴 위에 비치지 않게 해요 */
+  function updateSightlines(camera:T.Camera,hide=false){
     if(!scenery.children.length)return;
     const people=elves.map(e=>cameraBounds(e.holder,camera));
     for(const mesh of scenery.children){
@@ -389,43 +387,19 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
       mesh.material.transparent=obscures || !!mesh.userData.preview;
       mesh.material.opacity=obscures ? .24 : mesh.userData.preview ? .66 : 1;
       mesh.material.depthWrite=!obscures;
+      mesh.visible=!(hide && obscures);
     }
   }
 
   // 요정 움직임: 가끔 자리 안에서 조금 옮기고 고개를 돌려요. hop 은 통통 두 번
   const rand=seeded(ownerCode+"-idle");
-  const idle=elves.map(()=>({next:1+rand()*5,from:new T.Vector3(),to:new T.Vector3(),t:1,turnFrom:0,turnTo:0,hopT:-1,size:1,fade:1,own:false}));
+  const idle=elves.map(()=>({next:1+rand()*5,from:new T.Vector3(),to:new T.Vector3(),t:1,turnFrom:0,turnTo:0,hopT:-1,size:1}));
   // 보기 상태(MapScene 이 매 프레임 알려 줘요): 확대할수록 요정을 조금씩 작게 해서 붙어 있던 요정들이 떨어져 보여요.
   // spotlight 요정은 크게 키우고 카메라(faceYaw) 쪽으로 몸을 돌려 얼굴이 보여요
   let crowd=1, spotlight:number|null=null, faceYaw:number|null=null;
   function setView(zoom:number,focusPin:number|null,yaw:number|null){
     crowd=T.MathUtils.clamp(1.35/Math.sqrt(zoom),.5,1.35);spotlight=focusPin;faceYaw=yaw;
   }
-  /** 요정을 잠깐 투명하게(포커스한 요정을 가릴 때). 재질은 옷마다 같이 써서, 처음 흐릴 때 그 요정 것만 따로 복제해요 */
-  function setFade(i:number,target:number){
-    const s=idle[i];
-    s.fade=target;
-    if(!s.own && target<1){
-      s.own=true;
-      elves[i].body.traverse(o=>{if(o instanceof T.Mesh)o.material=(Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone());});
-    }
-  }
-  function applyFade(i:number,dt:number){
-    const s=idle[i], e=elves[i];
-    if(!s.own)return;
-    let current=1;
-    e.body.traverse(o=>{
-      if(!(o instanceof T.Mesh))return;
-      for(const m of Array.isArray(o.material)?o.material:[o.material]){
-        m.opacity=T.MathUtils.damp(m.opacity,s.fade,10,dt);current=m.opacity;
-        m.transparent=m.opacity<.99;m.depthWrite=m.opacity>.6;
-      }
-    });
-    if(e.mark)e.mark.visible=current>.6;
-  }
-  /** 나무도 포커스한 요정을 가리면 흐리게 */
-  const treeFades=new Map<T.Object3D,number>();
-  function setTreeFade(tree:T.Object3D,target:number){treeFades.set(tree,target);}
   elves.forEach((e,i)=>{idle[i].to.copy(e.home);idle[i].turnTo=e.holder.rotation.y;});
   let last:number|null=null;
   function hop(pinIndex:number){
@@ -434,20 +408,11 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   }
   function animate(seconds:number){
     const dt=last===null?0:Math.min(.1,Math.max(0,seconds-last));last=seconds;
-    for(const [tree,target] of treeFades){
-      tree.traverse(o=>{
-        if(!(o instanceof T.Mesh))return;
-        const m=o.material as T.MeshStandardMaterial;
-        m.opacity=T.MathUtils.damp(m.opacity,target,10,dt);m.transparent=m.opacity<.99;m.depthWrite=m.opacity>.6;
-      });
-      if(target>=1 && (tree.children[0] as T.Mesh|undefined)?.material && ((tree.children[0] as T.Mesh).material as T.Material).opacity>.995)treeFades.delete(tree);
-    }
     elves.forEach((e,i)=>{
       const s=idle[i];
       const lit=e.pinIndex===spotlight;
       s.size=T.MathUtils.damp(s.size,lit?1.3:crowd,calm?60:6,dt);
       e.holder.scale.setScalar(s.size);
-      applyFade(i,dt);
       if(lit && faceYaw!==null){ // 카메라 쪽으로 몸을 돌려요(가장 가까운 쪽으로 돌아요)
         const diff=Math.atan2(Math.sin(faceYaw-e.holder.rotation.y),Math.cos(faceYaw-e.holder.rotation.y));
         e.holder.rotation.y+=diff*Math.min(1,dt*7);
@@ -489,6 +454,6 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   }));
   /** 지역 기준점(땅 위). 첫 화면이 섬을 돌려 세울 때 써요 */
   const anchorOf=(code:string)=>{const p=point(code);return p?new T.Vector3(p.x,ground(p.x,p.z),p.z):null;};
-  return {group,animate,elves,hop,setView,setFade,setTreeFade,trees:treeGroup.children,anchorOf,placeLandmarks,updateSightlines,coastlines,
+  return {group,animate,elves,hop,setView,anchorOf,placeLandmarks,updateSightlines,coastlines,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }

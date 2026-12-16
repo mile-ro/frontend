@@ -27,7 +27,7 @@ const layoutSchema=z.object({
 type Layout=z.infer<typeof layoutSchema>;
 const EMPTY_LAYOUT:Layout={placements:{},grown:[]};
 const saveChains=new Map<string,Promise<unknown>>(); // 지도 id → 마지막 저장 요청. 저장은 한 줄로 이어서 보낸다
-const FOCUS_ZOOM=5.4; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 5.4). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
+const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
 const ENVELOPE_Y=-.4; // 포커스 봉투 높이(NDC). 화면 높이 70% — ElfFocus .bottom 과 맞춰요
 const FOCUS_ELEV=.3; // 다가갈 때 카메라 높이각(라디안). 편지 쓰기 무대처럼 거의 앞에서 봐요
 const HOME_POLAR=.98; // 섬 전체 볼 때 카메라 기울기(수직에서 잰 각). 위에서 내려다보지 않고 수평에 가깝게 → 섬 두께가 보여요 // 요정을 눌렀을 때 확대
@@ -120,7 +120,10 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   const spotLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(pin:number|null)=>void>(()=>{});
-  const envelopeCtl=useRef<{set:(mode:"sealed"|"open"|null)=>void;shake:()=>void}>({set:()=>{},shake:()=>{}});
+  // 봉투 모드는 그리는 루프가 매 프레임 읽어요(장면을 다시 만들 때 효과 순서로 놓치지 않게)
+  const envelopeMode=useRef(envelope);
+  useEffect(()=>{envelopeMode.current=envelope;});
+  const shakeEnvelope=useRef<()=>void>(()=>{});
   const canvasRef=useRef<HTMLCanvasElement>(null);
   // 3D 를 못 그리는 브라우저(WebGL 꺼짐 · 자원 부족 · 컨텍스트 손실)에서는 빈 화면 대신 안내와 다시 시도 버튼을 보여 준다
   const [glFailed,setGlFailed]=useState(false);
@@ -142,17 +145,16 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,elves,hop,setView:setIslandView,setFade,setTreeFade,trees:islandTrees,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex});
-    let fadedSome=false;
+    const {group:island,animate,elves,hop,setView:setIslandView,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex});
 
     // 빛: 편지 쓰기 무대와 같은 달빛 + 하늘/땅 반사 + 앞쪽 따뜻한 보조광
     scene.add(island,new THREE.HemisphereLight(0xcfe3ff,0x1d4534,1.5));
     const moon=new THREE.DirectionalLight(0xffffff,2.1);
-    moon.position.set(-3,8,4);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);moon.shadow.normalBias=.015;
+    moon.position.set(-3,8,4);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);moon.shadow.normalBias=.015;moon.shadow.bias=-.0006; // 확대했을 때 앞머리 · 눈 같은 작은 조각에 그림자 얼룩이 생기지 않게
     Object.assign(moon.shadow.camera,{left:-5,right:5,top:7,bottom:-7});scene.add(moon);
     const warm=new THREE.DirectionalLight(0xffd9a0,.5);warm.position.set(3,2,6);scene.add(warm);
     // 원근 카메라(편지 쓰기 무대와 같은 fov 35): 가까운 곳은 크고 먼 곳은 작아 섬이 입체로 보여요. 봉투도 무대와 같은 크기로 그려져요
-    const camera=new THREE.PerspectiveCamera(35,1,.1,120);
+    const camera=new THREE.PerspectiveCamera(35,1,.4,80); // near 를 너무 작게 두면 깊이 정밀도가 떨어져 확대한 얼굴(앞머리)이 깨져 보여요
     const controls=new OrbitControls(camera,canvas);
     controls.enablePan=false;controls.enableDamping=true;
     controls.minPolarAngle=.3;controls.maxPolarAngle=1.34;
@@ -176,7 +178,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       controls.target.copy(saved.target);camera.position.copy(saved.position);camera.lookAt(controls.target);
       return out.toDataURL("image/png");
     };
-    const refreshSightlines=()=>updateSightlines(camera);
+    const refreshSightlines=()=>updateSightlines(camera,focused!==null);
     controls.addEventListener("change",refreshSightlines);
 
     // 카메라 이동(포커스 · 돌아가기): 바라보는 점 · 카메라 방향 · 확대를 같이 부드럽게. 사용자가 끌면 바로 멈춰요
@@ -188,6 +190,28 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         fromDist:offset.length(),toDist:homeDist/zoom};
     }
     controls.addEventListener("start",()=>{move=null;});
+    /**
+     * 다가갈 방향(방위각) 고르기: 지금 방향에서 가까우면서 카메라와 요정 사이에 다른 요정이 없는 쪽.
+     * 같은 지역에 여럿 붙어 있어도 고른 요정이 앞 요정에 가리지 않아요(투명 처리 없이)
+     */
+    function clearAzimuth(elf:(typeof elves)[number],current:number){
+      let best=current,bestScore=Infinity;
+      for(let k=0;k<24;k++){
+        const az=current+(k%2?1:-1)*Math.ceil(k/2)*Math.PI/12;
+        let blocked=0;
+        for(const other of elves){
+          if(other===elf)continue;
+          const dx=other.home.x-elf.home.x,dz=other.home.z-elf.home.z,d=Math.hypot(dx,dz);
+          if(d>1.6||d<1e-4)continue;
+          const facing=(dx*Math.sin(az)+dz*Math.cos(az))/d; // 1 = 카메라 쪽 바로 앞
+          if(facing>.45)blocked+=(1.7-d)*facing;
+        }
+        const turn=Math.abs(Math.atan2(Math.sin(az-current),Math.cos(az-current)));
+        const score=blocked*10+turn;
+        if(score<bestScore){bestScore=score;best=az;}
+      }
+      return best;
+    }
     let focused:number|null=null;
     // 요정을 누르기 직전 보던 곳. 뒤로 가면 섬 전체가 아니라 여기로 돌아와요(요정끼리 옮겨 다녀도 처음 자리를 기억해요)
     let before:{target:THREE.Vector3;dir:THREE.Vector3;zoom:number}|null=null;
@@ -207,9 +231,9 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       }
       if(was===null)before={target:controls.target.clone(),dir:camera.position.clone().sub(controls.target).normalize(),zoom:zoomNow()};
       // 지금 보는 방향(방위각)은 그대로, 높이만 낮춰 앞에서 봐요. 요정은 카메라 쪽으로 몸을 돌려 얼굴을 보여 줘요(island.setView)
-      const at=island.localToWorld(elf.home.clone());at.y-=.06; // 요정 발밑보다 조금 아래를 봐서 요정이 화면 위쪽(봉투 위)에 와요
+      const at=island.localToWorld(elf.home.clone());at.y+=ELF_HEIGHT*.62; // 요정(포커스 땐 1.3배) 가운데를 봐서 화면 한가운데에 와요
       const now=camera.position.clone().sub(controls.target);
-      const az=Math.atan2(now.x,now.z);
+      const az=clearAzimuth(elf,Math.atan2(now.x,now.z));
       flyTo(at,FOCUS_ZOOM,new THREE.Vector3(Math.sin(az)*Math.cos(FOCUS_ELEV),Math.sin(FOCUS_ELEV),Math.cos(az)*Math.cos(FOCUS_ELEV)));
       setTimeout(()=>hop(pin!),calm?0:MOVE_S*800);
     };
@@ -378,7 +402,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     function down(e:PointerEvent){start=e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;}
     function moveP(e:PointerEvent){if(start && Math.hypot(start.x-e.clientX,start.y-e.clientY)>7)start=null;}
     function cancel(){start=null;}
-    const hitTargets=elves.map(e=>e.hit);
+    const hitTargets=elves.map(e=>e.hit), bodies=elves.map(e=>e.body);
     function up(e:PointerEvent){
       if(!start || start.id!==e.pointerId)return;
       start=null;
@@ -386,7 +410,9 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         const code=dropRegion(e.clientX,e.clientY);
         if(code)pickRegion(code);return;
       }
-      const hit=rayAt(e.clientX,e.clientY).intersectObjects(hitTargets,false)[0];
+      // 실제 요정 모양에 먼저 맞춰 보고(겹쳐 있어도 앞에 보이는 요정), 빗나가면 둘레 구로 넉넉하게
+      const ray=rayAt(e.clientX,e.clientY);
+      const hit=ray.intersectObjects(bodies,true)[0]??ray.intersectObjects(hitTargets,false)[0];
       const pin=hit?.object.userData.elf;
       if(typeof pin==="number")focusChange.current?.(pin);
     }
@@ -431,12 +457,12 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     const envKey=new THREE.DirectionalLight(0xffffff,1.8);envKey.position.set(2,4,6);envScene.add(envKey);
     const {envelope:env,glowMat:envGlow}=buildEnvelope();
     env.traverse(o=>{o.castShadow=false;});env.scale.setScalar(.001);envScene.add(env);
-    let envMode:"sealed"|"open"|null=null, shakeT=-1;
-    envelopeCtl.current={set:mode=>{envMode=mode;},shake:()=>{shakeT=0;}};
+    let shakeT=-1;
+    shakeEnvelope.current=()=>{shakeT=0;};
     const envAt=new THREE.Vector3();
     renderer.autoClear=false;
 
-    const projected=new THREE.Vector3(), focusAt=new THREE.Vector3(), other=new THREE.Vector3();
+    const projected=new THREE.Vector3();
     let onScreen=true;
     const visibility=new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;});
     visibility.observe(canvas);
@@ -467,25 +493,10 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       // 요정 크기 · 방향: 확대할수록 조금씩 작게(붙어 있던 요정이 떨어져 보여요), 포커스한 요정은 크게 · 카메라 쪽으로
       const offsetNow=camera.position.clone().sub(controls.target);
       setIslandView(zoomNow(),previewing?null:focused,focused===null?null:Math.atan2(offsetNow.x,offsetNow.z));
-      // 포커스한 요정을 가리는 요정 · 나무는 잠깐 투명하게
-      const spot=focused===null?undefined:elves.find(e=>e.pinIndex===focused);
-      if(spot){
-        spot.holder.getWorldPosition(focusAt);focusAt.y+=ELF_HEIGHT*.6*spot.holder.scale.y;
-        const focusDepth=focusAt.distanceTo(camera.position);focusAt.project(camera);
-        const blocks=(o:THREE.Object3D,lift:number)=>{
-          o.getWorldPosition(other);other.y+=lift;
-          const depth=other.distanceTo(camera.position);other.project(camera);
-          return depth<focusDepth-.05 && Math.abs(other.x-focusAt.x)<.32 && other.y<focusAt.y+.5 && other.y>focusAt.y-.9;
-        };
-        elves.forEach((e,i)=>{if(e!==spot)setFade(i,blocks(e.holder,ELF_HEIGHT*.5*e.holder.scale.y)?.08:1);});
-        for(const tree of islandTrees)setTreeFade(tree,blocks(tree,.3)?.1:1);
-      }else if(fadedSome){
-        elves.forEach((_,i)=>setFade(i,1));for(const tree of islandTrees)setTreeFade(tree,1);
-      }
-      fadedSome=!!spot;
       renderer.clear();
       renderer.render(scene,camera);
       // 봉투
+      const envMode=envelopeMode.current;
       const showEnv=envMode!==null && focused!==null && !previewing;
       env.scale.setScalar(THREE.MathUtils.damp(env.scale.x,showEnv?ENVELOPE_SCALE:.001,10,dt));
       if(env.scale.x>.01){
@@ -536,8 +547,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     });envScene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(o.material as THREE.Material).dispose();}});moon.shadow.dispose();renderer.dispose();};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   },[sceneKey,glAttempt,tools]);
-  useEffect(()=>{envelopeCtl.current.set(envelope);},[envelope,sceneKey,glAttempt]);
-  useEffect(()=>{if(shake)envelopeCtl.current.shake();},[shake]);
+  useEffect(()=>{if(shake)shakeEnvelope.current();},[shake]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
   useEffect(()=>{
     if(!inventoryOpen)focusCamera.current(focusPin);
