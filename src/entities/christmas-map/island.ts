@@ -545,6 +545,11 @@ export function createIsland(ownerCode:string, pins:{departureSigunguCode:string
     }
     previousTime=seconds;
   }
-  return {group,animate,select,selectionOutline,placeLandmarks,updateSightlines,
+  /** 해안선(섬 · 제주 · 울릉 각각). 지도 위 꼬마전구 줄을 두르는 자리예요 */
+  const coastlines=coast.coasts.map(boundary=>boundary.map(index=>{
+    const [x,z]=coast.vertices[index] as [number,number];
+    return new T.Vector3(x,relief(x,z).y,z);
+  }));
+  return {group,animate,select,selectionOutline,placeLandmarks,updateSightlines,coastlines,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }
