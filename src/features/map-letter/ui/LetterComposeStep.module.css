@@ -7,7 +7,7 @@
 }
 @keyframes sheet-in { from { opacity: 0; transform: translateY(48px) rotateX(16deg); } }
 
-/* 본문: 줄 노트(letterText.lined) 위 도스이야기. 글꼴은 .letter */
+/* 본문: 줄 노트(letterText.lined) 위 갈무리. 글꼴은 .letter */
 .body {
   display: block; width: 100%; min-height: 112px; padding: 0; border: 0; resize: none; overflow: hidden;
   background-color: transparent; color: var(--letter-ink); outline: none;

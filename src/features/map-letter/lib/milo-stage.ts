@@ -72,7 +72,7 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
   renderer.shadowMap.type = THREE.PCFShadowMap; // r187 에서 PCFSoft 가 빠지고 PCF 가 부드러워졌어요
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0f2a20, 14, 30);
+  scene.fog = new THREE.Fog(0x0c2234, 14, 30);
   const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
   camera.position.set(0, 4.5, 15);
   const controls = new OrbitControls(camera, canvas);

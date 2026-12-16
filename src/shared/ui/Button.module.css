@@ -5,8 +5,9 @@
   transition: transform 120ms ease-out, opacity 120ms;
 }
 .button:active { transform: scale(0.98); }
-/* Primary 는 흰 3px 테두리를 둘러요(알약 스티커 느낌). 막힌 상태에서도 크기가 그대로예요 */
-.primary { background: var(--primary); color: var(--on-primary); border: 3px solid var(--on-primary); box-shadow: var(--shadow-primary); }
+/* Primary: 단색 + 테마 그림자. 밤 화면은 아래로 두꺼운 테두리가 있어서 누르면 그만큼 내려앉아요 */
+.primary { background: var(--primary); color: var(--on-primary); border: 0; box-shadow: var(--shadow-primary); font-weight: 700; }
+.primary:active, .fab:active { transform: translateY(3px); box-shadow: var(--shadow-primary-pressed, var(--shadow-primary)); }
 .neutral { background: var(--text); color: var(--on-primary); }
 .secondary { background: var(--fill); color: var(--text); }
 .destructive { background: var(--primary-tint); color: var(--primary); }
@@ -27,7 +28,7 @@
 .fab {
   position: fixed; right: max(var(--gutter), calc((100vw - var(--app-max-width)) / 2 + var(--gutter))); bottom: var(--cta-bottom); z-index: 20;
   display: inline-flex; align-items: center; gap: 6px; height: 52px; padding: 0 20px 0 18px; border-radius: var(--r-button);
-  background: var(--primary); color: var(--on-primary); border: 3px solid var(--on-primary); font-size: 16px; font-weight: 600; box-shadow: var(--shadow-primary);
+  background: var(--primary); color: var(--on-primary); border: 0; font-size: 16px; font-weight: 700; box-shadow: var(--shadow-primary); transition: transform 120ms ease-out;
 }
 
 .spinner { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: spin 700ms linear infinite; }

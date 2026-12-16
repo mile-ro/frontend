@@ -54,10 +54,10 @@
   --shadow-primary: 0 1px 18px -4px var(--primary-shadow);
   --shadow-sticker: drop-shadow(0 4px 12px rgba(28, 58, 46, 0.12));
 
-  /* 글꼴: UI 도, 편지지 안 글씨도 도스이야기 굵은체(app/layout.tsx 의 next/font) */
-  --font-ui: var(--font-dos-iyagi), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  /* 글꼴: UI 도, 편지지 안 글씨도 갈무리11(app/layout.tsx 의 next/font) */
+  --font-ui: var(--font-galmuri), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-letter: var(--font-ui);
-  /* 편지지 글씨 16/28: 도스이야기는 16px 픽셀 글꼴이라 16 에서 가장 또렷해요. 줄 노트 칸이 28 */
+  /* 편지지 글씨 16/28: 줄 노트 칸이 28 */
   --letter-size: 16px;
   --letter-line: 28px;
   --letter-tracking: 0;

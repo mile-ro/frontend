@@ -1,7 +1,7 @@
 /*
  * 편지지 (#106). 마일로 옷마다 한 장: 테두리 무늬(--frame-pattern) + 안쪽 바느질 선(--stitch) + 종이색(--sheet-bg) + 줄 노트(--rule)
  * + 꾸밈 하나(::before · ::after) + 오른쪽 위 출발 지역 소인(--stamp). 색은 theme.css --paper-*
- * 종이 안: (오브제 그림) → To. → 본문 → (글자 수) → 사진 → From.(오른쪽). 글씨는 모두 도스이야기(--font-letter)
+ * 종이 안: (오브제 그림) → To. → 본문 → (글자 수) → 사진 → From.(오른쪽). 글씨는 모두 갈무리(--font-letter)
  * 쓰기(B5)와 보기(C2 · 지도 팝업)가 같이 써요. 모르는 paper 는 기본(마일로) 편지지로 보여요
  */
 .paper {
@@ -32,7 +32,7 @@
 }
 .regionLabel { padding-bottom: 1px; border-bottom: 1px dashed currentColor; font-size: 10px; line-height: 13px; letter-spacing: 0.08em; }
 
-/* To. · 본문 · From. (도스이야기 16/28) */
+/* To. · 본문 · From. (갈무리 16/28) */
 .letter { font-family: var(--font-letter); font-size: var(--letter-size); font-weight: 400; line-height: var(--letter-line); letter-spacing: var(--letter-tracking); }
 .to { margin-top: 6px; }
 .body { white-space: pre-wrap; overflow-wrap: anywhere; }

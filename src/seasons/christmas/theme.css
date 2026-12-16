@@ -8,35 +8,54 @@
  * 지도 위 바텀시트 · 모달은 라이트 유리 그대로라 data-theme="light" 로 되돌린다.
  */
 [data-season="christmas"] {
-  /* 밤 지도 */
-  --map-ground: #0f2a20;
-  --map-block: #143528;
-  --map-road: #1d4534;
+  /* 밤 지도 (2D 지도 · 스토리 카드 바탕). 밤하늘과 같은 파랑 */
+  --map-ground: #0c2234;
+  --map-block: #123a52;
+  --map-road: #1a4a66;
   --map-label: rgba(246, 239, 223, 0.45);
   --gold: #f2c063; /* 창문 · 가로등 · 카운트다운 숫자 */
+  --gold-light: #ffd98a; /* 밤하늘 위 「마일로」 글씨 */
   --gold-haze: rgba(242, 192, 99, 0.45); /* 금색 빛 번짐 색: 카운트다운 숫자 뒤 */
   --gold-glow: 0 0 18px var(--gold-haze);
   --lamp: #ffc95c; /* 마커 뒤 빛 · 새 편지 점 · +N 배지 */
-  --night-ground: #0a1820;
-  --night-surface: #12241d;
-  --night-glass: rgba(24, 38, 31, 0.72);
+  --night-ground: #081b29;
+  --night-surface: #10283c;
+  --night-glass: rgba(16, 40, 60, 0.72);
   --night-line: rgba(255, 255, 255, 0.14);
   --shadow-night-glass: 0 8px 24px rgba(0, 0, 0, 0.3);
   --map-top-scrim: linear-gradient(180deg, rgba(10, 24, 32, 0.95) 0%, rgba(10, 24, 32, 0.65) 60%, rgba(10, 24, 32, 0) 100%);
   --snow: #ffffff;
 
   /* 어두운 바탕 위 글자 */
-  --on-dark: #f3eee4;
-  --on-dark-sub: #a3aaa6;
-  --on-dark-faint: #6c7570;
+  --on-dark: #fffaf0;
+  --on-dark-sub: #c9dcf0; /* 파란 밤하늘 위 설명 글씨 */
+  --on-dark-faint: #7f94a8;
 
-  /* 밤하늘 (A01 · C05) */
-  --sky-gradient: linear-gradient(180deg, #0d1a2a 0%, #0f2a20 55%, #0a1e17 100%);
+  /* 밤하늘 (A01 · C05): 지도와 같은 파란 밤하늘 */
+  --sky-gradient: linear-gradient(180deg, #0c2234 0, #10304a 20%, #123a52 36%, #0d2a3e 58%, #081b29 78%, #05111b 100%);
   --dark-red: #cf433e;
   --gold-muted: #d8b36a;
   --dark-slot: rgba(255, 255, 255, 0.04);
   --dark-slot-line: rgba(255, 255, 255, 0.14);
   --glow-green: #7fd29a; /* 밤 화면 초록: C3 폭죽 불꽃 · Night 토스트 체크 */
+
+  /* 라이트 화면(시작 · 시트 · 팝업) 버튼: 밤하늘 남색 + 아래 진한 남색 테두리. 밤 화면 크림 버튼과 짝이에요 */
+  --navy-button: #10304a;
+  --navy-button-ink: #fff8ea;
+  --primary-shadow: #061a2b;
+  --shadow-navy-button: 0 4px 0 var(--primary-shadow), 0 8px 18px rgba(16, 48, 74, 0.22);
+  --shadow-navy-button-pressed: 0 1px 0 var(--primary-shadow), 0 4px 10px rgba(16, 48, 74, 0.2);
+  --primary: var(--navy-button);
+  --on-primary: var(--navy-button-ink);
+  --shadow-primary: var(--shadow-navy-button);
+  --shadow-primary-pressed: var(--shadow-navy-button-pressed);
+
+  /* 밤 화면 크림 버튼 */
+  --cream-button: #fff4dc;
+  --cream-button-ink: #10304a;
+  --cream-button-edge: #c99a4e;
+  /* 버튼 · FAB 는 모서리만 둥근 네모(픽셀 글꼴과 맞춰요) */
+  --r-button: 14px;
 }
 
 /* 지도 · 밤하늘: 글자 역할 토큰만 바꿔 끼운다. 화면 구조는 그대로 */
@@ -55,14 +74,25 @@
   --toast-check: var(--glow-green);
   color: var(--text);
 }
-[data-season="christmas"] [data-theme="map"] { background: var(--map-ground); }
+[data-season="christmas"] [data-theme="map"] { background: var(--sky-gradient); } /* 지도가 뜨기 전에도 같은 밤하늘 */
 [data-season="christmas"] [data-theme="stage"] { background: transparent; --fill: var(--night-glass); } /* 편지 쓰기: 뒤의 3D 무대(MiloStage)가 보여요 */
-[data-season="christmas"] [data-theme="sky"] {
-  --primary: var(--dark-red);
-  --shadow-primary: none;
-  background: var(--sky-gradient);
+/*
+ * 밤 화면(첫 화면 · 지도 · 편지 쓰기 · 밤하늘) 버튼: 크림색 + 아래로 딱 떨어지는 금빛 테두리(픽셀 게임 버튼).
+ * 누르면 버튼이 그 두께만큼 내려앉아요(Button.module.css .primary:active)
+ */
+[data-season="christmas"] :is([data-theme="map"], [data-theme="stage"], [data-theme="sky"]) {
+  --primary: var(--cream-button);
+  --on-primary: var(--cream-button-ink);
+  --shadow-primary: 0 5px 0 var(--cream-button-edge), 0 12px 26px rgba(2, 10, 22, 0.5);
+  --shadow-primary-pressed: 0 2px 0 var(--cream-button-edge), 0 6px 14px rgba(2, 10, 22, 0.45);
 }
+[data-season="christmas"] [data-theme="sky"] { background: var(--sky-gradient); }
 [data-season="christmas"] [data-theme="light"] {
+  /* 밤 화면 위에 뜬 시트 · 팝업은 라이트 버튼으로 되돌려요 */
+  --primary: var(--navy-button);
+  --on-primary: var(--navy-button-ink);
+  --shadow-primary: var(--shadow-navy-button);
+  --shadow-primary-pressed: var(--shadow-navy-button-pressed);
   --text: #16201c;
   --text-sub: #5e6964;
   --text-faint: #8a938f;
