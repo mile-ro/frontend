@@ -501,7 +501,7 @@ export function MapScene({data:mapData,focusLetterId=null,onPinClick,onEditingCh
   }
   return <div className={styles.screen}><canvas key={glAttempt} className={styles.canvas} ref={canvasRef} role="img" aria-label={`${data.name}의 마일섬. 편지 ${data.letterCount}통`}/>
     {/* 3D 는 화면을 눌러야만 지역 · 편지가 열려서, 키보드 · 스크린리더용 목록을 따로 둔다 (화면에는 안 보임) */}
-    <ul className={styles.srOnly} aria-label="편지가 도착한 지역">
+    <ul className={glFailed?styles.glList:styles.srOnly} aria-label="편지가 도착한 지역">
       {regions.map(code=><li key={code}>
         <button type="button" onClick={()=>chooseRegion.current(code)}>{regionLabel(code)} 편지 {data.pins.filter(p=>!isInTransit(p)&&p.departureSigunguCode===code).length}통 보기</button>
         {onPinClick && data.pins.filter(p=>!isInTransit(p)&&p.departureSigunguCode===code&&p.letterId!==null).map(p=>

@@ -4,7 +4,7 @@
 .regionLabels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .regionLabels span{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;border-radius:12px;padding:3px 8px;color:#fff9e9;background:#123b2bdd;font-size:11px}
 .landmarkBack{position:absolute;z-index:2;left:50%;transform:translateX(-50%);white-space:nowrap;padding:10px 16px;border:1px solid #ffffff35;border-radius:22px;background:#193e32ed;color:#fff9e9}
-.landmarkBack{top:auto;bottom:calc(max(28px,env(safe-area-inset-bottom)) + 64px)} /* 위쪽은 헤더(이름 · 편지 수 · 오픈까지 시계)가 차지해서, 아래 버튼 줄(보관함 · 스토리 카드) 바로 위에 둔다 */
+.landmarkBack{top:calc(env(safe-area-inset-top) + 180px)} /* 헤더(이름 · 편지 수 · 오픈까지 시계)는 위 165px 까지, 아래 도구 버튼 · 친구 화면 시트는 아래쪽이라 둘 사이 빈 띠에 둔다 */
 .inventoryToggle{position:absolute;z-index:2;bottom:max(28px,env(safe-area-inset-bottom));left:16px;border:1px solid #d5cc9d60;border-radius:28px;padding:14px 18px;background:#193d30ed;color:#fff6e3;font-weight:650}
 .buildHud,.tray,.toast{position:absolute;z-index:3}
 .buildHud{inset:max(18px,env(safe-area-inset-top)) 16px auto;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
@@ -39,8 +39,10 @@
 /* 도구 버튼(보관함 · 기찻길 · 카드)은 왼쪽 아래에 세로로 쌓아요. 오른쪽 아래는 「편지 받기」(Fab) 자리예요 */
 .tools{position:absolute;z-index:2;left:16px;bottom:var(--cta-bottom);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .tools button{position:static;transform:none}
+@media (max-width:340px){.tools button{padding:14px 12px;font-size:14px}} /* 폭 320 에서 오른쪽 「편지 받기」와 안 닿게 */
 
 .glFailed{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#0b1912e6;color:#fff8e1;text-align:center;padding:24px}
 .glFailed button{border:1px solid #ffffff40;border-radius:20px;padding:8px 16px;background:transparent;color:inherit}
 .cardError{position:absolute;z-index:3;left:50%;bottom:calc(var(--cta-bottom) + 112px);transform:translateX(-50%);padding:8px 14px;border-radius:16px;background:#fff3cb;color:#61431c;white-space:nowrap}
+.glList{position:absolute;z-index:4;left:16px;right:16px;bottom:calc(var(--cta-bottom) + 72px);max-height:30%;overflow:auto;display:flex;flex-direction:column;gap:6px;list-style:none;padding:0}.glList>li>button:first-child{display:none}.glList button{width:100%;padding:10px 14px;border:1px solid #ffffff40;border-radius:16px;background:#193d30ed;color:#fff8e1}
 .srOnly{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;list-style:none}
