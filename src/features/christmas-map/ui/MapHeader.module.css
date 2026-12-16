@@ -1,16 +1,20 @@
 .header { position: relative; display: flex; flex-direction: column; align-items: stretch; padding: 18px var(--gutter) 0; }
-/* 지도 위쪽 전체 어두운 레이어 (위 → 아래 그라데이션). 지도 터치는 막지 않아요 */
+/* 섬 위쪽 전체 어두운 레이어 (위 → 아래 그라데이션). 섬 터치는 막지 않아요 */
 .header::before {
   content: ""; position: absolute; inset: calc(-1 * env(safe-area-inset-top)) 0 -96px; z-index: -1;
   background: var(--map-top-scrim); pointer-events: none;
 }
-.name { display: flex; align-items: center; gap: 4px; font-size: 26px; font-weight: 600; line-height: 35px; letter-spacing: -0.02em; color: var(--on-dark); }
-.count { margin-top: 2px; font-size: 15px; line-height: 22px; color: var(--on-dark-sub); }
+.name { padding-right: 120px; font-size: 26px; font-weight: 400; line-height: 35px; letter-spacing: -0.02em; color: var(--on-dark); overflow-wrap: anywhere; }
+.count { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 15px; line-height: 22px; color: var(--on-dark-sub); }
 .header > [role="timer"] { margin-top: 20px; }
-.pin { flex: none; color: var(--green); }
-/* 유저 아이콘: 밤 유리 원 40. 헤더 오른쪽 위 */
-.my {
-  position: absolute; top: 18px; right: var(--gutter); display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
-  color: var(--on-dark);
-  background: var(--night-glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass);
+
+/* 오른쪽 위: 마일스톤 · 플레이어. 이름표 테마(밤 유리 + 금테) */
+.corner { position: absolute; top: 18px; right: var(--gutter); display: flex; align-items: center; gap: 8px; }
+.stone, .player {
+  display: inline-flex; align-items: center; justify-content: center; height: 40px; color: var(--on-dark);
+  background: var(--plate-bg); border: 2px solid var(--plate-line-soft); border-radius: var(--r-button); box-shadow: var(--shadow-night-glass);
 }
+.stone { gap: 5px; padding: 0 11px 0 9px; }
+.stoneValue { font-size: 15px; line-height: 1; color: var(--gold-light); }
+.player { width: 40px; border-color: var(--plate-line); }
+button.stone:active, .player:active { transform: translateY(1px); }

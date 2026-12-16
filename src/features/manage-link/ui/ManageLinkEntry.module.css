@@ -1,4 +1,4 @@
-/* Figma D1 · D3: 위쪽 슬픈 마일로 98×86 (상태 바 아래 약 130), 제목 가운데, 입력, 아래 CTA */
-.art { display: block; width: 98px; height: 86px; margin: 104px auto 0; object-fit: contain; }
+/* D1 · D3: 위쪽 시무룩한 픽셀 마일로 (404 와 같은 자리), 제목 가운데, 입력, 아래 CTA */
+.art { display: block; margin: 104px auto 0; }
 .form { padding-top: 12px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } /* 화면에는 입력 아래 글로 보이고, 스크린 리더에는 알림으로 읽혀요 */

@@ -1,10 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import Script from "next/script";
 import { useState } from "react";
 import { copyText } from "@/shared/lib/copy-text";
-import { Button, Dialog, LinkBox, SheetActions } from "@/shared/ui";
+import { Button, Dialog, LinkBox, PixelIcon, SheetActions } from "@/shared/ui";
 import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "../lib/kakao";
 import styles from "./ManageLinkSheet.module.css";
 
@@ -52,7 +51,7 @@ export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, on
     <Dialog
       open
       onClose={() => (canClose ? onClose() : setNudge(true))}
-      art={<Image src="/seasons/christmas/objects/tree.webp" alt="" width={120} height={120} />}
+      art={<PixelIcon name="key" size={84} />}
       title={opened ? "새 관리 링크로\n언제든 열어요" : renewed ? "새 관리 링크로\n12월 25일에 열어요" : "12월 25일,\n이 링크로 열어요"}
       description={opened ? "링크를 기억하기 쉬운 곳에 저장하고\n내 마일섬과 편지를 다시 보러와요" : "링크를 기억하기 쉬운 곳에 저장하고\n크리스마스에 편지를 보러와요"}
     >

@@ -1,8 +1,7 @@
 "use client";
 
 import { regionLabel } from "@/entities/sigungu/lib/regions";
-import { DEFAULT_ART, envelopeArt } from "@/seasons/christmas/objects";
-import { Button, Dialog, RemoteImage } from "@/shared/ui";
+import { Button, Dialog, PixelIcon } from "@/shared/ui";
 import { subjectJosa, type Arrival } from "../lib/arrival";
 import styles from "./LetterArrivalPopup.module.css";
 
@@ -12,7 +11,7 @@ import styles from "./LetterArrivalPopup.module.css";
  * - 여러 사람: 「산타 3 외 2명이 편지를 두고갔어요!」 + 「지금 섬에서 확인해보세요」
  * 언제 띄우고 무엇을 본 것으로 남길지는 app/map 과 lib/arrival 이 정해요.
  */
-export function LetterArrivalPopup({ arrival, onClose, onExpired }: { arrival: Arrival; onClose: () => void; onExpired?: () => void }) {
+export function LetterArrivalPopup({ arrival, onClose }: { arrival: Arrival; onClose: () => void }) {
   const { first, others } = arrival;
   const nick = first.senderNickname;
   const single = others === 0;
@@ -21,7 +20,7 @@ export function LetterArrivalPopup({ arrival, onClose, onExpired }: { arrival: A
     <Dialog
       open
       onClose={onClose}
-      art={<RemoteImage className={styles.art} src={envelopeArt(first.envelopeDesign, first.envelopeImageUrl)} fallback={DEFAULT_ART} alt="" onExpired={onExpired} />}
+      art={<PixelIcon name="envelope" size={96} className={styles.art} />}
       title={single ? `방금 ${nick}${subjectJosa(nick)}\n편지를 두고갔어요!` : `${nick} 외 ${others}명이\n편지를 두고갔어요!`}
       description={single ? (from ? `${from}에서 보냄` : undefined) : "지금 섬에서 확인해보세요"}
     >

@@ -5,7 +5,8 @@
  *   data-theme="sky" : 눈 내리는 밤하늘 (A01 · C05)
  *   data-theme="stage" : 편지 쓰기 3D 무대 위 투명 화면 (B2 ~ B6)
  * 배경 사진은 ScreenLayout backdrop → [data-backdrop="이름"] 토큰 (아래 「배경 사진」)
- * 지도 위 바텀시트 · 모달은 라이트 유리 그대로라 data-theme="light" 로 되돌린다.
+ *   data-theme="plate" : 바텀시트 · 팝업 (#124 이름표 테마: 밤 유리 + 금테). 어느 화면 위에서도 같은 모양
+ *   data-theme="light" : 편지지 · 라이트 화면 안에서 다시 라이트로 되돌릴 때
  */
 [data-season="christmas"] {
   /* 밤 지도 (2D 지도 · 스토리 카드 바탕). 밤하늘과 같은 파랑 */
@@ -56,12 +57,31 @@
   --cream-button-edge: #c99a4e;
   /* 버튼 · FAB 는 모서리만 둥근 네모(픽셀 글꼴과 맞춰요) */
   --r-button: 14px;
+
+  /*
+   * 이름표 테마 (#124): 「전달할까요?」 닉네임 이름표처럼 밤 유리 + 금테. 시트 · 팝업 · 섬 위 버튼 · 이름표가 모두 이 모양이에요
+   * (예전에는 라이트 유리 시트와 검정 버튼이 섞여 있었어요)
+   */
+  --pixel-ink: #10304a;
+  --plate-bg: rgba(14, 36, 56, 0.9);
+  --plate-bg-solid: #10283c;
+  --plate-line: var(--gold);
+  --plate-line-soft: rgba(242, 192, 99, 0.45);
+  --plate-shadow: 0 0 14px rgba(242, 192, 99, 0.28), 0 10px 28px rgba(0, 0, 0, 0.38);
+  --plate-radius: 16px;
+
+  /* 2D 마일섬 (3D 를 못 그릴 때, #124). 3D 섬 · 편지 쓰기 섬과 같은 색 */
+  --island-snow: #f3f6f8;
+  --island-grass: #4d8a5a;
+  --island-rock: #a77b52;
+  --island-melt: #c9b24a; /* 요정이 있는 지역이 노란빛으로 녹은 자리 */
 }
 
 /* 지도 · 밤하늘: 글자 역할 토큰만 바꿔 끼운다. 화면 구조는 그대로 */
 [data-season="christmas"] [data-theme="map"],
 [data-season="christmas"] [data-theme="sky"],
-[data-season="christmas"] [data-theme="stage"] {
+[data-season="christmas"] [data-theme="stage"],
+[data-season="christmas"] [data-theme="plate"] {
   --text: var(--on-dark);
   --text-sub: var(--on-dark-sub);
   --text-faint: var(--on-dark-faint);
@@ -75,12 +95,21 @@
   color: var(--text);
 }
 [data-season="christmas"] [data-theme="map"] { background: var(--sky-gradient); } /* 지도가 뜨기 전에도 같은 밤하늘 */
+/* 시트 · 팝업 (#124 이름표 테마): 밤 글자 토큰 + 크림 버튼. 안쪽 칸(링크 박스 · 입력)은 살짝 밝은 밤색 */
+[data-season="christmas"] [data-theme="plate"] { --fill: rgba(255, 255, 255, 0.08); }
+/* 밤 화면 · 시트의 유리 면(입력칸 · 아이콘 버튼)도 라이트 유리 대신 밤 유리 + 옅은 금테 (#124 한 테마) */
+[data-season="christmas"] :is([data-theme="map"], [data-theme="sky"], [data-theme="plate"]) {
+  --glass: var(--night-glass);
+  --glass-line: var(--plate-line-soft);
+  --shadow-glass: var(--shadow-night-glass);
+  --surface: var(--night-surface);
+}
 [data-season="christmas"] [data-theme="stage"] { background: transparent; --fill: var(--night-glass); } /* 편지 쓰기: 뒤의 3D 무대(MiloStage)가 보여요 */
 /*
  * 밤 화면(첫 화면 · 지도 · 편지 쓰기 · 밤하늘) 버튼: 크림색 + 아래로 딱 떨어지는 금빛 테두리(픽셀 게임 버튼).
  * 누르면 버튼이 그 두께만큼 내려앉아요(Button.module.css .primary:active)
  */
-[data-season="christmas"] :is([data-theme="map"], [data-theme="stage"], [data-theme="sky"]) {
+[data-season="christmas"] :is([data-theme="map"], [data-theme="stage"], [data-theme="sky"], [data-theme="plate"]) {
   --primary: var(--cream-button);
   --on-primary: var(--cream-button-ink);
   --shadow-primary: 0 5px 0 var(--cream-button-edge), 0 12px 26px rgba(2, 10, 22, 0.5);

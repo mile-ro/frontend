@@ -1,12 +1,12 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
+import dynamic from "next/dynamic";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
-import { MapCanvas } from "@/entities/christmas-map/ui/MapCanvas";
 import { normalizeLayout } from "@/entities/letter/lib/photo-layout";
 import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
@@ -44,6 +44,8 @@ import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToa
 type Step = "nickname" | "object" | "face" | "sticker" | "location" | "compose" | "seal" | "sent";
 /** 단계마다 3D 무대 카메라 (features/map-letter/lib/milo-stage.ts) */
 const SHOT: Record<Exclude<Step, "sent">, StageShot> = { object: "pick", face: "face", sticker: "pick", nickname: "name", location: "place", compose: "write", seal: "seal" };
+// B7 친구 눈섬. three.js 는 첫 청크에 안 들어가게 나눠서 불러와요(서버에서는 그리지 않음)
+const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").then((m) => m.MapScene), { ssr: false });
 const SENT_PAUSE_MS = 500; // 마일로가 봉투를 받고 뛴 뒤 전송 완료로 넘어가기 전 잠깐
 
 /**
@@ -104,8 +106,17 @@ export function WriteFlow() {
   }, [hasDraft]);
   const [leaveOpen, setLeaveOpen] = useState(false); // 저장 전 글이 있을 때 나갈지 묻는 Dialog
   const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
+  const [sentFocus, setSentFocus] = useState<number | null | undefined>(undefined); // B7 에서 다가가 있는 요정. undefined = 처음(내 요정)
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
   const letter = draft.data;
+  // B7: 섬 전체를 잠깐 보여 준 뒤 내 요정에게 다가가요(마일섬에서 요정을 누를 때와 같은 확대 전환)
+  const sentShown = (step === "sent" || letter?.status === "SEALED") && !flying;
+  const [sentArrived, setSentArrived] = useState(false);
+  useEffect(() => {
+    if (!sentShown) return;
+    const t = setTimeout(() => setSentArrived(true), 900);
+    return () => clearTimeout(t);
+  }, [sentShown]);
   const content = edited ?? letter?.content ?? "";
   const [nickEdited, setNickEdited] = useState<string | null>(null); // 손대기 전에는 서버 닉네임
   const nickname = nickEdited ?? letter?.senderNickname ?? "";
@@ -386,20 +397,21 @@ export function WriteFlow() {
   // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
   const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
   const onStage = (screen: ReactNode) => (
-    <MiloStage outfit={milo.outfit} image={milo.image} faceAt={milo.faceAt} face={face} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
+    <MiloStage outfit={milo.outfit} face={face} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
 
   if ((step === "sent" || letter.status === "SEALED") && !flying) {
     // C04 전송 완료. 봉인한 편지는 다시 고칠 수 없어서 「닫기」는 친구 마일섬으로
-    // 친구 화면 pins 에는 내 편지 표시가 없어서, 닉네임 · 출발 지역이 같은 핀 하나를 내 편지로 보고 지도를 그리로 옮겨요
+    // 친구 화면 pins 에는 내 편지 표시가 없어서, 닉네임 · 출발 지역이 같은 핀 하나를 내 요정으로 보고 섬에서 그리로 다가가요
+    // 내 편지는 아직 가는 중이지만 B7 에서는 섬에 세워 둬요(mineIndex)
     const pins = map.data.pins;
     const mineAt = pins.findLastIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
     return (
       <SentStep
         mapName={map.data.name}
-        map={<MapCanvas pins={pins} homeCode={map.data.ownerSigunguCode} focusIndex={mineAt >= 0 ? mineAt : null} mineIndex={mineAt >= 0 ? mineAt : null} focusTop={230} />}
+        map={<MapScene data={map.data} focusPin={sentFocus === undefined ? (sentArrived && mineAt >= 0 ? mineAt : null) : sentFocus} onFocusChange={setSentFocus} mineIndex={mineAt >= 0 ? mineAt : null} />}
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
         onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
         onOneOnOne={() => setOneOnOneOpen(true)}

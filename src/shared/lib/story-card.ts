@@ -3,7 +3,7 @@
  * 색은 hex 를 다시 쓰지 않고 화면의 CSS 토큰을 읽어요(theme 요소를 넘겨 받아요).
  * 인앱 브라우저는 파일 다운로드가 막혀서, 이 이미지를 <img> 로 띄워 길게 눌러 저장하는 게 기본이에요 (ARCHITECTURE §3-2)
  */
-export type StoryCard = { eyebrow: string; title: string; imageSrc: string };
+export type StoryCard = { eyebrow: string; title: string; imageSrc?: string }; // imageSrc 가 없으면 그림 없이 글자만
 
 const W = 1080;
 const H = 1920;
@@ -47,20 +47,22 @@ export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<
   }
   ctx.globalAlpha = 1;
 
-  // 편지 오브제 + 금빛
-  const img = await loadImage(card.imageSrc);
-  const iw = 560;
-  const ih = (img.height / img.width) * iw;
-  const cx = W / 2;
-  const cy = 760;
-  const glow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 420);
-  glow.addColorStop(0, v("--lamp"));
-  glow.addColorStop(1, "transparent");
-  ctx.globalAlpha = 0.35;
-  ctx.fillStyle = glow;
-  ctx.fillRect(cx - 420, cy - 420, 840, 840);
-  ctx.globalAlpha = 1;
-  ctx.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih);
+  // 가운데 그림(섬) + 금빛
+  if (card.imageSrc) {
+    const img = await loadImage(card.imageSrc);
+    const iw = img.height < img.width * 1.3 ? W - 60 : 560; // 거의 네모난 그림(섬 스냅숏)은 카드 폭 가득
+    const ih = (img.height / img.width) * iw;
+    const cx = W / 2;
+    const cy = 760;
+    const glow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 420);
+    glow.addColorStop(0, v("--lamp"));
+    glow.addColorStop(1, "transparent");
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 420, cy - 420, 840, 840);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih);
+  }
 
   // 글자 (왼쪽 아래)
   ctx.textBaseline = "alphabetic";
@@ -97,7 +99,7 @@ export async function drawArrivalCard(card: ArrivalCard, themeEl: Element): Prom
   ctx.fillStyle = v("--night-ground");
   ctx.fillRect(0, 0, W, H);
 
-  // 선물 자리 (Figma 160 원, 위 72). 선물 3D 그림이 아직 없어서 편지 오브제 + 금빛으로 채워요
+  // 선물 자리 (Figma 160 원, 위 72). 픽셀 빨간 봉투(#124) + 금빛으로 채워요
   const img = await loadImage(card.imageSrc);
   const cx = W / 2;
   const cy = (72 + 80) * X;

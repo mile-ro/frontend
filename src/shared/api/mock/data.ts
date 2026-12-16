@@ -90,10 +90,26 @@ function initialState() {
 
 export const store = initialState();
 
-/** 목업 서버 시각. NEXT_PUBLIC_API_MOCK_NOW 가 있으면 그 시각에서 출발해 기기 시계대로 흘러가요 (0시를 넘기는 시나리오용) */
+/**
+ * 목업 서버 시각. NEXT_PUBLIC_API_MOCK_NOW 가 있으면 그 시각에서 출발해 기기 시계대로 흘러가요 (0시를 넘기는 시나리오용).
+ * 시연용으로 주소에 ?mockNow=2026-12-25T09:00:00%2B09:00 을 붙이면 그 시각이 이긴다(이 탭 동안 기억, ?mockNow= 로 지워요)
+ */
 const mockStart = Date.now();
+function urlMockNow() {
+  if (typeof window === "undefined") return undefined;
+  const asked = new URLSearchParams(window.location.search).get("mockNow");
+  try {
+    if (asked !== null) {
+      if (asked) sessionStorage.setItem("mockNow", asked); else sessionStorage.removeItem("mockNow");
+    }
+    return sessionStorage.getItem("mockNow") ?? undefined;
+  } catch {
+    return asked || undefined;
+  }
+}
+const startAt = urlMockNow() ?? publicEnv.apiMockNow;
 export function mockNow(): number {
-  const base = publicEnv.apiMockNow ? Date.parse(publicEnv.apiMockNow) : NaN;
+  const base = startAt ? Date.parse(startAt) : NaN;
   return Number.isNaN(base) ? Date.now() : base + (Date.now() - mockStart);
 }
 

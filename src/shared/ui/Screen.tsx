@@ -62,6 +62,21 @@ export function Countdown({ label = "오픈까지", value, plain }: { label?: st
   // value 는 「DD:HH:MM:SS」. 화면엔 「02 : 14 : 03 : 22」처럼 띄워 쓰고, 스크린 리더엔 「2일 14시간 3분 22초」로 읽혀요
   const parts = value.split(":");
   const spoken = parts.length === 4 ? parts.map((n, i) => `${Number(n)}${["일", "시간", "분", "초"][i]}`).join(" ") : value;
+  if (plain && parts.length === 4) {
+    // 섬 헤더(#124): 카드 · 전광판 점 없이 섬 글꼴 숫자 네 칸 + 아래 작은 단위. 칸 사이는 금빛 점 두 개
+    return (
+      <div className={styles.countdown} data-plain role="timer" aria-label={`${label} ${spoken}`}>
+        <span className={styles.countdownLabel}>{label}</span>
+        <span className={styles.units} aria-hidden>
+          {parts.map((n, i) => (
+            <span key={i} className={styles.unit}>
+              <b>{n}</b><small>{["일", "시간", "분", "초"][i]}</small>
+            </span>
+          ))}
+        </span>
+      </div>
+    );
+  }
   return (
     <div className={styles.countdown} data-plain={plain || undefined} role="timer" aria-label={`${label} ${spoken}`}>
       <span className={styles.countdownLabel}>{label}</span>
