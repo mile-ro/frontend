@@ -18,7 +18,7 @@ const galmuri = localFont({
 });
 
 // 카운트다운 점 숫자만 쓰는 도스이야기 굵은체(DOSIyagiBoldface, leedheo 제작, https://github.com/hurss/fonts, MIT).
-// 지도 화면에서만 쓰여서 미리 받지 않아요(preload: false)
+// 카운트다운이 있는 화면(지도 · 시작)에서만 받으면 돼서 미리 받지 않아요(preload: false)
 const dosIyagi = localFont({
   src: "./fonts/dos-iyagi-boldface.woff2",
   weight: "100 900",
