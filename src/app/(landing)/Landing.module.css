@@ -1,14 +1,69 @@
-/* Figma v3.3 A01 (3293:49421): 상태 바 아래 31 에 「마일로」, 그 아래 제목 */
+/* A01 첫 화면: 위는 어두운 밤, 섬 뒤가 트리 불빛으로 환해요 */
+.sky {
+  position: absolute; inset: 0;
+  background: var(--sky-gradient);
+}
+
 .brand {
   padding-top: 31px;
   text-align: center;
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 400;
   line-height: 26px;
-  letter-spacing: -0.01em;
-  color: var(--on-dark);
-  opacity: 0.72;
+  letter-spacing: 0.2em;
+  color: var(--gold-light, var(--gold));
 }
+
+/* 제목은 갈무리 굵게. 아래로 1px 남색 그림자를 둬서 픽셀 글자가 하늘 위에서 또렷해요 */
+.title { padding: 14px var(--gutter) 0; text-align: center; white-space: pre-line; }
+.title h1 {
+  display: flex; flex-direction: column;
+  font-size: 28px; font-weight: 700; line-height: 42px; letter-spacing: 0; color: var(--on-dark);
+  text-shadow: 0 2px 0 rgba(8, 24, 40, 0.9), 0 0 18px rgba(120, 180, 255, 0.25);
+}
+
+/* 섬: 제목과 버튼 사이를 다 쓰고, 뒤에 트리 불빛 */
+.island { position: relative; flex: 1; min-height: 140px; max-height: 460px; margin: -12px calc(var(--gutter) * -1) 0; }
+.island::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 150%; height: 70%; translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(255, 178, 64, 0.4), rgba(255, 160, 50, 0.18) 45%, transparent);
+  pointer-events: none;
+}
+.island canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 26px rgba(255, 160, 56, 0.38)); }
+
+/* 버튼 색은 밤 화면 공통 크림 버튼(theme.css), 아래 링크만 하늘색 */
+.have { font-size: 14px; font-weight: 400; color: var(--on-dark-sub); }
 
 /* CTA 가 두 줄(54 + 4 + 44)이라 토스트를 그 위 12 에 띄워요 */
 .toastAboveTwoButtons { display: contents; --toast-offset: 114px; } /* 버튼 사이 간격에 끼지 않게 */
+
+/* 들어올 때: 「마일로」 → 제목 한 줄씩 → 섬 → 버튼 순서로 떠올라요 */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); filter: blur(6px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.brand { animation: fade 0.6s ease-out 0.05s both; }
+.line { display: block; animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.line:nth-child(1) { animation-delay: 0.15s; }
+.line:nth-child(2) { animation-delay: 0.4s; }
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.65s both; }
+@media (max-height: 480px) { .stage { display: none; } } /* 가로 모드: 섬 자리가 없어서 섬을 빼고 글자 · 버튼만 */
+.actions { display: flex; flex-direction: column; gap: 4px; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.95s both; }
+
+/* 나갈 때: 글자 · 섬 · 버튼이 살짝 올라가며 흐려지고, 다음 화면 바탕색(A02 종이)이 덮어요 */
+.title, .stage, .actions { transition: opacity 0.3s ease, transform 0.42s ease; }
+.title[data-leaving], .actions[data-leaving] { opacity: 0 !important; transform: translateY(-10px) !important; }
+.stage[data-leaving] { opacity: 0 !important; }
+.stage[data-leaving] { transform: scale(1.04) !important; }
+.veil { position: fixed; inset: 0; z-index: 50; background: #f5f5f4; opacity: 0; pointer-events: none; transition: opacity 0.42s ease 0.08s; }
+.veil[data-on] { opacity: 1; pointer-events: auto; }
+
+/* 움직임 줄이기: 움직임 없이 천천히 나타나기만. globals.css 가 모든 애니메이션 · 전환을 0.01ms 로 줄여서 여기만 다시 풀어요 */
+@media (prefers-reduced-motion: reduce) {
+  .brand, .line, .stage, .actions { animation-name: fade !important; animation-duration: 0.7s !important; }
+  .title, .stage, .actions { transition-property: opacity !important; transition-duration: 0.3s !important; }
+  .title[data-leaving], .actions[data-leaving], .stage[data-leaving] { transform: none !important; }
+  .veil { transition-duration: 0.42s !important; }
+}
+
+/* 제목 아래 작은 설명 두 줄 */
+.sub { margin-top: 14px; font-size: 13px; line-height: 21px; white-space: pre-line; color: var(--on-dark-sub); animation: rise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.55s both; }
+@media (prefers-reduced-motion: reduce) { .sub { animation-name: fade !important; animation-duration: 0.7s !important; } }
