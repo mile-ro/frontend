@@ -23,7 +23,7 @@
 }
 
 /* 섬: 제목과 버튼 사이를 다 쓰고, 뒤에 트리 불빛 */
-.island { position: relative; height: clamp(300px, 50dvh, 460px); margin: -12px calc(var(--gutter) * -1) 0; }
+.island { position: relative; flex: 1; min-height: 140px; max-height: 460px; margin: -12px calc(var(--gutter) * -1) 0; }
 .island::before {
   content: ""; position: absolute; left: 50%; top: 50%; width: 150%; height: 70%; translate: -50% -50%;
   background: radial-gradient(closest-side, rgba(255, 178, 64, 0.4), rgba(255, 160, 50, 0.18) 45%, transparent);
@@ -44,7 +44,8 @@
 .line { display: block; animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
 .line:nth-child(1) { animation-delay: 0.15s; }
 .line:nth-child(2) { animation-delay: 0.4s; }
-.stage { height: 100%; animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.65s both; }
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.65s both; }
+@media (max-height: 480px) { .stage { display: none; } } /* 가로 모드: 섬 자리가 없어서 섬을 빼고 글자 · 버튼만 */
 .actions { display: flex; flex-direction: column; gap: 4px; animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.95s both; }
 
 /* 나갈 때: 글자 · 섬 · 버튼이 살짝 올라가며 흐려지고, 다음 화면 바탕색(A02 종이)이 덮어요 */

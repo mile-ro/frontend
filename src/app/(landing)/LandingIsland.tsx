@@ -19,6 +19,7 @@ const ROAM = 2.5; // 섬 가운데에서 이만큼 안에서만 돌아다녀요
 const TREE_GAP = 0.85; // 트리에 부딪히지 않게(트리 둘레 반지름)
 /** 트리 자리 후보: 섬 오른쪽 위(화면 안쪽). 마일로가 노는 가운데를 비워 둬요. 첫 번째로 땅이 있는 곳에 세워요 */
 const TREE_SPOTS: [number, number][] = [[1.7, -1.1], [1.5, -0.9], [1.9, -0.7], [1.3, -1.2], [1.2, -0.6]];
+const SEEN_H = 5.6; // 섬(트리 · 기찻길 포함)이 잘리지 않으려면 세로로 보여야 하는 높이(섬 단위). 값은 눈으로 맞춘 것
 const VIEW = 7.4; // 화면 가로에 보이는 섬 폭
 
 type Kind = { outfit: MiloOutfit; speed: number; waddle: number; slide?: boolean; tricks: Trick[] };
@@ -142,7 +143,7 @@ export function LandingIsland() {
       const { clientWidth: W, clientHeight: H } = canvas;
       if (!W || !H) return;
       r.setSize(W, H, false);
-      const s = VIEW / Math.min(W, 430);
+      const s = Math.max(VIEW / Math.min(W, 430), SEEN_H / H); // 가로 기준이되, 세로가 낮으면 섬이 잘리지 않게 더 멀리
       Object.assign(cam, { left: (-W / 2) * s, right: (W / 2) * s, top: (H / 2) * s, bottom: (-H / 2) * s });
       cam.updateProjectionMatrix();
     };

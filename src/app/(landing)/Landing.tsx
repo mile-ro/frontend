@@ -54,6 +54,7 @@ export function Landing() {
 
   return (
     <ScreenLayout
+      fit
       theme="sky"
       background={<div className={styles.sky}><Snowfall /></div>}
       top={<p className={styles.brand}>마일로</p>}
