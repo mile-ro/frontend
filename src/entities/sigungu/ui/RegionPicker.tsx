@@ -66,6 +66,12 @@ export function RegionPicker({ value, onChange, onLocateFail, onQueryChange, onL
     return () => ro.disconnect();
   }, [codes.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // iOS 는 목록 줄을 눌러도 검색 입력의 포커스가 빠지지 않아 키보드가 그대로 남아요. 고르면 키보드를 내려요
+  const pick = (code: string) => {
+    document.getElementById(REGION_SEARCH_ID)?.blur();
+    onChange(code);
+  };
+
   const onLocate = async () => {
     if (locating) return;
     setLocating(true);
@@ -89,7 +95,7 @@ export function RegionPicker({ value, onChange, onLocateFail, onQueryChange, onL
         <div className={styles.listBox} data-more={bar?.more || undefined}>
           <List className={styles.list} ref={list} onScroll={measure}>
             {codes.map((code) => (
-              <ListRow key={code} title={regionLabel(code)} sub={sidoLabel(code)} selected={code === value} onClick={() => onChange(code)} />
+              <ListRow key={code} title={regionLabel(code)} sub={sidoLabel(code)} selected={code === value} onClick={() => pick(code)} />
             ))}
           </List>
           {bar && <span className={styles.bar} style={{ height: bar.size, transform: `translateY(${bar.top}px)` }} aria-hidden />}
