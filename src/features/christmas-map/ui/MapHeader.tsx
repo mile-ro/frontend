@@ -19,8 +19,8 @@ export function MapHeader({ name, letterCount, milestone, countdown, onMenu, onM
     <header className={styles.header}>
       <div className={styles.corner}>
         {stone && (onMilestone
-          ? <button type="button" className={styles.stone} onClick={onMilestone} aria-label={`마일스톤 ${milestone} · 장식 열기`}>{stone}</button>
-          : <span className={styles.stone} role="img" aria-label={`마일스톤 ${milestone}`}>{stone}</span>)}
+          ? <button type="button" className={styles.stone} onClick={onMilestone} aria-label={`마일스톤 장식 ${milestone}개 열림 · 장식 보기`}>{stone}</button>
+          : <span className={styles.stone} role="img" aria-label={`마일스톤 장식 ${milestone}개 열림`}>{stone}</span>)}
         {onMenu && (
           <button type="button" className={styles.player} onClick={onMenu} aria-label="내 마일섬 메뉴">
             <PixelIcon name="player" size={24} />

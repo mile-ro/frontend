@@ -1,32 +1,19 @@
 "use client";
 import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { z } from "zod";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
-import { landmarkNames, christmasLandmark } from "@/entities/christmas-map/landmark";
-import { UNLOCK_AT, isUnlocked, milestoneOf } from "@/entities/christmas-map/unlock";
+import { MILESTONES, type DecorId, isOpen, needShort, needText, openCount, progressOf, progressText } from "@/entities/christmas-map/milestones";
+import { decorIcon } from "@/entities/christmas-map/decor";
 import type { MileMap } from "@/entities/christmas-map/model";
-import { ELF_HEIGHT, createIsland, type LandmarkPlacement } from "@/entities/christmas-map/island";
+import { ELF_HEIGHT, createIsland } from "@/entities/christmas-map/island";
+import { createRegionTags, type RegionTag } from "@/entities/christmas-map/region-tags";
 import { FlatIsland } from "./FlatIsland";
 import { ENVELOPE_SCALE, buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
 import { useBackToClose } from "@/shared/lib/back-to-close";
-import { api, isApiError } from "@/shared/api/http";
-import { endpoints } from "@/shared/api/endpoints";
-import { queryKeys } from "@/shared/query/keys";
 import { PixelIcon } from "@/shared/ui";
 import styles from "./MapScene.module.css";
 
-const districtCode=z.string().regex(/^\d{5}$/);
-const kindKey=z.string().regex(/^[0-3]$/);
-const layoutSchema=z.object({
-  placements:z.record(kindKey,z.object({code:districtCode,site:z.number().int().nonnegative().nullable(),turn:z.number().int().min(0).max(3)})),
-  grown:z.array(kindKey),
-});
-type Layout=z.infer<typeof layoutSchema>;
-const EMPTY_LAYOUT:Layout={placements:{},grown:[]};
-const saveChains=new Map<string,Promise<unknown>>(); // 지도 id → 마지막 저장 요청. 저장은 한 줄로 이어서 보낸다
 const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
 const ENVELOPE_Y=-.4; // 포커스 봉투 높이(NDC). 화면 높이 70% — ElfFocus .bottom 과 맞춰요
 const FOCUS_ELEV=.3; // 다가갈 때 카메라 높이각(라디안). 편지 쓰기 무대처럼 거의 앞에서 봐요
@@ -52,72 +39,26 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
 }){
-  const mapId=mapData.milemapId;
   // 3D 섬은 출발 지역이 있어야 그릴 수 있어요. 봉인된 편지는 항상 있지만 타입이 null 을 허용해서 주인 지역으로 대신해요(순서는 그대로)
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
+  const snapshotRef=snapshot; // 스토리 카드 그림 함수를 넣어 줄 ref
   const focusChange=useRef(onFocusChange);
   useEffect(()=>{focusChange.current=onFocusChange;});
   const focusRef=useRef<{pin:number|null;mine:number|null}>({pin:focusPin,mine:mineIndex});
   useEffect(()=>{focusRef.current={pin:focusPin,mine:mineIndex};});
-  // 장식을 놓을 수 있는 지역 = 요정이 있는 지역(편지를 보낸 곳)
+  // 마일스톤 장식: 편지 수 · 누적 거리로 저절로 열려 섬에 생겨요. 장식 화면에서 고르면 아직 안 열린 것도 반투명으로 미리 보여요
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다
-  const regions=useMemo(()=>[...new Set(data.pins.map(pin=>pin.departureSigunguCode))],[sceneKey]);
-  const score=milestoneOf(mapData);
-  const unlocked=(kind:number)=>isUnlocked(kind,score);
-  // 장식 배치는 주인만 서버에서 읽고 쓴다. 저장 중이거나 방금 바꾼 값은 edited에 두고, 나머지는 서버 응답을 그대로 쓴다.
-  const layoutQuery=useQuery({queryKey:queryKeys.landmarks(mapId),enabled:!!mapId && data.isOwner,retry:false,
-    queryFn:({signal})=>api.get(endpoints.landmarks(mapId),layoutSchema,{signal})});
-  const [edited,setEdited]=useState<Layout|null>(null);
-  const collection=edited??layoutQuery.data??EMPTY_LAYOUT;
-  const {placements,grown}=collection;
+  const progress=useMemo(()=>progressOf(data.ownerSigunguCode,data.pins.map(p=>p.departureSigunguCode)),[sceneKey]);
+  const opened=useMemo(()=>new Set(MILESTONES.filter(m=>isOpen(m,progress)).map(m=>m.id)),[progress]);
   const inventoryOpen=tools && decorating;
-  const [stage,setStage]=useState<"shelf"|"place"|"done">("shelf");
-  const closeInventory=()=>{onDecoratingChange?.(false);setStage("shelf");};
+  const [picked,setPicked]=useState<DecorId|null>(null);
+  const closeInventory=()=>{onDecoratingChange?.(false);setPicked(null);};
   // 인앱 브라우저에서 뒤로 가기를 누르면 장식 화면만 닫고 섬에 남는다
   useBackToClose(inventoryOpen,closeInventory);
-  const [options,setOptions]=useState<{selectedSite:number|null;choices:number[];replaces:Record<number,number>}>({selectedSite:null,choices:[],replaces:{}});
-  const [replaceAsk,setReplaceAsk]=useState<{site:number;kind:number;by:number;code:string}|null>(null);
-  const [dropPoint,setDropPoint]=useState<{x:number;z:number}|null>(null);
-  const [site,setSite]=useState<number|null>(null);
-  const [turn,setTurn]=useState(0);
-  const [editing,setEditing]=useState<number|null>(null);
-  const [destination,setDestination]=useState(data.ownerSigunguCode);
-  const [saveError,setSaveError]=useState(false);
-  const previewKind=inventoryOpen && stage==="place" && data.isOwner && editing!==null && unlocked(editing) ? editing : null;
-  const placeOnMap=useRef<(values:Record<string,LandmarkPlacement>,kind:number|null,keepView:boolean,point:{x:number;z:number}|null)=>void>(()=>{});
-  const layoutReady=layoutQuery.isSuccess;
-  const queryClient=useQueryClient();
-  function save(kind:number,code:string|null,site:number|null,replaceKind:number|null){
-    if(!layoutReady || !data.isOwner || !mapId || !unlocked(kind) || (code && !regions.includes(code)))return;
-    if(code && site===null)return;
-    const next={...placements};
-    if(code && replaceKind!==null)delete next[replaceKind];
-    if(code)next[kind]={code,site,turn};else delete next[kind];
-    const updated={placements:next,grown:code?[...new Set([...grown,String(kind)])]:grown};
-    setReplaceAsk(null);setEdited(updated);if(!code)setStage("shelf");
-    const chain=(saveChains.get(mapId)??Promise.resolve())
-      .then(()=>api.put(endpoints.landmarks(mapId),updated,layoutSchema))
-      .then(saved=>{queryClient.setQueryData(queryKeys.landmarks(mapId),saved);setSaveError(false);setStage(s=>s==="place"?"done":s);},e=>{
-        setSaveError(true);
-        if(isApiError(e,"NO_SESSION"))void queryClient.invalidateQueries({queryKey:queryKeys.me});
-      });
-    saveChains.set(mapId,chain);
-  }
-  const spotPick=useRef<(site:number,replaces:number|null)=>void>(()=>{});
-  useEffect(()=>{
-    spotPick.current=(spot,replaces)=>{
-      if(editing===null)return;
-      if(replaces!==null){setReplaceAsk({site:spot,kind:replaces,by:editing,code:destination});return;}
-      save(editing,destination,spot,null);
-    };
-  });
+  const showDecor=useRef<(open:Set<DecorId>,preview:DecorId|null,trayOpen:boolean)=>void>(()=>{});
   const gallery=useRef<HTMLDivElement>(null);
-  const dragIcon=useRef<HTMLImageElement>(null);
-  const overview=useRef<()=>void>(()=>{});
-  const [dropHint,setDropHint]=useState("");
-  const spotLayer=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(pin:number|null)=>void>(()=>{});
   // 봉투 모드는 그리는 루프가 매 프레임 읽어요(장면을 다시 만들 때 효과 순서로 놓치지 않게)
@@ -145,7 +86,8 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,elves,hop,setView:setIslandView,placeLandmarks,updateSightlines,districtCodeAt}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex});
+    const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
+    const regionTagsAt=createRegionTags(elves,mineIndex);
 
     // 빛: 편지 쓰기 무대와 같은 달빛 + 하늘/땅 반사 + 앞쪽 따뜻한 보조광
     scene.add(island,new THREE.HemisphereLight(0xcfe3ff,0x1d4534,1.5));
@@ -168,7 +110,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     const goHome=()=>setView(HOME_TARGET,1,HOME_DIR);
     goHome();
     // 스토리 카드용 그림: 섬 전체 모습을 한 번 그려 가운데를 세로로 조금 긴 네모로 잘라요(제주까지)(바탕은 투명, 카드가 밤하늘을 깔아요)
-    if(snapshot)snapshot.current=()=>{
+    if(snapshotRef)snapshotRef.current=()=>{
       const saved={target:controls.target.clone(),position:camera.position.clone()};
       goHome();camera.lookAt(controls.target);
       snow.visible=false;renderer.render(scene,camera);snow.visible=true;
@@ -178,8 +120,6 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       controls.target.copy(saved.target);camera.position.copy(saved.position);camera.lookAt(controls.target);
       return out.toDataURL("image/png");
     };
-    const refreshSightlines=()=>updateSightlines(camera,focused!==null);
-    controls.addEventListener("change",refreshSightlines);
 
     // 카메라 이동(포커스 · 돌아가기): 바라보는 점 · 카메라 방향 · 확대를 같이 부드럽게. 사용자가 끌면 바로 멈춰요
     // 바라보는 점 · 방향 · 거리를 같이 옮겨요(거리는 로그로 섞어서 확대가 고르게 느껴져요)
@@ -231,171 +171,54 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       }
       if(was===null)before={target:controls.target.clone(),dir:camera.position.clone().sub(controls.target).normalize(),zoom:zoomNow()};
       // 지금 보는 방향(방위각)은 그대로, 높이만 낮춰 앞에서 봐요. 요정은 카메라 쪽으로 몸을 돌려 얼굴을 보여 줘요(island.setView)
-      const at=island.localToWorld(elf.home.clone());at.y+=ELF_HEIGHT*.62; // 요정(포커스 땐 1.3배) 가운데를 봐서 화면 한가운데에 와요
+      const at=island.localToWorld(elf.holder.position.clone());at.y+=ELF_HEIGHT*.62; // 돌아다니니 지금 서 있는 곳 // 요정(포커스 땐 1.3배) 가운데를 봐서 화면 한가운데에 와요
       const now=camera.position.clone().sub(controls.target);
       const az=clearAzimuth(elf,Math.atan2(now.x,now.z));
       flyTo(at,FOCUS_ZOOM,new THREE.Vector3(Math.sin(az)*Math.cos(FOCUS_ELEV),Math.sin(FOCUS_ELEV),Math.cos(az)*Math.cos(FOCUS_ELEV)));
       setTimeout(()=>hop(pin!),calm?0:MOVE_S*800);
     };
 
-    // 마일스톤 장식 배치 (예전 랜드마크 보관함)
+    // 마일스톤 장식: 열린 것은 늘 섬에, 장식 화면에서 고른 것은 그 자리로 다가가 보여 줘요(안 열렸으면 반투명)
     let previewing=false;
-    let framedRegion:string|null=null;
-    let activeKind:number|null=null;
-    let drag:{id:number;startX:number;startY:number;moving:boolean;source:HTMLElement}|null=null;
-    const root=canvas.parentElement!;
-    const ghost=document.createElement("img");
-    ghost.className=styles.dragGhost;ghost.alt="";ghost.hidden=true;root.appendChild(ghost);
-    const regionButtons=new Map<string,HTMLButtonElement>();
-    let focusDrop=false;
-    let suppressSpotClick=false;
-    let spots:{button:HTMLButtonElement;position:THREE.Vector3}[]=[];
-    const regionAnchors=new Map<string,THREE.Vector3>();
-    for(const e of elves)if(!regionAnchors.has(e.code))regionAnchors.set(e.code,e.home.clone());
-    function positionTargets(){
-      const w=canvas!.clientWidth,h=canvas!.clientHeight;
-      for(const {button,position} of spots){
-        const v=island.localToWorld(position.clone()).project(camera);
-        button.style.left=(1+v.x)*w/2+"px";button.style.top=(1-v.y)*h/2+"px";
-      }
-      for(const [code,button] of regionButtons){
-        const v=island.localToWorld(regionAnchors.get(code)!.clone());v.y+=ELF_HEIGHT+.3;v.project(camera);
-        button.style.left=(1+v.x)*w/2+"px";button.style.top=((1-v.y)*h/2)+"px";
-      }
-    }
-    overview.current=()=>{
-      move=null;goHome();controls.update();positionTargets();
-    };
-    function pickRegion(code:string,spot:number|null=null,point:{x:number;z:number}|null=null){
-      focusDrop=true;setDropPoint(point);setDropHint("");setDestination(code);setSite(spot);
-    }
-    placeOnMap.current=(values,kind,keepView,point)=>{
-      cancelDrag();activeKind=kind;regionButtons.clear();
-      if(dragIcon.current && kind!==null){
-        dragIcon.current.src=gallery.current?.querySelector<HTMLImageElement>('img[data-kind="'+kind+'"]')?.src??"";
-      }
-      const {target,selectedSite,spots:available}=placeLandmarks(values,kind,0,point);
-      const replaces:Record<number,number>={};
-      for(const spot of available)if(spot.replaces!==null)replaces[spot.id]=spot.replaces;
-      setOptions({selectedSite,choices:available.map(spot=>spot.id),replaces});
-      spotLayer.current?.replaceChildren();
-      spots=[];
-      available.forEach(({id,position,replaces:occupant},index)=>{
-        const button=document.createElement("button");
-        button.type="button";button.className=styles.spot;
-        button.textContent=occupant===null?"+":"↺";
-        button.setAttribute("aria-label",(occupant===null?"빈자리 ":"교체 가능한 자리 ")+(index+1));
-        button.setAttribute("aria-pressed",String(selectedSite===id));
-        button.dataset.site=String(id);
-        button.onclick=()=>{if(!suppressSpotClick)spotPick.current(id,occupant);};
-        spotLayer.current?.appendChild(button);spots.push({button,position});
-      });
-      const region=kind===null?null:values[kind]?.code;
-      if(kind!==null){
-        for(const code of regionAnchors.keys()){
-          const button=document.createElement("button");
-          button.type="button";button.className=styles.dropRegion;
-          button.textContent=regionLabel(code);button.dataset.dropRegion=code;
-          button.setAttribute("aria-label",regionLabel(code)+"에 배치");
-          button.setAttribute("aria-pressed",String(code===region));
-          button.onclick=()=>pickRegion(code);
-          spotLayer.current?.appendChild(button);regionButtons.set(code,button);
+    // 장식 화면은 아래 판이 화면 절반쯤 덮어서, 화면 가운데를 위로 올려(view offset) 장식이 판 위 빈 곳에 오게 해요
+    let lensGoal=0,lens=0;
+    const LOW_DIR=new THREE.Vector3(0,.42,1); // 하늘 장식(기차 · 오로라)은 낮게 앞에서 올려다봐요
+    const NEAR_DIR=new THREE.Vector3(0,Math.cos(.95),Math.sin(.95));
+    showDecor.current=(open,preview,trayOpen)=>{
+      setDecor(open,preview);
+      const wasOpen=previewing;previewing=trayOpen;
+      lensGoal=trayOpen?.24:0;
+      if(trayOpen && preview){
+        const view=decorView(preview);
+        if(view){
+          const sky=preview==="train" || preview==="aurora";
+          flyTo(island.localToWorld(view.target.clone()),view.zoom,sky?LOW_DIR:preview==="bulbs"?HOME_DIR:NEAR_DIR);
         }
-      }
-      if(kind!==null)move=null;
-      if(target && (focusDrop || (framedRegion && region!==framedRegion))){
-        setView(island.localToWorld(target.clone()).add(new THREE.Vector3(0,.18,0)),3.7,HOME_DIR);
-      }else if(target && region!==framedRegion){
-        goHome();
-      }else if(!target && !keepView && (previewing || framedRegion)){
-        goHome();
-      }
-      focusDrop=false;
-      if(!keepView)framedRegion=region;
-      previewing=kind!==null;camera.updateProjectionMatrix();controls.update();refreshSightlines();positionTargets();
+      }else if(wasOpen && !trayOpen)flyTo(HOME_TARGET,1,HOME_DIR);
     };
-    // 장식 썸네일: 섬에 서는 것과 같은 모형으로 그려요
-    const iconScene=new THREE.Scene();
-    iconScene.add(new THREE.HemisphereLight(0xfff5df,0xa69279,2));
-    const key=new THREE.DirectionalLight(0xffecd7,2);key.position.set(-2,4,3);iconScene.add(key);
-    const iconCamera=new THREE.OrthographicCamera(-.58,.58,.58,-.58,.01,10);
-    iconCamera.position.set(.55,1.1,2.2);iconCamera.lookAt(0,.46,0);
-    renderer.setSize(64,64,false);
-    if(tools)landmarkNames.forEach((_,kind)=>{
-      const copy=christmasLandmark(kind);iconScene.add(copy);
-      renderer.render(iconScene,iconCamera);
-      const img=gallery.current?.querySelector<HTMLImageElement>(`img[data-kind="${kind}"]`);
-      if(img)img.src=canvas.toDataURL();
-      iconScene.remove(copy);copy.geometry.dispose();copy.material.dispose();
-    });
-    const terrain=island.children.find(o=>o.userData.terrain)!;
+    // 장식 그림: 섬에 서는 것과 같은 모형으로 64px 그림을 그려요
+    if(tools){
+      const iconScene=new THREE.Scene();
+      iconScene.add(new THREE.HemisphereLight(0xfff5df,0xa69279,2));
+      const key=new THREE.DirectionalLight(0xffecd7,2);key.position.set(-2,4,3);iconScene.add(key);
+      const iconCamera=new THREE.OrthographicCamera(-.62,.62,.62,-.62,.01,10);
+      iconCamera.position.set(.55,1.1,2.2);iconCamera.lookAt(0,.5,0);
+      renderer.setSize(64,64,false);
+      for(const m of MILESTONES){
+        const copy=decorIcon(m.id);iconScene.add(copy);
+        renderer.render(iconScene,iconCamera);
+        const img=gallery.current?.querySelector<HTMLImageElement>(`img[data-decor="${m.id}"]`);
+        if(img)img.src=canvas.toDataURL();
+        iconScene.remove(copy);
+        copy.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(x=>x.dispose());}});
+      }
+    }
     function rayAt(x:number,y:number){
       const rect=canvas!.getBoundingClientRect();
       const ray=new THREE.Raycaster();
       ray.setFromCamera(new THREE.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera);
       return ray;
     }
-    function dropRegion(x:number,y:number){
-      const over=document.elementFromPoint(x,y);
-      const label=over?.closest<HTMLElement>("[data-drop-region]");
-      if(label)return label.dataset.dropRegion;
-      if(over?.closest("[data-site]"))return framedRegion??undefined;
-      if(over!==canvas)return;
-      const hit=rayAt(x,y).intersectObject(terrain)[0];
-      if(hit){
-        const local=island.worldToLocal(hit.point.clone());
-        const code=districtCodeAt(local.x,local.z);
-        if(regionButtons.has(code))return code;
-      }
-    }
-    function beginDrag(e:PointerEvent){
-      if(activeKind===null || drag || !e.isPrimary || e.button!==0)return;
-      const el=e.target;
-      if(!(el instanceof HTMLElement))return;
-      const fromModel=el===canvas && rayAt(e.clientX,e.clientY).intersectObject(island,true).some(hit=>hit.object.userData.preview);
-      suppressSpotClick=false;
-      if(!fromModel && !el.closest("[data-drag-landmark]") && !el.closest("."+styles.spot+'[aria-pressed="true"]'))return;
-      e.stopPropagation();
-      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,moving:false,source:el};
-      el.setPointerCapture(e.pointerId);
-      ghost.src=gallery.current?.querySelector<HTMLImageElement>('img[data-kind="'+activeKind+'"]')?.src??"";
-      controls.enabled=false;
-    }
-    function dragMove(e:PointerEvent){
-      if(!drag || drag.id!==e.pointerId)return;
-      if(!drag.moving && Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<5)return;
-      if(!drag.moving)overview.current();
-      drag.moving=true;ghost.hidden=false;
-      ghost.style.left=e.clientX+"px";ghost.style.top=e.clientY+"px";
-      const code=dropRegion(e.clientX,e.clientY);
-      for(const [key,button] of regionButtons)button.toggleAttribute("data-over",key===code);
-    }
-    function cancelDrag(){
-      const current=drag;drag=null;ghost.hidden=true;controls.enabled=true;
-      if(current?.source.hasPointerCapture(current.id))current.source.releasePointerCapture(current.id);
-      for(const button of regionButtons.values())button.removeAttribute("data-over");
-    }
-    function endDrag(e:PointerEvent){
-      if(!drag || drag.id!==e.pointerId)return;
-      const code=drag.moving?dropRegion(e.clientX,e.clientY):null;
-      const spot=document.elementFromPoint(e.clientX,e.clientY)?.closest<HTMLElement>("[data-site]");
-      if(drag.moving){
-        suppressSpotClick=true;
-        if(code){
-          const hit=rayAt(e.clientX,e.clientY).intersectObject(terrain)[0];
-          const at=hit && island.worldToLocal(hit.point.clone());
-          pickRegion(code,spot?Number(spot.dataset.site):null,at && districtCodeAt(at.x,at.z)===code?{x:at.x,z:at.z}:null);
-        }
-        else setDropHint("요정이 있는 지역 이름이나 금빛 자리에 놓아 주세요.");
-      }
-      cancelDrag();
-    }
-    function lostDrag(e:PointerEvent){if(drag?.id===e.pointerId)cancelDrag();}
-    root.addEventListener("pointerdown",beginDrag,true);
-    root.addEventListener("pointermove",dragMove,true);
-    root.addEventListener("pointerup",endDrag,true);
-    root.addEventListener("pointercancel",lostDrag,true);
-    root.addEventListener("lostpointercapture",lostDrag,true);
 
     // 누르기: 요정만 반응해요. 끌기(7px 넘게 움직임)는 섬 돌리기라 누르기로 치지 않아요
     let start:{id:number;x:number;y:number}|null=null;
@@ -406,9 +229,14 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     function up(e:PointerEvent){
       if(!start || start.id!==e.pointerId)return;
       start=null;
-      if(previewing){
-        const code=dropRegion(e.clientX,e.clientY);
-        if(code)pickRegion(code);return;
+      if(previewing)return;
+      // 시 · 도 이름표: 한 명이면 그 요정으로, 여럿이면 그 시 · 도 요정들이 다 보이게 다가가요
+      const rect=canvas!.getBoundingClientRect();
+      const bubble=focused===null?regionTagsAt.pick(e.clientX-rect.left,e.clientY-rect.top):null;
+      if(bubble){
+        if(bubble.pins.length===1)focusChange.current?.(bubble.pins[0]);
+        else flyTo(bubble.center.add(new THREE.Vector3(0,ELF_HEIGHT*.5,0)),THREE.MathUtils.clamp(6/(bubble.spread*2.6+.8),NAME_ZOOM+.3,5),camera.position.clone().sub(controls.target));
+        return;
       }
       // 실제 요정 모양에 먼저 맞춰 보고(겹쳐 있어도 앞에 보이는 요정), 빗나가면 둘레 구로 넉넉하게
       const ray=rayAt(e.clientX,e.clientY);
@@ -451,6 +279,26 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       container.appendChild(tag);
       return {elf:e,tag,name:pin.senderNickname};
     });
+    // 시 · 도 이름표(편지 쓰기 위치 이름표와 같은 모양): 「서울 ④」. 처음 그릴 때 만들고 폭을 한 번 재요
+    const regionTags=new Map<string,{el:HTMLDivElement;width:number}>();
+    function regionTag(t:RegionTag){
+      let made=regionTags.get(t.name);
+      if(!made){
+        const el=document.createElement("div");
+        el.className=styles.regionTag;if(t.mine)el.dataset.mine="";
+        const name=document.createElement("b");name.textContent=t.name;el.appendChild(name);
+        if(t.count>1){const count=document.createElement("i");count.textContent=String(t.count);el.appendChild(count);}
+        el.hidden=true;container.appendChild(el);
+        made={el,width:0};regionTags.set(t.name,made);
+      }
+      return made.el;
+    }
+    function tagWidth(t:RegionTag){
+      regionTag(t);
+      const made=regionTags.get(t.name)!;
+      if(!made.width){const was=made.el.hidden;made.el.hidden=false;made.width=made.el.offsetWidth;made.el.hidden=was;}
+      return made.width||60;
+    }
     // 포커스 중 화면 아래 봉투: 섬과 겹치지 않게 따로 그려요(깊이를 비우고 위에). 편지 쓰기 무대와 같은 자리 · 크기
     const envScene=new THREE.Scene();
     envScene.add(new THREE.HemisphereLight(0xfff5df,0x1d4534,1.6));
@@ -489,12 +337,23 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         if(move.t>=1)move=null;
       }
       controls.update();
+      if(Math.abs(lens-lensGoal)>1e-4){
+        lens=calm?lensGoal:THREE.MathUtils.damp(lens,lensGoal,6,dt);
+        if(lens<1e-3 && lensGoal===0){lens=0;camera.clearViewOffset();}else camera.setViewOffset(cw,ch,0,lens*ch,cw,ch);
+      }
       island.position.y=previewing||calm?0:.03*Math.sin(time*.001);
       // 요정 크기 · 방향: 확대할수록 조금씩 작게(붙어 있던 요정이 떨어져 보여요), 포커스한 요정은 크게 · 카메라 쪽으로
       const offsetNow=camera.position.clone().sub(controls.target);
       setIslandView(zoomNow(),previewing?null:focused,focused===null?null:Math.atan2(offsetNow.x,offsetNow.z));
       renderer.clear();
       renderer.render(scene,camera);
+      // 시 · 도 이름표: 다가가 있거나 장식을 놓을 땐 숨겨요. 겹치면 아래쪽(앞) 이름표가 위에
+      const shownTags=regionTagsAt.update(camera,cw,ch,dt,!previewing && focused===null && zoomNow()<NAME_ZOOM,calm,tagWidth);
+      for(const t of shownTags){
+        const el=regionTag(t);
+        el.hidden=t.shown<.02;
+        if(!el.hidden){el.style.zIndex=String(t.order);el.style.opacity=String(Math.min(1,t.shown));el.style.transform=`translate3d(${t.x.toFixed(1)}px,${t.y.toFixed(1)}px,0) translate(-50%,-100%) scale(${(.7+.3*t.shown).toFixed(3)})`;}
+      }
       // 봉투
       const envMode=envelopeMode.current;
       const showEnv=envMode!==null && focused!==null && !previewing;
@@ -513,7 +372,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         renderer.clearDepth();
         renderer.render(envScene,camera);
       }
-      if(previewing){positionTargets();for(const t of tags)t.tag.hidden=true;return;}
+      if(previewing){for(const t of tags)t.tag.hidden=true;return;}
       // 이름표 자리
       const zoomed=zoomNow()>=NAME_ZOOM;
       const {mine}=focusRef.current;
@@ -535,11 +394,8 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         occupied.push({x,y});
       }
     });
-    return ()=>{canvas.removeEventListener("webglcontextlost",glLost);cancelDrag();ghost.remove();
-      root.removeEventListener("pointerdown",beginDrag,true);root.removeEventListener("pointermove",dragMove,true);
-      root.removeEventListener("pointerup",endDrag,true);root.removeEventListener("pointercancel",lostDrag,true);
-      root.removeEventListener("lostpointercapture",lostDrag,true);
-      if(snapshot)snapshot.current=null;
+    return ()=>{canvas.removeEventListener("webglcontextlost",glLost);
+      if(snapshotRef)snapshotRef.current=null;
       container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",moveP);canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("pointercancel",cancel);observer.disconnect();visibility.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
@@ -552,25 +408,10 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   useEffect(()=>{
     if(!inventoryOpen)focusCamera.current(focusPin);
   },[sceneKey,focusPin,glAttempt,inventoryOpen]);
-  useEffect(()=>{
-    const shown=Object.fromEntries(Object.entries(placements).filter(([kind,p])=>isUnlocked(Number(kind),score) && regions.includes(p.code)));
-    if(previewKind!==null)shown[previewKind]={code:destination,site,turn};
-    placeOnMap.current(shown,previewKind,stage==="done",dropPoint);
-  },[sceneKey,regions,score,placements,previewKind,destination,site,turn,stage,dropPoint,glAttempt]);
-  // 장식 화면을 열 때 첫 장식을 골라 둬요
-  useEffect(()=>{if(inventoryOpen && editing===null)selectItem(0);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- 열릴 때 한 번
-  },[inventoryOpen]);
-  function selectItem(kind:number){
-    const saved=placements[kind];
-    setDropPoint(null);setDropHint("");setEditing(kind);
-    setDestination(saved && regions.includes(saved.code)?saved.code:regions[0]??"");
-    setSite(saved?.site??null);setTurn(saved?.turn??0);
-  }
-  function changeRegion(offset:number){
-    const i=(regions.indexOf(destination)+offset+regions.length)%regions.length;
-    setDropPoint(null);setDropHint("");setDestination(regions[i]);setSite(null);setReplaceAsk(null);
-  }
+  // 장식 화면을 열면 다음에 열릴 장식(모두 열렸으면 첫 장식)을 골라 섬에서 보여 줘요
+  const shownId=inventoryOpen?picked??MILESTONES.find(m=>!opened.has(m.id))?.id??MILESTONES[0].id:null;
+  useEffect(()=>{showDecor.current(opened,shownId,inventoryOpen);},[sceneKey,glAttempt,opened,shownId,inventoryOpen]);
+  const pickedMilestone=MILESTONES.find(m=>m.id===shownId)??null;
   const elfCount=data.pins.length;
   return <div className={styles.screen}><canvas key={glAttempt} className={styles.canvas} ref={canvasRef} role="img" aria-label={`${data.name}의 마일섬. 요정 ${elfCount}명`}/>
     {/* 3D 는 화면을 눌러야만 요정에게 다가가서, 키보드 · 스크린리더용 목록을 따로 둔다 (화면에는 안 보임, 3D 를 못 그리면 보여요) */}
@@ -581,56 +422,38 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         <button type="button" onClick={()=>focusChange.current?.(i)}>{regionLabel(p.departureSigunguCode)} · {p.senderNickname}{i===mineIndex?" (나)":""}</button>
       </li>)}
     </ul>
-    <div ref={spotLayer} className={styles.spotLayer} />
     {glFailed && focusPin===null && !inventoryOpen && <button type="button" className={styles.glRetry} onClick={()=>{setGlFailed(false);setGlAttempt(n=>n+1);}}>3D 로 다시 보기</button>}
     <div ref={labels} hidden={inventoryOpen} className={styles.nameTags} aria-hidden />
     {inventoryOpen && <div className={styles.buildHud}>
-      <div className={styles.regionPill}>{stage==="shelf"?<><PixelIcon name="milestone" size={16}/>마일스톤 장식</>:<>
-        {stage==="place" && regions.length>1 && <button aria-label="이전 지역" onClick={()=>changeRegion(-1)}>‹</button>}
-        {regionLabel(destination)}
-        {stage==="place" && regions.length>1 && <button aria-label="다음 지역" onClick={()=>changeRegion(1)}>›</button>}
-      </>}</div>
-      {stage==="place" && <button className={styles.allRegions} onClick={()=>overview.current()}>섬 전체</button>}
-      <button className={styles.round} aria-label={stage==="shelf"?"장식 닫기":"장식 목록으로"} onClick={()=>{
-        if(stage==="shelf")closeInventory();else setStage("shelf");
-      }}>{stage==="shelf"?<PixelIcon name="close" size={16}/>:<PixelIcon name="back" size={16}/>}</button>
+      <div className={styles.regionPill}><PixelIcon name="milestone" size={16}/>마일스톤 장식</div>
+      <button className={styles.round} aria-label="장식 닫기" onClick={closeInventory}><PixelIcon name="close" size={16}/></button>
     </div>}
-    {stage==="done" && inventoryOpen && <div className={styles.toast} role="status"><PixelIcon name="milestone" size={14}/> 놓았어요</div>}
     <section id="milestone-decor" hidden={!inventoryOpen} className={styles.tray} aria-label="마일스톤 장식">
-      <h2>{stage==="place" && <span data-drag-landmark="" className={styles.dragHandle} title="섬 위로 끌어 놓기">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img ref={dragIcon} alt="끌어서 옮길 장식" draggable={false} width="42" height="42"/>
-      </span>}{stage==="shelf"?"마일스톤 장식":editing!==null?landmarkNames[editing]:""}</h2>
-      <p>{stage==="shelf"?`마일스톤 ${score} · 장식 ${UNLOCK_AT.filter(n=>score>=n).length}/4 열림`+(regions.length?"":" · 요정이 오면 섬에 놓을 수 있어요"):
-        stage==="done"?regionLabel(destination)+"에 놓았어요.":
-        dropHint?dropHint:options.choices.length?"장식을 지역 이름 위로 끌어 놓거나 지역을 눌러 주세요.":"빈자리가 부족해요. 다른 지역을 골라 주세요."}</p>
-      <div ref={gallery} hidden={stage!=="shelf"} className={styles.cards}>
-        {landmarkNames.map((name,kind)=>{
-          const open=unlocked(kind);
-          return <button key={name} data-locked={!open} aria-label={name+(open?"":" · 잠김")} aria-pressed={editing===kind} onClick={()=>selectItem(kind)}>
+      <h2>마일스톤 장식</h2>
+      <p>편지 {progress.letters}통 · 누적 {progress.km.toLocaleString()}km · 장식 {openCount(progress)}/{MILESTONES.length} 열림</p>
+      <div ref={gallery} className={styles.cards}>
+        {MILESTONES.map(m=>{
+          const open=opened.has(m.id);
+          return <button key={m.id} data-locked={!open} aria-label={m.name+(open?"":" · 잠김")} aria-pressed={shownId===m.id} onClick={()=>setPicked(m.id)}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img data-kind={kind} alt="" width="52" height="52"/>
-            <span>{open?(placements[kind]?"놓음":["통나무집","눈사람","종탑","가로등"][kind]):<><PixelIcon name="milestone" size={10}/>{UNLOCK_AT[kind]}</>}</span>
+            <img data-decor={m.id} alt="" width="52" height="52"/>
+            <span>{open?m.short:<><PixelIcon name="milestone" size={10}/>{needShort(m)}</>}</span>
           </button>;
         })}
       </div>
-      {editing!==null && (stage==="shelf"?unlocked(editing)?
-        data.isOwner && <div className={styles.actions}>
-          {placements[editing] && <button onClick={()=>save(editing,null,null,null)}>치우기</button>}
-          <button className={styles.primary} disabled={!regions.length || !layoutReady} onClick={()=>setStage("place")}>{placements[editing]?"다시 옮기기":"섬에 놓기"}</button>
-        </div>:
-        <p className={styles.lockNote}>마일스톤 {UNLOCK_AT[editing]}이 되면 열려요. 서로 다른 시·군에서 편지를 받을 때마다 1, 한 시·군에서 서로 다른 10명이 보내면 1이 더해져요. (지금 {score})</p>:
-        stage==="place"?<div className={styles.actions}>
-          <button disabled={!options.choices.length} onClick={()=>setTurn((turn+1)%4)}>↻ 방향</button>
-          <button className={styles.primary} disabled={options.selectedSite===null} onClick={()=>options.selectedSite!==null && spotPick.current(options.selectedSite,options.replaces[options.selectedSite]??null)}>여기에 놓기</button>
-        </div>:<div className={styles.actions}><button className={styles.primary} onClick={()=>{selectItem(editing);setStage("place");}}>다시 옮기기</button></div>)}
-      {replaceAsk && editing!==null && stage==="place" && replaceAsk.by===editing && replaceAsk.code===destination && <div role="alertdialog" aria-label="바꾸기 확인" className={styles.actions}>
-        <p style={{gridColumn:"1 / -1"}}>이미 {landmarkNames[replaceAsk.kind]}이(가) 있어요. 바꿀까요?</p>
-        <button onClick={()=>setReplaceAsk(null)}>아니요</button>
-        <button className={styles.primary} onClick={()=>save(editing,destination,replaceAsk.site,replaceAsk.kind)}>바꾸기</button>
-      </div>}
-      {layoutQuery.isError && <small role="status">놓아 둔 장식을 불러오지 못했어요. <button type="button" onClick={()=>layoutQuery.refetch()}>다시 불러오기</button></small>}
-      {saveError && <small role="status">장식을 저장하지 못했어요. 이번 화면에만 남아 있어요.</small>}
+      {pickedMilestone && (()=>{
+        const open=opened.has(pickedMilestone.id);
+        const need=pickedMilestone.need, now="letters" in need?progress.letters/need.letters:progress.km/need.km;
+        return <div className={styles.detail} aria-live="polite">
+          <div className={styles.detailHead}><b>{pickedMilestone.name}</b><span data-open={open}>{open?"섬에 있어요":"미리 보기"}</span></div>
+          <p>{pickedMilestone.about}</p>
+          <div className={styles.need}>
+            <span>{needText(pickedMilestone)}이 되면 {pickedMilestone.where}에 생겨요</span>
+            <span>{progressText(pickedMilestone,progress)}</span>
+          </div>
+          <div className={styles.bar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1,now)*100)}><i style={{width:`${Math.min(1,now)*100}%`}}/></div>
+        </div>;
+      })()}
     </section>
   </div>;
 }

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
-import { milestoneOf } from "@/entities/christmas-map/unlock";
+import { openCountOf } from "@/entities/christmas-map/milestones";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
@@ -243,7 +243,7 @@ export function MyMapPage() {
     <MyMapScreen
       name={name}
       letterCount={letterCount}
-      milestone={milestoneOf(map.data)}
+      milestone={openCountOf(map.data)}
       countdown={status === "COLLECTING" && untilOpen ? formatCountdown(untilOpen) : null}
       immersive={decorating}
       map={

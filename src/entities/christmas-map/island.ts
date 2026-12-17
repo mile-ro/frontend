@@ -1,7 +1,5 @@
-import { clearance, footprint } from "./landmark-spacing";
 import * as T from "three";
 import { isUnopened } from "./model";
-import { christmasLandmark } from "./landmark";
 import { MILO_HEIGHT, buildMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 import { MILO_OUTFITS, letterPaper } from "@/seasons/christmas/objects";
 import districts from "@/entities/sigungu/sigungu.json";
@@ -11,12 +9,12 @@ import polygonsDev from "@/entities/sigungu/sigungu-polys.json";
 // Natural Earth 1:10m Admin 0 (public domain), clipped and triangulated offline.
 import coast from "./korea-coast.json";
 import { elfPins, elfSpots, islandPoint, islandShape } from "./island-shape";
+import { coastBulbs, halo } from "./night-lights";
+import { aurora, cabin, setAlpha, skyTrain } from "./decor";
+import type { DecorId } from "./milestones";
+import { christmasTree } from "@/seasons/christmas/xmas-tree";
 
-/** 지역 안 칸 번호의 상한(백엔드 landmarks 가 받는 site 는 0~999) */
-const MAX_SITE_ID=1000;
 const point=islandPoint;
-
-export type LandmarkPlacement = {code:string;site:number|null;turn:number};
 
 /** 시군구 중심(평면 좌표). 다각형이 없거나 어디에도 안 들면 가장 가까운 중심으로 정한다 */
 const centers=districts.map(d=>({
@@ -61,10 +59,32 @@ function districtAt(x:number,z:number){
   });
   return best;
 }
+/** 땅 위 촘촘한 점(섬 좌표 + 그 점의 시군구). 요정이 돌아다닐 자리예요. 처음 한 번만 만들어요 */
+const LAND_STEP=.07;
+let landCache:{x:number;z:number;code:string}[]|null=null;
+function landGrid(){
+  if(landCache)return landCache;
+  const all=shapes.filter((s):s is Shape=>s!==null);
+  const minX=Math.min(...all.map(s=>s.minX)),maxX=Math.max(...all.map(s=>s.maxX));
+  const minZ=Math.min(...all.map(s=>s.minZ)),maxZ=Math.max(...all.map(s=>s.maxZ));
+  landCache=[];
+  for(let x=minX;x<=maxX;x+=LAND_STEP)for(let z=minZ;z<=maxZ;z+=LAND_STEP){
+    for(let i=0;i<shapes.length;i++){
+      const s=shapes[i];
+      if(s && insideShape(s,x,z)){landCache.push({x,z,code:centers[i].code});break;}
+    }
+  }
+  return landCache;
+}
+/** 시 · 도(코드 앞 두 자리). 광역시처럼 작은 곳에 요정이 많으면 둘레 도까지 같이 써요 */
+const sidoOfCode=(code:string)=>code.slice(0,2);
+const WIDER:Record<string,string>={"11":"41","28":"41","30":"44","36":"44","27":"47","26":"48","31":"48"};
 /** 요정 키(섬 단위). 섬 가로가 8 쯤이라 전체 보기에서는 콩알만 하고, 다가가면 또렷해요 */
 export const ELF_HEIGHT=.36;
 /** 셰이더가 받는 녹은 지역 수(상수여야 해요) */
 const MAX_MELTS=64;
+/** 요정끼리 떨어지는 간격 · 돌아다니는 반경(처음 자리에서) · 걷는 속도(섬 단위/초) */
+const ELF_SPACING=.3, ROAM=.5, WALK_SPEED=.14;
 
 
 /** 서버의 envelopeDesign(옷 · 예전 오브제 · 사진) → 섬에 세울 요정 옷. 예전 오브제 · 사진 · 모르는 값은 편지지 옷을 따라가요 */
@@ -78,6 +98,18 @@ function seeded(text:string){
   let h=2166136261;
   for(const ch of text)h=Math.imul(h^ch.charCodeAt(0),16777619);
   return ()=>{h=(Math.imul(h,1664525)+1013904223)>>>0;return h/4294967296;};
+}
+
+/** 가로등: 가는 기둥 + 따뜻한 등 + 빛 무리 */
+function streetLamp(){
+  const g=new T.Group();
+  const iron=new T.MeshStandardMaterial({color:0x2f3540,roughness:.5,metalness:.4});
+  const post=new T.Mesh(new T.CylinderGeometry(.018,.026,.52,8),iron);post.position.y=.26;post.castShadow=true;
+  const head=new T.Mesh(new T.BoxGeometry(.09,.1,.09),new T.MeshStandardMaterial({color:0xffe4a8,emissive:0xffc260,emissiveIntensity:1.6}));head.position.y=.56;
+  const cap=new T.Mesh(new T.ConeGeometry(.085,.06,4).rotateY(Math.PI/4),iron);cap.position.y=.64;
+  const glow=halo(.75,.75);glow.position.y=.56;
+  g.add(post,head,cap,glow);
+  return g;
 }
 
 /** 편지 쓰기 무대(milo-stage)와 같은 눈 덮인 작은 나무 */
@@ -118,7 +150,7 @@ export type Elf={pinIndex:number;code:string;holder:T.Group;body:T.Group;hit:T.M
  * - 요정은 자기 자리 안에서만 가끔 조금씩 움직여요. hop 으로 통통 튀어요
  * - trees: 섬 위 작은 나무(지역 씨앗으로 늘 같은 자리). 첫 화면처럼 마일로가 걸어 다니는 곳은 끌 수 있어요
  */
-export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=false,trees=true,calm=false,always=null}:{unreadMark?:boolean;trees?:boolean;calm?:boolean;always?:number|null}={}) {
+export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=false,trees=true,calm=false,always=null,decor=false}:{unreadMark?:boolean;trees?:boolean;calm?:boolean;always?:number|null;decor?:boolean}={}) {
   const group=new T.Group();
   // 기차가 없어져서(#124) 보낸 편지는 모두 바로 섬에 요정으로 서요. 서버는 12/25 전엔 arrivedAt 을 비워 두니 그걸로 거르지 않아요.
   // 많으면 최근 MAX_ELVES 명만. always(B7 방금 보낸 내 요정)는 그 안에 없어도 세워요
@@ -192,14 +224,67 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     const hit=down.intersectObject(land,false)[0];
     return hit?hit.point.y:relief(x,z).y;
   }
+  // 높이 재기는 윗면 삼각형에만 광선을 쏴요(옆면은 눈 표면보다 아래라 처음 맞는 곳은 늘 윗면). 섬마다 relief() 가 달라서 결과는 이 섬 안에서만 기억해요
+  const topSurface=new T.BufferGeometry();
+  topSurface.setAttribute("position",geometry.getAttribute("position"));topSurface.setIndex(coast.indices);
+  const topMesh=new T.Mesh(topSurface);
+  const heights=new Map<string,number|null>();
+  /** 섬 윗면 위면 높이, 섬 밖(작은 섬 다각형만 있고 땅이 없는 곳 등)이면 null */
+  function landY(x:number,z:number){
+    const key=x+","+z;
+    if(heights.has(key))return heights.get(key)!;
+    down.set(from.set(x,5,z),below);
+    const y=down.intersectObject(topMesh,false)[0]?.point.y??null;
+    heights.set(key,y);
+    return y;
+  }
 
-  // 요정 자리: 지역 기준점에서 시작해 같은 지역 요정은 황금각 나선으로 벌어져요
-  const spots=elfSpots(arrived.map(({pin})=>pin.departureSigunguCode));
+  // 마일스톤 장식 자리를 먼저 비워 둬요(아직 안 열렸어도). 요정은 이 둘레와 그 뒤(카메라에서 가려지는 쪽)에 서거나 걷지 않아요
+  const keepOut:{x:number;z:number;r:number;back:number;half:number}[]=[];
+  const clearOf=(x:number,z:number)=>keepOut.every(k=>Math.hypot(k.x-x,k.z-z)>=k.r && !(z<k.z && k.z-z<k.back && Math.abs(x-k.x)<k.half));
+  let treeSpot:T.Vector3|null=null;
+  if(decor){
+    const own=point(ownerCode);
+    const mine=landGrid().filter(p=>p.code===ownerCode);
+    const pick=[own,...mine].filter((p):p is {x:number;z:number}=>!!p).map(p=>({p,y:landY(p.x,p.z)})).find(c=>c.y!==null && c.y<.27);
+    if(pick){treeSpot=new T.Vector3(pick.p.x,pick.y!,pick.p.z);keepOut.push({x:treeSpot.x,z:treeSpot.z,r:.5,back:.9,half:.32});}
+  }
+
+  // 요정이 돌아다닐 땅: 자기 시 · 도 안의 평평한 눈밭(산등성이는 빼요). 요정이 많아 좁으면 둘레 도까지
+  const territories=new Map<string,T.Vector3[]>();
+  const sidoCount=new Map<string,number>();
+  for(const {pin} of arrived){const k=sidoOfCode(pin.departureSigunguCode);sidoCount.set(k,(sidoCount.get(k)??0)+1);}
+  // 높이는 요정 기준점에서 REACH 안의 점만 재요(자리 잡는 범위 1.2 + 돌아다니는 반경 ROAM)
+  const REACH=1.2+ROAM;
+  const anchorsBySido=new Map<string,{x:number;z:number}[]>();
+  for(const {pin} of arrived){
+    const a=point(pin.departureSigunguCode);
+    if(a)anchorsBySido.set(sidoOfCode(pin.departureSigunguCode),[...(anchorsBySido.get(sidoOfCode(pin.departureSigunguCode))??[]),a]);
+  }
+  for(const [k,n] of sidoCount){
+    let area=landGrid().filter(p=>sidoOfCode(p.code)===k);
+    if(area.length<n*14 && WIDER[k])area=area.concat(landGrid().filter(p=>sidoOfCode(p.code)===WIDER[k]));
+    const anchors=anchorsBySido.get(k);
+    if(anchors)area=area.filter(p=>anchors.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<=REACH));
+    territories.set(k,area.filter(p=>clearOf(p.x,p.z)).map(p=>({p,y:landY(p.x,p.z)})).filter(c=>c.y!==null && c.y<.27).map(c=>new T.Vector3(c.p.x,c.y!,c.p.z)));
+  }
+  // 처음 자리: 자기 시군구에서 가장 가까운 빈 땅. 요정끼리 ELF_SPACING 이상 떨어져요(못 찾으면 조금씩 좁혀요)
+  const fallback=elfSpots(arrived.map(({pin})=>pin.departureSigunguCode));
+  const placedHomes:T.Vector3[]=[];
   const homes=arrived.map(({pin,index},i)=>{
-    const code=pin.departureSigunguCode, {x,z}=spots[i];
-    return {pin,index,code,at:new T.Vector3(x,ground(x,z),z)};
+    const code=pin.departureSigunguCode, anchor=point(code)??fallback[i];
+    const area=territories.get(sidoOfCode(code))??[];
+    const near=[...area].sort((a,b)=>Math.hypot(a.x-anchor.x,a.z-anchor.z)-Math.hypot(b.x-anchor.x,b.z-anchor.z));
+    let at:T.Vector3|undefined;
+    for(const gap of [ELF_SPACING,ELF_SPACING*.75,ELF_SPACING*.5]){
+      at=near.find(p=>Math.hypot(p.x-anchor.x,p.z-anchor.z)<1.2 && placedHomes.every(h=>Math.hypot(h.x-p.x,h.z-p.z)>=gap));
+      if(at)break;
+    }
+    at=at?.clone()??new T.Vector3(fallback[i].x,ground(fallback[i].x,fallback[i].z),fallback[i].z);
+    placedHomes.push(at);
+    return {pin,index,code,at};
   });
-  // 녹은 지역: 요정이 있는 지역마다 (가운데 x, z, 반지름). 반지름은 그 시군구 크기쯤이고 가장자리는 은은하게 번져요(경계를 딱 자르지 않아요)
+  // 녹은 지역: 요정이 있는 지역마다 (가운데 x, z, 반지름). 눈이 녹아 흙 · 풀밭이 드러나요. 가까운 지역끼리는 한 덩어리로 이어지고 경계는 뭉뚱그려요
   const melts=Array.from({length:MAX_MELTS},()=>new T.Vector3(0,0,0));
   const byCode=new Map<string,T.Vector3[]>();
   for(const h of homes)byCode.set(h.code,[...(byCode.get(h.code)??[]),h.at]);
@@ -218,21 +303,35 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
       uniform int meltCount;
       varying float vTop;
       varying vec2 vGround;
+      float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+      float fbm(vec2 p){return .55*noise(p)+.3*noise(p*2.3+7.1)+.15*noise(p*5.1-3.7);}
       `+shader.fragmentShader.replace("#include <color_fragment>",`#include <color_fragment>
       float melt=0.;
       if(vTop>.99){
-        float wobble=.05*sin(9.*vGround.x+5.*vGround.y)+.04*sin(7.*vGround.y-6.*vGround.x);
+        // 지역마다 둥근 무게를 더해서(메타볼) 가까운 지역은 한 덩어리로 이어지고, 가장자리는 노이즈로 울퉁불퉁 뭉개요
+        float field=0.;
         for(int i=0;i<${MAX_MELTS};i++){
           if(i>=meltCount)break;
-          float d=distance(vGround,melts[i].xy)/(melts[i].z*(1.+wobble));
-          melt=max(melt,1.-smoothstep(.15,1.,d));
+          float d=distance(vGround,melts[i].xy)/melts[i].z;
+          field+=exp(-d*d*1.1);
         }
-        // 조명이 밝아서 바탕색은 진하게 둬야 풀빛이 날아가지 않아요. 풀 + 금빛을 섞은 노란 풀밭
-        vec3 grass=mix(vec3(.25,.43,.22),vec3(.34,.48,.22),.5+.5*sin(13.*vGround.x+9.*vGround.y));
-        vec3 golden=mix(grass,vec3(.66,.5,.16),.38);
-        diffuseColor.rgb=mix(diffuseColor.rgb,golden,melt);
+        float n=fbm(vGround*3.2), fine=noise(vGround*14.);
+        float edge=field+(n-.5)*.38+(fine-.5)*.08;
+        float soil=smoothstep(.2,.3,edge); // 눈이 녹아 드러난 흙
+        float grass=smoothstep(.34,.46,edge-(fbm(vGround*6.+4.)-.5)*.25); // 그 안쪽 풀밭(군데군데 흙이 비쳐요)
+        vec3 dirt=mix(vec3(.22,.14,.08),vec3(.34,.22,.12),fbm(vGround*9.));
+        vec3 green=mix(vec3(.11,.30,.10),vec3(.22,.44,.13),fbm(vGround*7.+2.));
+        green=mix(green,vec3(.36,.42,.14),smoothstep(.62,.8,fine)*.5); // 마른 풀 몇 군데
+        vec3 ground=mix(dirt,green,grass);
+        // 경계 바로 바깥에 녹다 만 눈 얼룩
+        float slush=smoothstep(.12,.22,edge)*(1.-soil);
+        diffuseColor.rgb=mix(diffuseColor.rgb,mix(diffuseColor.rgb,vec3(.78,.8,.82),.5),slush*step(.55,fine));
+        diffuseColor.rgb=mix(diffuseColor.rgb,ground,soil);
+        melt=grass;
       }`).replace("#include <emissivemap_fragment>",`#include <emissivemap_fragment>
-      totalEmissiveRadiance+=vec3(.2,.13,.03)*melt*melt;`);
+      totalEmissiveRadiance+=vec3(.02,.05,.015)*melt;`);
   };
   land.userData.terrain=true;land.receiveShadow=true;group.add(land);
 
@@ -284,116 +383,57 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   }
   group.add(treeGroup);
 
-  // 랜드마크(마일스톤 장식) 자리: 요정이 있는 지역의 다각형 안쪽 격자 칸
-  const scenery=new T.Group();
-  group.add(scenery);
-  const sites=new Map<string,{id:number;position:T.Vector3}[]>();
-  function addSiteAt(code:string,x:number,z:number,id:number){
-    const list=sites.get(code)??[];
-    list.push({id,position:new T.Vector3(x,ground(x,z),z)});
-    sites.set(code,list);
-  }
-  const meshSiteCount=new Map<string,number>();
-  function addSite(x:number,z:number){
-    const index=districtAt(x,z), code=centers[index].code;
-    if(!codes.has(code) || shapes[index])return;
-    const id=meshSiteCount.get(code)??0;
-    if(id>=MAX_SITE_ID)return;
-    meshSiteCount.set(code,id+1);
-    addSiteAt(code,x,z,id);
-  }
-  shapes.forEach((s,index)=>{
-    const code=centers[index].code;
-    if(!s || !codes.has(code))return;
-    const step=Math.min(.25,Math.max(.035,Math.min(s.maxX-s.minX,s.maxZ-s.minZ)/4));
-    let id=0;
-    for(let x=s.minX+step/2;x<=s.maxX;x+=step)
-      for(let z=s.minZ+step/2;z<=s.maxZ;z+=step)
-        if(id<MAX_SITE_ID && insideShape(s,x,z))addSiteAt(code,x,z,id++);
-  });
-  for(let i=0;i<coast.indices.length;i+=3){
-    const [a,b,c]=coast.indices.slice(i,i+3).map(index=>verts[index]);
-    addSite((a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3);
-    addSite(a[0]*.8+b[0]*.1+c[0]*.1,a[1]*.8+b[1]*.1+c[1]*.1);
-  }
-  verts.forEach(([x,z])=>addSite(x,z));
-  const elfFootprints=()=>elves.map(e=>footprint(new T.Box3(
-    e.home.clone().add(new T.Vector3(-.13,0,-.13)),e.home.clone().add(new T.Vector3(.13,ELF_HEIGHT,.13)))));
-  function placeLandmarks(placements:Record<string,LandmarkPlacement>,previewKind:number|null,_growth:number,dropPoint:{x:number;z:number}|null){
-    for(const mesh of scenery.children){
-      if(mesh instanceof T.Mesh){mesh.geometry.dispose();mesh.material.dispose();}
+  // 오두막 자리: 요정이 돌아다니는 곳에서 가장 먼 평평한 눈밭(섬 앞 가운데 쪽을 조금 더 좋아해요)
+  let cabinSpot:T.Vector3|null=null;
+  if(decor){
+    const far=landGrid().filter((_,i)=>i%2===0 && _.z>-4.6 && clearOf(_.x,_.z))
+      .map(p=>({p,score:Math.min(1.6,...homes.map(h=>Math.hypot(h.at.x-p.x,h.at.z-p.z)))-.18*Math.hypot(p.x-.5,p.z-.4)}))
+      .filter(c=>homes.every(h=>Math.hypot(h.at.x-c.p.x,h.at.z-c.p.z)>ROAM+.5))
+      .sort((a,b)=>b.score-a.score);
+    for(const c of far.slice(0,60)){
+      const y=landY(c.p.x,c.p.z);
+      if(y!==null && y<.24 && landY(c.p.x+.3,c.p.z)!==null && landY(c.p.x-.3,c.p.z)!==null && landY(c.p.x,c.p.z+.3)!==null){cabinSpot=new T.Vector3(c.p.x,y,c.p.z);break;}
     }
-    scenery.clear();
-    const occupied=elfFootprints();
-    let target:T.Vector3|null=null, selectedSite:number|null=null;
-    let spots:{id:number;position:T.Vector3;replaces:number|null}[]=[];
-    const placedFootprints:{kind:number;fp:ReturnType<typeof footprint>}[]=[];
-    const entries=Object.entries(placements).sort(([a],[b])=>Number(Number(a)===previewKind)-Number(Number(b)===previewKind));
-    for(const [kind,{code,site,turn}] of entries){
-      const anchor=point(code);
-      if(!codes.has(code) || !anchor)continue;
-      const landmark=christmasLandmark(Number(kind));
-      landmark.rotation.y=.24+turn*Math.PI/2;
-      landmark.scale.setScalar(1.05); // 요정(높이 .36)보다 커 보이게
-      const bounds=new T.Box3().setFromObject(landmark);
-      const isPreview=Number(kind)===previewKind;
-      const preferred=isPreview && dropPoint ? dropPoint : anchor;
-      const spotsHere=(sites.get(code)??[]).flatMap(({id,position})=>{
-        const candidate=footprint(bounds.clone().translate(position));
-        if(!occupied.every(obstacle=>clearance(candidate,obstacle)>=.035))return [];
-        const blockers=placedFootprints.filter(p=>p.kind!==Number(kind) && clearance(candidate,p.fp)<.035);
-        if(blockers.length>1)return [];
-        return [{id,position,replaces:blockers.length?blockers[0].kind:null}];
-      }).sort((a,b)=>Math.hypot(a.position.x-preferred.x,a.position.z-preferred.z)-Math.hypot(b.position.x-preferred.x,b.position.z-preferred.z));
-      const free=spotsHere.filter(s=>s.replaces===null);
-      const chosen=isPreview
-        ? spotsHere.find(c=>c.id===site)??free[0]??spotsHere[0]
-        : free.find(c=>c.id===site)??free[0];
-      const squeezed=!chosen && !isPreview ? {id:site??0,position:new T.Vector3(anchor.x+.2,ground(anchor.x+.2,anchor.z),anchor.z),replaces:null} : null;
-      if(squeezed)landmark.scale.setScalar(.7);
-      const place=chosen??squeezed;
-      if(!place){landmark.geometry.dispose();landmark.material.dispose();continue;}
-      if(isPreview){
-        spots=spotsHere;
-        selectedSite=place.id;
-        target=place.position.clone();
-        landmark.userData.preview=true;
-      }
-      landmark.position.copy(place.position);landmark.userData.landmark=code;
-      scenery.add(landmark);
-      placedFootprints.push({kind:Number(kind),fp:footprint(squeezed?new T.Box3().setFromObject(landmark):bounds.clone().translate(place.position))});
-    }
-    return {target,selectedSite,spots};
+    if(cabinSpot)keepOut.push({x:cabinSpot.x,z:cabinSpot.z,r:.55,back:.9,half:.4});
   }
-  // 장식이 요정을 가리면 장식을 흐리게
-  const localBounds=new WeakMap<T.Object3D,T.Box3>();
-  function cameraBounds(object:T.Object3D,camera:T.Camera){
-    let box=localBounds.get(object);
-    if(!box){
-      box=new T.Box3().setFromObject(object).applyMatrix4(group.matrixWorld.clone().invert());
-      localBounds.set(object,box);
+
+  // 가로등 5개: 섬 곳곳 평평한 눈밭에 고르게(서로 멀리). 요정이 돌아다니는 자리 · 나무 · 장식 자리와는 떨어져요
+  const lamps:{x:number;z:number}[]=[];
+  if(trees){
+    const rand=seeded(ownerCode+"-lamps");
+    const flat=landGrid().filter((_,i)=>i%3===0).map(p=>({x:p.x,z:p.z}))
+      .filter(p=>p.z>-5 && clearOf(p.x,p.z) && keepOut.every(k=>Math.hypot(k.x-p.x,k.z-p.z)>.75) && homes.every(h=>Math.hypot(h.at.x-p.x,h.at.z-p.z)>.7) && treeGroup.children.every(t=>Math.hypot(t.position.x-p.x,t.position.z-p.z)>.3));
+    const onLand=(p:{x:number;z:number})=>{const y=landY(p.x,p.z);return y!==null && y<.27;}; // 섬 밖 · 산등성이는 빼요
+    let first=flat[Math.floor(rand()*flat.length)];
+    while(first && lamps.length<5){
+      if(!onLand(first)){flat.splice(flat.indexOf(first),1);first=flat[Math.floor(rand()*flat.length)];continue;}
+      lamps.push(first);
+      // 이미 선 가로등들과 가장 먼 곳(가장자리로 쏠리지 않게 약간 섞어요)
+      first=flat.map(p=>({p,d:Math.min(...lamps.map(l=>Math.hypot(l.x-p.x,l.z-p.z)))*(.85+rand()*.3)}))
+        .filter(c=>c.d>.85).sort((a,b)=>b.d-a.d)[0]?.p;
     }
-    return box.clone().applyMatrix4(camera.matrixWorldInverse);
-  }
-  /** 요정을 가리는 장식은 반투명하게. hide(요정 포커스 중)면 반투명 대신 아예 숨겨서 얼굴 위에 비치지 않게 해요 */
-  function updateSightlines(camera:T.Camera,hide=false){
-    if(!scenery.children.length)return;
-    const people=elves.map(e=>cameraBounds(e.holder,camera));
-    for(const mesh of scenery.children){
-      if(!(mesh instanceof T.Mesh) || !mesh.userData.landmark)continue;
-      const box=cameraBounds(mesh,camera);
-      const obscures=people.some(b=>box.max.z>b.min.z &&
-        box.min.x<b.max.x && box.max.x>b.min.x && box.min.y<b.max.y && box.max.y>b.min.y);
-      mesh.material.transparent=obscures || !!mesh.userData.preview;
-      mesh.material.opacity=obscures ? .24 : mesh.userData.preview ? .66 : 1;
-      mesh.material.depthWrite=!obscures;
-      mesh.visible=!(hide && obscures);
+    for(const {x,z} of lamps){
+      const y=ground(x,z);
+      const lamp=streetLamp();lamp.scale.setScalar(.85);lamp.position.set(x,y-.01,z);treeGroup.add(lamp);
     }
   }
 
   // 요정 움직임: 가끔 자리 안에서 조금 옮기고 고개를 돌려요. hop 은 통통 두 번
   const rand=seeded(ownerCode+"-idle");
-  const idle=elves.map(()=>({next:1+rand()*5,from:new T.Vector3(),to:new T.Vector3(),t:1,turnFrom:0,turnTo:0,hopT:-1,size:1}));
+  const idle=elves.map(e=>({next:.5+rand()*4,from:new T.Vector3(),to:new T.Vector3(),t:1,dur:1,turnFrom:0,turnTo:0,hopT:-1,size:1,
+    start:e.home.clone(),area:(territories.get(sidoOfCode(e.code))??[]).filter(p=>Math.hypot(p.x-e.home.x,p.z-e.home.z)<=ROAM)}));
+  /** 다음에 걸어갈 곳: 처음 자리 둘레(ROAM) 안, 다른 요정이 서 있거나 가는 곳과 떨어진 땅 */
+  function roamTarget(i:number){
+    const {area}=idle[i];
+    for(let tries=0;tries<14 && area.length;tries++){
+      const p=area[Math.floor(rand()*area.length)];
+      const d=Math.hypot(p.x-elves[i].holder.position.x,p.z-elves[i].holder.position.z);
+      if(d<.12 || d>.45)continue;
+      if(lamps.some(l=>Math.hypot(l.x-p.x,l.z-p.z)<.22) || !clearOf(p.x,p.z))continue; // 가로등 · 장식 자리는 피해 걸어요
+      if(elves.every((o,j)=>j===i || (Math.hypot(o.holder.position.x-p.x,o.holder.position.z-p.z)>=ELF_SPACING*.8 && Math.hypot(idle[j].to.x-p.x,idle[j].to.z-p.z)>=ELF_SPACING*.8)))return p;
+    }
+    return null;
+  }
   // 보기 상태(MapScene 이 매 프레임 알려 줘요): 확대할수록 요정을 조금씩 작게 해서 붙어 있던 요정들이 떨어져 보여요.
   // spotlight 요정은 크게 키우고 카메라(faceYaw) 쪽으로 몸을 돌려 얼굴이 보여요
   let crowd=1, spotlight:number|null=null, faceYaw:number|null=null;
@@ -408,29 +448,39 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   }
   function animate(seconds:number){
     const dt=last===null?0:Math.min(.1,Math.max(0,seconds-last));last=seconds;
+    animateDecor(calm?0:seconds);
     elves.forEach((e,i)=>{
       const s=idle[i];
+      let walk=0;
       const lit=e.pinIndex===spotlight;
       s.size=T.MathUtils.damp(s.size,lit?1.3:crowd,calm?60:6,dt);
       e.holder.scale.setScalar(s.size);
       if(lit && faceYaw!==null){ // 카메라 쪽으로 몸을 돌려요(가장 가까운 쪽으로 돌아요)
         const diff=Math.atan2(Math.sin(faceYaw-e.holder.rotation.y),Math.cos(faceYaw-e.holder.rotation.y));
         e.holder.rotation.y+=diff*Math.min(1,dt*7);
-        s.t=1;s.next=Math.max(s.next,2);
+        if(s.t<1){s.t=1;e.home.copy(e.holder.position);e.body.rotation.z=0;}
+        s.next=Math.max(s.next,2);
       }else if(!calm){
         s.next-=dt;
         if(s.next<=0 && s.t>=1){
-          s.next=3+rand()*6;s.t=0;s.from.copy(e.holder.position);
-          const a=rand()*Math.PI*2, r=.012+rand()*.03;
-          s.to.set(e.home.x+Math.cos(a)*r,0,e.home.z+Math.sin(a)*r);s.to.y=ground(s.to.x,s.to.z);
-          s.turnFrom=e.holder.rotation.y;s.turnTo=s.turnFrom+(rand()-.5)*1.1;
+          s.next=1.5+rand()*4.5;
+          const target=roamTarget(i);
+          if(target){
+            s.t=0;s.from.copy(e.holder.position);s.to.copy(target);
+            s.dur=Math.max(1.4,s.from.distanceTo(s.to)/WALK_SPEED);
+            s.turnFrom=e.holder.rotation.y;
+            const want=Math.atan2(s.to.x-s.from.x,s.to.z-s.from.z);
+            s.turnTo=s.turnFrom+Math.atan2(Math.sin(want-s.turnFrom),Math.cos(want-s.turnFrom));
+          }
         }
         if(s.t<1){
-          s.t=Math.min(1,s.t+dt/1.4);
+          s.t=Math.min(1,s.t+dt/s.dur);
           const k=s.t<.5?2*s.t*s.t:1-(-2*s.t+2)**2/2;
           e.holder.position.lerpVectors(s.from,s.to,k);
-          e.holder.rotation.y=s.turnFrom+(s.turnTo-s.turnFrom)*k;
-          e.body.rotation.z=.06*Math.sin(s.t*Math.PI*4)*(1-s.t);
+          e.holder.rotation.y=s.turnFrom+(s.turnTo-s.turnFrom)*Math.min(1,s.t*s.dur/.5); // 먼저 갈 쪽으로 돌고 걸어요
+          walk=Math.abs(Math.sin(s.t*s.dur*Math.PI*2.4))*.03*Math.min(1,(1-s.t)*6);
+          e.body.rotation.z=.08*Math.sin(s.t*s.dur*Math.PI*2.4);
+          if(s.t>=1){e.home.copy(s.to);e.body.rotation.z=0;}
         }
       }
       let lift=0, squash=1;
@@ -439,7 +489,7 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
         if(s.hopT>=2)s.hopT=-1;
         else{const k=s.hopT%1,decay=s.hopT<1?1:.55;lift=Math.sin(Math.PI*k)*.11*decay;squash=1+Math.sin(Math.PI*k)*.07*decay;}
       }
-      e.body.position.y=lift;
+      e.body.position.y=lift+walk;
       e.body.scale.set(ELF_HEIGHT/MILO_HEIGHT/Math.sqrt(squash),ELF_HEIGHT/MILO_HEIGHT*squash,ELF_HEIGHT/MILO_HEIGHT/Math.sqrt(squash));
       if(e.mark){
         e.mark.position.y=ELF_HEIGHT+.16+lift+(calm?0:.025*Math.sin(seconds*1.6+i));
@@ -452,8 +502,49 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     const [x,z]=verts[index];
     return new T.Vector3(x,ground(x,z),z);
   }));
+  // 마일스톤 장식: 처음엔 모두 숨겨 두고 setDecor 로 열린 것 · 미리 보는 것만 보여요
+  const decorGroup=new T.Group();group.add(decorGroup);
+  const decorItems=new Map<DecorId,{object:T.Object3D;update:(t:number)=>void;view:{target:T.Vector3;zoom:number}}>();
+  if(decor){
+    if(treeSpot){
+      const xmas=christmasTree();xmas.scale.setScalar(.4);xmas.position.copy(treeSpot);xmas.rotation.y=.4;
+      const star=halo(.8,.85);star.position.set(treeSpot.x,treeSpot.y+.68,treeSpot.z);
+      const g=new T.Group();g.add(xmas,star);
+      decorItems.set("tree",{object:g,update:t=>(xmas.userData.twinkle as (t:number)=>void)(t),view:{target:treeSpot.clone().add(new T.Vector3(0,.3,0)),zoom:2.3}});
+    }
+    if(cabinSpot){
+      const c=cabin();c.position.copy(cabinSpot);c.rotation.y=-.35+.7*(cabinSpot.x>.5?1:0);c.scale.setScalar(1.1);
+      decorItems.set("cabin",{object:c,update:t=>(c.userData.update as (t:number)=>void)(t),view:{target:cabinSpot.clone().add(new T.Vector3(0,.25,0)),zoom:2.3}});
+    }
+    const bulbs=coastBulbs(coastlines,.1,16);
+    decorItems.set("bulbs",{object:bulbs.points,update:bulbs.update,view:{target:new T.Vector3(.45,.55,.45),zoom:1}});
+    const sky=skyTrain(new T.Vector3(.6,2.1,-7.2),3.4,1);
+    decorItems.set("train",{object:sky,update:t=>(sky.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.1,-2.5),zoom:.85}});
+    const lights=aurora(new T.Vector3(.5,.6,-9.5),13);
+    decorItems.set("aurora",{object:lights,update:t=>(lights.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.3,-3),zoom:.8}});
+    for(const item of decorItems.values()){item.object.visible=false;decorGroup.add(item.object);}
+  }
+  let ghost:DecorId|null=null;
+  /** open: 조건을 채운 장식(그대로 보여요), preview: 반투명으로 미리 보여 줄 장식(아직 안 열린 것) */
+  function setDecor(open:Set<DecorId>,preview:DecorId|null){
+    ghost=preview!==null && !open.has(preview)?preview:null;
+    for(const [id,item] of decorItems){
+      item.object.visible=open.has(id) || id===ghost;
+      setAlpha(item.object,id===ghost?.45:1);
+    }
+  }
+  function animateDecor(seconds:number){
+    for(const [id,item] of decorItems){
+      if(!item.object.visible)continue;
+      if(id===ghost)setAlpha(item.object,.32+.16*Math.sin(seconds*3)); // 미리 보기는 숨 쉬듯 흐려졌다 짙어져요
+      item.update(seconds);
+    }
+  }
+  /** 장식을 보여 줄 카메라 자리(섬 좌표) */
+  const decorView=(id:DecorId)=>decorItems.get(id)?.view??null;
+
   /** 지역 기준점(땅 위). 첫 화면이 섬을 돌려 세울 때 써요 */
   const anchorOf=(code:string)=>{const p=point(code);return p?new T.Vector3(p.x,ground(p.x,p.z),p.z):null;};
-  return {group,animate,elves,hop,setView,anchorOf,placeLandmarks,updateSightlines,coastlines,
+  return {group,animate,elves,hop,setView,anchorOf,coastlines,setDecor,decorView,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }
