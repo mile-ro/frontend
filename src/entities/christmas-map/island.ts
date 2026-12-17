@@ -224,10 +224,19 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     const hit=down.intersectObject(land,false)[0];
     return hit?hit.point.y:relief(x,z).y;
   }
+  // 높이 재기는 윗면 삼각형에만 광선을 쏴요(옆면은 눈 표면보다 아래라 처음 맞는 곳은 늘 윗면). 섬마다 relief() 가 달라서 결과는 이 섬 안에서만 기억해요
+  const topSurface=new T.BufferGeometry();
+  topSurface.setAttribute("position",geometry.getAttribute("position"));topSurface.setIndex(coast.indices);
+  const topMesh=new T.Mesh(topSurface);
+  const heights=new Map<string,number|null>();
   /** 섬 윗면 위면 높이, 섬 밖(작은 섬 다각형만 있고 땅이 없는 곳 등)이면 null */
   function landY(x:number,z:number){
+    const key=x+","+z;
+    if(heights.has(key))return heights.get(key)!;
     down.set(from.set(x,5,z),below);
-    return down.intersectObject(land,false)[0]?.point.y??null;
+    const y=down.intersectObject(topMesh,false)[0]?.point.y??null;
+    heights.set(key,y);
+    return y;
   }
 
   // 마일스톤 장식 자리를 먼저 비워 둬요(아직 안 열렸어도). 요정은 이 둘레와 그 뒤(카메라에서 가려지는 쪽)에 서거나 걷지 않아요
@@ -245,9 +254,18 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   const territories=new Map<string,T.Vector3[]>();
   const sidoCount=new Map<string,number>();
   for(const {pin} of arrived){const k=sidoOfCode(pin.departureSigunguCode);sidoCount.set(k,(sidoCount.get(k)??0)+1);}
+  // 높이는 요정 기준점에서 REACH 안의 점만 재요(자리 잡는 범위 1.2 + 돌아다니는 반경 ROAM)
+  const REACH=1.2+ROAM;
+  const anchorsBySido=new Map<string,{x:number;z:number}[]>();
+  for(const {pin} of arrived){
+    const a=point(pin.departureSigunguCode);
+    if(a)anchorsBySido.set(sidoOfCode(pin.departureSigunguCode),[...(anchorsBySido.get(sidoOfCode(pin.departureSigunguCode))??[]),a]);
+  }
   for(const [k,n] of sidoCount){
     let area=landGrid().filter(p=>sidoOfCode(p.code)===k);
     if(area.length<n*14 && WIDER[k])area=area.concat(landGrid().filter(p=>sidoOfCode(p.code)===WIDER[k]));
+    const anchors=anchorsBySido.get(k);
+    if(anchors)area=area.filter(p=>anchors.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<=REACH));
     territories.set(k,area.filter(p=>clearOf(p.x,p.z)).map(p=>({p,y:landY(p.x,p.z)})).filter(c=>c.y!==null && c.y<.27).map(c=>new T.Vector3(c.p.x,c.y!,c.p.z)));
   }
   // 처음 자리: 자기 시군구에서 가장 가까운 빈 땅. 요정끼리 ELF_SPACING 이상 떨어져요(못 찾으면 조금씩 좁혀요)
