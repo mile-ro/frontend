@@ -1,5 +1,6 @@
 import { Countdown, PixelIcon } from "@/shared/ui";
 import styles from "./MapHeader.module.css";
+import { BGM_TOGGLE_ATTR } from "@/shared/lib/bgm";
 
 /**
  * C01 · C03 섬 위 헤더 (#124): 이름 · 상아색 봉투 + 편지 수, 오른쪽 위 마일스톤 · 플레이어(메뉴), 그 아래 카운트다운.
@@ -22,7 +23,7 @@ export function MapHeader({ name, letterCount, milestone, countdown, sound, onMe
     <header className={styles.header}>
       <div className={styles.corner}>
         {sound && (
-          <button type="button" className={styles.sound} onClick={sound.onToggle} aria-pressed={sound.on} aria-label="배경 음악" data-on={sound.on || undefined}>
+          <button type="button" className={styles.sound} onClick={sound.onToggle} aria-pressed={sound.on} aria-label="배경 음악" data-on={sound.on || undefined} {...{ [BGM_TOGGLE_ATTR]: "" }}>
             <PixelIcon name={sound.on ? "soundOn" : "soundOff"} size={22} />
           </button>
         )}
