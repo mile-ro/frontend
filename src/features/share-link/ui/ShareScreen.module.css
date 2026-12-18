@@ -1,0 +1,23 @@
+/* C03-s 친구들에게 편지 받기 (#128). 지도 위에 화면 가득, 눈 내리는 밤하늘(sky) */
+.layer { position: fixed; inset: 0; z-index: 45; overflow-y: auto; overscroll-behavior: contain; }
+.layer > main { max-width: var(--app-max-width); margin: 0 auto; }
+
+.top { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter) 0; color: var(--text); }
+.top button { display: grid; place-items: center; width: 32px; height: 32px; margin-left: -4px; }
+.top .close { margin-left: auto; margin-right: -4px; }
+
+.head { padding: 8px var(--gutter) 0; text-align: center; }
+.head h1 { font-size: 20px; font-weight: 600; line-height: 28px; letter-spacing: -0.015em; }
+.head p { margin-top: 4px; font-size: 14px; line-height: 21px; color: var(--on-dark-sub); white-space: pre-line; }
+
+/* 카드 9:16, 화면 높이에 맞춰요. 인스타 안내에서는 동작 안내 속 휴대폰에 카드가 들어가요 */
+.card {
+  width: min(240px, calc((100dvh - 400px) * 9 / 16)); min-width: 150px; aspect-ratio: 9 / 16; margin: 0 auto; overflow: hidden; border-radius: 16px;
+  background: var(--night-ground); border: 2px solid var(--on-dark); box-shadow: var(--shadow-night-glass);
+}
+.card[hidden] { display: none; }
+.ghost { background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.28); color: var(--on-dark); }
+.card img { display: block; width: 100%; height: 100%; }
+
+.fallback { display: flex; flex-direction: column; gap: 8px; margin: 0 var(--gutter) 16px; }
+.fallback p { font-size: 13px; line-height: 19px; color: var(--on-dark-sub); }
