@@ -53,7 +53,6 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
   if (state.kind === "failed") {
     return (
       <ScreenLayout
-      backdrop="paper-dots"
         top={<TopBar onBack={onBack} />}
         title={<ScreenTitle center sub={"배경과 물건이 잘 구분되는 사진으로\n다시 골라 주세요"}>물건을 찾지 못했어요</ScreenTitle>}
         cta={
@@ -81,7 +80,6 @@ export function StickerStep({ state, onBack, onRepick, onTap, onPick, onRetap, o
 
   return (
     <ScreenLayout
-      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub="흰 테두리를 둘러 붙였어요">스티커 완성</ScreenTitle>}
       cta={
@@ -164,7 +162,6 @@ function Making({ photoUrl, onBack, onUseDefault, toast }: { photoUrl: string; o
   const slow = useSlow(true);
   return (
     <ScreenLayout
-      backdrop="paper-dots"
       top={<TopBar onBack={onBack} />}
       title={<ScreenTitle center sub={slow ? "오래 걸리면 기본 스티커로 해도 괜찮아요" : "보통 2~3초면 끝나요"}>배경을 지우고 있어요</ScreenTitle>}
       cta={

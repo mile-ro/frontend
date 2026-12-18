@@ -15,7 +15,7 @@
 .panel[data-browsing] .title { font-size: 15px; line-height: 22px; color: var(--gold-light); }
 .desc { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
 .actions { display: flex; flex-direction: column; gap: 4px; }
-.close { color: var(--on-dark); text-shadow: var(--halo, none); }
+.close { color: var(--on-dark); }
 .ok { width: 100%; }
 @keyframes up { from { transform: translate(-50%, 100%); } }
 
