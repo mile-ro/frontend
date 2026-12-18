@@ -13,5 +13,35 @@
   background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
 }
 
+/* 가운데 편지 (#134, 처음 읽기 · 다시 보기): 편지는 화면 가운데, 위쪽 빈 곳에 요정 얼굴(MapScene focusFrame). 「‹ ›」는 편지와 떨어진 화면(앱 폭) 양끝 */
+.popup[data-center] {
+  top: calc(50% + 36px); bottom: auto; transform: translate(-50%, -50%); width: min(420px, 100vw); padding: 0 54px; max-height: calc(100dvh - 300px);
+  animation: pop-center 260ms ease-out;
+}
+.popup[data-center] .scroll { max-height: calc(100dvh - 300px); }
+.side {
+  position: fixed; top: calc(50% + 18px); z-index: 42; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  border-radius: 50%; background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
+}
+.side[data-side="prev"] { left: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
+.side[data-side="next"] { right: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
+.side[data-next] { background: var(--gold); border-color: var(--gold); color: var(--night-ground); box-shadow: var(--gold-glow); }
+.side:disabled { opacity: 0.4; }
+@keyframes pop-center { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); } }
+/* 처음 읽기 위 줄: 왼쪽 그만 읽기 · 오른쪽 「3/10」(지역 이름표와 같은 밤 유리 알약) */
+.bar {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); z-index: 42; transform: translateX(-50%);
+  display: flex; align-items: center; justify-content: space-between; width: min(var(--app-max-width, 480px), 100vw); padding: 0 var(--gutter);
+}
+.back { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark); }
+.counter {
+  padding: 6px 14px; border-radius: 999px; background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass);
+  font-size: 15px; line-height: 22px; color: var(--on-dark-sub); font-variant-numeric: tabular-nums;
+}
+.counter b { font-weight: 600; color: var(--gold); }
+
+/* 다시 보기: 위 지역 이름 줄(뒤로 · 지역 · 편지 수)은 어둡게 덮지 않고 그대로 눌러요 */
+.dim[data-below-top] { top: calc(env(safe-area-inset-top) + 96px); }
+
 @keyframes fade { from { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: translateX(-50%) translateY(12px); } }

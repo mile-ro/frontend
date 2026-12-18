@@ -49,3 +49,9 @@ export function letterPaper(design: string | null | undefined): MiloOutfitCode {
   if (!o) return DEFAULT_PAPER;
   return "paper" in o ? o.paper : o.code;
 }
+
+/** 편지를 들고 온 요정의 3D 옷 (섬 요정 · C05 오픈 섬). 편지지와 같은 옷이에요 */
+export function outfitOf(design: string | null | undefined): MiloOutfit {
+  const code = letterPaper(design);
+  return MILO_OUTFITS.find((o) => o.code === code)?.outfit ?? "elf";
+}
