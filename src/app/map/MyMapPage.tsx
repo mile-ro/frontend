@@ -21,6 +21,7 @@ import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
 import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
 import { MiloTour } from "@/features/onboarding/ui/MiloTour";
+import { withSource } from "@/features/share-link/lib/with-source";
 import { ShareScreen } from "@/features/share-link/ui/ShareScreen";
 import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/shared/lib/kakao";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
@@ -174,7 +175,7 @@ export function MyMapPage() {
       show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
       return;
     }
-    if (await copyText(shareUrl)) {
+    if (await copyText(withSource(shareUrl, "copy"))) {
       track("share_link_share", { method: "copy" });
       setMenuOpen(false);
       show("공유 링크를 복사했어요", { done: true });
