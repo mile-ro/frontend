@@ -80,11 +80,12 @@ function landGrid(){
 const sidoOfCode=(code:string)=>code.slice(0,2);
 const WIDER:Record<string,string>={"11":"41","28":"41","30":"44","36":"44","27":"47","26":"48","31":"48"};
 /** 요정 키(섬 단위). 섬 가로가 8 쯤이라 전체 보기에서는 콩알만 하고, 다가가면 또렷해요 */
-export const ELF_HEIGHT=.36;
+export const ELF_HEIGHT=.32;
 /** 셰이더가 받는 녹은 지역 수(상수여야 해요) */
 const MAX_MELTS=64;
 /** 요정끼리 떨어지는 간격 · 돌아다니는 반경(처음 자리에서) · 걷는 속도(섬 단위/초) */
-const ELF_SPACING=.3, ROAM=.5, WALK_SPEED=.14;
+const ELF_SPACING=.3, ROAM=.5, WALK_SPEED=.1;
+const WANDER=.3; // 실제로 걸어 다니는 반경(처음 자리에서). ROAM 은 자리 잡기 · 높이 재기 여유라 그대로 둬요
 
 
 /** 서버의 envelopeDesign(옷 · 예전 오브제 · 사진) → 섬에 세울 요정 옷. 예전 오브제 · 사진 · 모르는 값은 편지지 옷을 따라가요 */
@@ -418,19 +419,38 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     }
   }
 
-  // 요정 움직임: 가끔 자리 안에서 조금 옮기고 고개를 돌려요. hop 은 통통 두 번
+  // 요정 움직임: 4~10초에 한 번 자리 둘레(WANDER)에서 조금 옮기고 고개를 돌려요(서로 부딪히지 않게). hop 은 통통 두 번
   const rand=seeded(ownerCode+"-idle");
-  const idle=elves.map(e=>({next:.5+rand()*4,from:new T.Vector3(),to:new T.Vector3(),t:1,dur:1,turnFrom:0,turnTo:0,hopT:-1,size:1,
-    start:e.home.clone(),area:(territories.get(sidoOfCode(e.code))??[]).filter(p=>Math.hypot(p.x-e.home.x,p.z-e.home.z)<=ROAM)}));
-  /** 다음에 걸어갈 곳: 처음 자리 둘레(ROAM) 안, 다른 요정이 서 있거나 가는 곳과 떨어진 땅 */
+  const idle=elves.map(e=>({next:1+rand()*7,from:new T.Vector3(),to:new T.Vector3(),t:1,dur:1,turnFrom:0,turnTo:0,hopT:-1,size:1,
+    start:e.home.clone(),area:(territories.get(sidoOfCode(e.code))??[]).filter(p=>Math.hypot(p.x-e.home.x,p.z-e.home.z)<=WANDER)}));
+  /** 점 p 와 선분 a→b 사이 거리 (바닥 x·z 만) */
+  const segDist=(px:number,pz:number,a:T.Vector3,b:{x:number;z:number})=>{
+    const dx=b.x-a.x,dz=b.z-a.z,len=dx*dx+dz*dz;
+    const k=len?T.MathUtils.clamp(((px-a.x)*dx+(pz-a.z)*dz)/len,0,1):0;
+    return Math.hypot(a.x+dx*k-px,a.z+dz*k-pz);
+  };
+  /**
+   * 다음에 걸어갈 곳: 처음 자리 둘레(WANDER) 안에서 짧게. 다른 요정과 부딪히지 않게
+   * 가는 길(지금 자리 → 목적지)이 다른 요정의 지금 자리 · 가는 곳 · 가는 길 어디와도 ELF_SPACING 이상 떨어져야 해요
+   */
   function roamTarget(i:number){
     const {area}=idle[i];
-    for(let tries=0;tries<14 && area.length;tries++){
+    const me=elves[i].holder.position;
+    const gap=ELF_SPACING*.9;
+    for(let tries=0;tries<16 && area.length;tries++){
       const p=area[Math.floor(rand()*area.length)];
-      const d=Math.hypot(p.x-elves[i].holder.position.x,p.z-elves[i].holder.position.z);
-      if(d<.12 || d>.45)continue;
+      const d=Math.hypot(p.x-me.x,p.z-me.z);
+      if(d<.08 || d>.25)continue;
       if(lamps.some(l=>Math.hypot(l.x-p.x,l.z-p.z)<.22) || !clearOf(p.x,p.z))continue; // 가로등 · 장식 자리는 피해 걸어요
-      if(elves.every((o,j)=>j===i || (Math.hypot(o.holder.position.x-p.x,o.holder.position.z-p.z)>=ELF_SPACING*.8 && Math.hypot(idle[j].to.x-p.x,idle[j].to.z-p.z)>=ELF_SPACING*.8)))return p;
+      const clear=elves.every((o,j)=>{
+        if(j===i)return true;
+        const os=idle[j], there=o.holder.position;
+        if(segDist(there.x,there.z,me,p)<gap)return false; // 내 길 위에 서 있어요
+        if(Math.hypot(os.to.x-p.x,os.to.z-p.z)<gap)return false; // 같은 곳으로 가요
+        if(os.t<1 && (segDist(p.x,p.z,there,os.to)<gap || segDist(os.to.x,os.to.z,me,p)<gap))return false; // 걷는 길이 겹쳐요
+        return true;
+      });
+      if(clear)return p;
     }
     return null;
   }
@@ -463,7 +483,7 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
       }else if(!calm){
         s.next-=dt;
         if(s.next<=0 && s.t>=1){
-          s.next=1.5+rand()*4.5;
+          s.next=4+rand()*6; // 가끔만 걸어요
           const target=roamTarget(i);
           if(target){
             s.t=0;s.from.copy(e.holder.position);s.to.copy(target);
@@ -478,8 +498,8 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
           const k=s.t<.5?2*s.t*s.t:1-(-2*s.t+2)**2/2;
           e.holder.position.lerpVectors(s.from,s.to,k);
           e.holder.rotation.y=s.turnFrom+(s.turnTo-s.turnFrom)*Math.min(1,s.t*s.dur/.5); // 먼저 갈 쪽으로 돌고 걸어요
-          walk=Math.abs(Math.sin(s.t*s.dur*Math.PI*2.4))*.03*Math.min(1,(1-s.t)*6);
-          e.body.rotation.z=.08*Math.sin(s.t*s.dur*Math.PI*2.4);
+          walk=Math.abs(Math.sin(s.t*s.dur*Math.PI*2.4))*.02*Math.min(1,(1-s.t)*6);
+          e.body.rotation.z=.05*Math.sin(s.t*s.dur*Math.PI*2.4);
           if(s.t>=1){e.home.copy(s.to);e.body.rotation.z=0;}
         }
       }
