@@ -36,12 +36,12 @@ const BURSTS = (() => {
 })();
 
 /**
- * C3 다 읽음 축하 폭죽 (Figma 노트 「폭죽 효과 넣기」). 들어올 때 한 번만 터지고 끝나요.
+ * 축하 폭죽 (Figma 노트 「폭죽 효과 넣기」). 들어올 때 한 번만 터지고 끝나요. loop 면 쉬었다 다시 터지기를 되풀이해요(C05 오픈 배경, #134).
  * 꾸밈이라 스크린 리더에는 읽히지 않고, 터치는 아래로 통과해요. 동작 줄이기 설정이면 보이지 않아요
  */
-export function Fireworks() {
+export function Fireworks({ loop = false }: { loop?: boolean }) {
   return (
-    <div className={styles.fireworks} aria-hidden>
+    <div className={styles.fireworks} data-loop={loop || undefined} aria-hidden>
       {BURSTS.map((b, i) => (
         <div key={i} className={styles.burst} style={{ left: `${b.x}%`, top: `${b.y}%`, "--delay": `${b.delay}ms` } as CSSProperties}>
           <span className={styles.flash} />

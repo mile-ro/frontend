@@ -31,17 +31,20 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  * - unreadMark: 안 읽은 편지 요정 머리 위 봉투(개봉 뒤 주인)
  * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요
  */
-export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange}:{
+export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,focusFrame}:{
   data:MileMap;tools?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
   decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;
   envelope?:"sealed"|"open"|null; // 포커스 중 화면 아래 3D 봉투(편지 쓰기 「전달할까요?」와 같은 봉투 · 크기). open 이면 금빛이 숨 쉬어요
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
+  focusFrame?:{lift:number;zoom:number}; // 다가간 요정을 화면 가운데보다 위로(lift: 화면 높이 비율) · 확대 배율. 12/25 편지 읽기는 가운데 편지 위에 요정 얼굴이 보여요(#134)
 }){
   // 3D 섬은 출발 지역이 있어야 그릴 수 있어요. 봉인된 편지는 항상 있지만 타입이 null 을 허용해서 주인 지역으로 대신해요(순서는 그대로)
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
+  const frameRef=useRef(focusFrame);
+  useEffect(()=>{frameRef.current=focusFrame;});
   const focusChange=useRef(onFocusChange);
   useEffect(()=>{focusChange.current=onFocusChange;});
   const focusRef=useRef<{pin:number|null;mine:number|null}>({pin:focusPin,mine:mineIndex});
@@ -161,7 +164,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       const at=island.localToWorld(elf.holder.position.clone());at.y+=ELF_HEIGHT*.62; // 돌아다니니 지금 서 있는 곳 // 요정(포커스 땐 1.3배) 가운데를 봐서 화면 한가운데에 와요
       const now=camera.position.clone().sub(controls.target);
       const az=clearAzimuth(elf,Math.atan2(now.x,now.z));
-      flyTo(at,FOCUS_ZOOM,new THREE.Vector3(Math.sin(az)*Math.cos(FOCUS_ELEV),Math.sin(FOCUS_ELEV),Math.cos(az)*Math.cos(FOCUS_ELEV)));
+      flyTo(at,frameRef.current?.zoom??FOCUS_ZOOM,new THREE.Vector3(Math.sin(az)*Math.cos(FOCUS_ELEV),Math.sin(FOCUS_ELEV),Math.cos(az)*Math.cos(FOCUS_ELEV)));
       setTimeout(()=>hop(pin!),calm?0:MOVE_S*800);
     };
 
@@ -324,9 +327,10 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
         if(move.t>=1)move=null;
       }
       controls.update();
-      if(Math.abs(lens-lensGoal)>1e-4){
-        lens=calm?lensGoal:THREE.MathUtils.damp(lens,lensGoal,6,dt);
-        if(lens<1e-3 && lensGoal===0){lens=0;camera.clearViewOffset();}else camera.setViewOffset(cw,ch,0,lens*ch,cw,ch);
+      const goal=previewing?lensGoal:focused!==null?frameRef.current?.lift??0:0; // 장식 판 · 편지(focusFrame) 위 빈 곳으로
+      if(Math.abs(lens-goal)>1e-4){
+        lens=calm?goal:THREE.MathUtils.damp(lens,goal,6,dt);
+        if(lens<1e-3 && goal===0){lens=0;camera.clearViewOffset();}else camera.setViewOffset(cw,ch,0,lens*ch,cw,ch);
       }
       island.position.y=previewing||calm?0:.03*Math.sin(time*.001);
       // 요정 크기 · 방향: 확대할수록 조금씩 작게(붙어 있던 요정이 떨어져 보여요), 포커스한 요정은 크게 · 카메라 쪽으로
@@ -391,9 +395,11 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   },[sceneKey,glAttempt,tools]);
   useEffect(()=>{if(shake)shakeEnvelope.current();},[shake]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
+  // focusFrame 배율이 바뀌어도(지도에서 편지 다시 보기 시작 · 끝) 같은 요정에게 그 배율로 다시 다가가요
+  const frameZoom=focusFrame?.zoom;
   useEffect(()=>{
     if(!inventoryOpen)focusCamera.current(focusPin);
-  },[sceneKey,focusPin,glAttempt,inventoryOpen]);
+  },[sceneKey,focusPin,glAttempt,inventoryOpen,frameZoom]);
   // 장식 화면을 열면 다음에 열릴 장식(모두 열렸으면 첫 장식)을 골라 섬에서 보여 줘요
   const shownId=inventoryOpen?picked??MILESTONES.find(m=>!opened.has(m.id))?.id??MILESTONES[0].id:null;
   useEffect(()=>{showDecor.current(opened,shownId,inventoryOpen);},[sceneKey,glAttempt,opened,shownId,inventoryOpen]);

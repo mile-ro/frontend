@@ -1,7 +1,7 @@
 import * as T from "three";
 import { isUnopened } from "./model";
 import { MILO_HEIGHT, buildMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
-import { MILO_OUTFITS, letterPaper } from "@/seasons/christmas/objects";
+import { outfitOf } from "@/seasons/christmas/objects";
 import districts from "@/entities/sigungu/sigungu.json";
 // 시군구 경계 다각형(SGIS 2025, 출처표시는 src/entities/sigungu/README.md). 생성 절차도 그 문서에 있다.
 import polygonsDev from "@/entities/sigungu/sigungu-polys.json";
@@ -88,10 +88,7 @@ const ELF_SPACING=.3, ROAM=.5, WALK_SPEED=.14;
 
 
 /** 서버의 envelopeDesign(옷 · 예전 오브제 · 사진) → 섬에 세울 요정 옷. 예전 오브제 · 사진 · 모르는 값은 편지지 옷을 따라가요 */
-export function outfitOf(design:string|null|undefined):MiloOutfit{
-  const code=letterPaper(design);
-  return MILO_OUTFITS.find(o=>o.code===code)?.outfit??"elf";
-}
+export { outfitOf }; // seasons/christmas/objects 로 옮겼어요. 예전 import 자리를 위해 그대로 내보내요
 
 /** 같은 씨앗이면 늘 같은 수열(나무 자리가 들어올 때마다 바뀌지 않게) */
 function seeded(text:string){

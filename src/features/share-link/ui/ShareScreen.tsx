@@ -2,6 +2,7 @@
 
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import type { AnalyticsEvents } from "@/analytics/events";
 import { track } from "@/analytics/track";
 import { Snowfall } from "@/seasons/ui/Snowfall";
 import { useBackToClose } from "@/shared/lib/back-to-close";
@@ -22,8 +23,30 @@ import { StoryHowTo } from "./StoryHowTo";
  *   카드 맨 아래 「링크붙이기」 점선 칸이 스토리 편집 화면에서 어디에 붙일지 다시 알려 줘요(shared/lib/story-card)
  * - 카톡: 카카오 공유(채팅방 고르기) → 안 되면 기기 공유창 → 그것도 안 되면 링크 복사
  * - 복사가 막히면 링크 박스를 보여 길게 눌러 복사하게 해요. 공유 링크는 언제든 다시 복사할 수 있어요(관리 링크와 달라요)
+ * - variant: 같은 흐름에 카드 · 글자만 바꿔 써요. 12/25 「스토리에 자랑하기」(C06-s, #134)는 app/map/open 이 넘겨 줘요
  */
-export function ShareScreen({ name, shareUrl, onClose }: { name: string; shareUrl: string; onClose: () => void }) {
+export type ShareVariant = {
+  title: string;
+  sub: string;
+  alt: string; // 카드 그림 설명
+  kakaoText: string;
+  kakaoButton: string;
+  draw: (themeEl: Element) => Promise<Blob>; // 1080×1920 카드
+  event: "share_link_share" | "story_share";
+};
+
+export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string; shareUrl: string; onClose: () => void; variant?: ShareVariant }) {
+  const v: ShareVariant = variant ?? {
+    title: "친구들에게 편지 받기",
+    sub: "링크를 받은 친구들이 내 마일섬에 편지를 남겨요",
+    alt: `Merry Christmas! ${name}님이 마일섬에 초대했어요`,
+    kakaoText: `${name}의 마일섬에 크리스마스 편지를 남겨 주세요 🎄 12월 25일에 한꺼번에 열려요`,
+    kakaoButton: "편지 남기러 가기",
+    draw: (el) => drawStoryCard({ name }, el),
+    event: "share_link_share",
+  };
+  const { draw, event } = v;
+  const send = (method: AnalyticsEvents["share_link_share"]["method"]) => track(event, { method });
   const { toast, show } = useToast();
   const box = useRef<HTMLDivElement>(null);
   const [card, setCard] = useState<{ url: string; file: File } | null>(null);
@@ -37,7 +60,7 @@ export function ShareScreen({ name, shareUrl, onClose }: { name: string; shareUr
     if (!box.current) return;
     let url = "";
     let gone = false;
-    drawStoryCard({ name }, box.current)
+    draw(box.current)
       .then((blob) => {
         if (gone) return;
         url = URL.createObjectURL(blob);
@@ -48,7 +71,8 @@ export function ShareScreen({ name, shareUrl, onClose }: { name: string; shareUr
       gone = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [name]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 카드는 이 화면을 열 때 한 번만 그려요
+  }, []);
 
   const copyLink = async () => {
     const ok = await copyText(shareUrl);
@@ -57,46 +81,46 @@ export function ShareScreen({ name, shareUrl, onClose }: { name: string; shareUr
   };
   const copyOnly = async () => {
     if (!(await copyLink())) return;
-    track("share_link_share", { method: "copy" });
+    send("copy");
     show("링크를 복사했어요", { done: true });
   };
   const storyLink = async () => {
     if (!(await copyLink())) return;
-    track("share_link_share", { method: "story_link" });
+    send("story_link");
     show("링크를 복사했어요", { done: true });
   };
   const canShare = !!card && canShareFile(card.file);
   const capture = () => {
     setFull(true);
-    track("share_link_share", { method: "story_capture" });
+    send("story_capture");
   };
   const saveCard = () => {
     if (!card) return;
     if (!canShare) return capture();
     // 누른 직후 바로 공유창을 열어요(앞에서 기다리면 iOS 가 공유창을 막아요)
     navigator.share({ files: [card.file] })
-      .then(() => track("share_link_share", { method: "story_card" }))
+      .then(() => send("story_card"))
       .catch((e) => { // 닫은 건 그대로, 막힌 건 캡처로
         if (!(e instanceof DOMException && e.name === "AbortError")) capture();
       });
   };
   const kakao = async () => {
-    const text = `${name}의 마일섬에 크리스마스 편지를 남겨 주세요 🎄 12월 25일에 한꺼번에 열려요`;
-    if (sendToKakao(shareUrl, text, "편지 남기러 가기")) return track("share_link_share", { method: "kakao" });
+    const text = v.kakaoText;
+    if (sendToKakao(shareUrl, text, v.kakaoButton)) return send("kakao");
     if (typeof navigator.share === "function") {
       try {
         await navigator.share({ text, url: shareUrl });
-        return track("share_link_share", { method: "share_sheet" });
+        return send("share_sheet");
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;
       }
     }
     if (!(await copyLink())) return;
-    track("share_link_share", { method: "copy" });
+    send("copy");
     show("링크를 복사했어요. 카톡 채팅방에 붙여 넣어 주세요", { done: true });
   };
 
-  const alt = `Merry Christmas! ${name}님이 마일섬에 초대했어요`;
+  const alt = v.alt;
   const insta = mode === "insta";
 
   return (
@@ -113,8 +137,8 @@ export function ShareScreen({ name, shareUrl, onClose }: { name: string; shareUr
         }
         title={
           <div className={styles.head}>
-            <h1>{insta ? "인스타 스토리에 올리기" : "친구들에게 편지 받기"}</h1>
-            <p>{insta ? "카드를 스토리에 올리고 링크 스티커를 붙여요" : "링크를 받은 친구들이 내 마일섬에 편지를 남겨요"}</p>
+            <h1>{insta ? "인스타 스토리에 올리기" : v.title}</h1>
+            <p>{insta ? "카드를 스토리에 올리고 링크 스티커를 붙여요" : v.sub}</p>
           </div>
         }
         cta={insta ? (
