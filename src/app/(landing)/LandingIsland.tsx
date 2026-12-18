@@ -10,12 +10,15 @@ import styles from "./Landing.module.css";
 
 /**
  * A01 첫 화면 섬: 3D 마일섬(지도와 같은 섬)을 옆으로 눕혀 트리 둘레를 보여 주고, 마일로 다섯이 그 위를 제멋대로 돌아다녀요.
- * - 마일로마다 성격이 달라요: 루돌프는 뛰어다니고, 눈사람은 미끄러지듯 천천히, 나머지는 걷다 서서 콩콩 뛰거나 한 바퀴 돌거나 이쪽을 봐요
+ * - 마일로마다 성격이 달라요: 눈사람은 미끄러지듯 천천히, 나머지는 천천히 걷다 서서 콩콩 뛰거나 흔들거나 이쪽을 봐요
+ * - 덜 부산하게: 한 번에 STEP 안쪽만 걷고 2.5~5.5초 쉬어요. 서로 GAP 이상 떨어져 서고, 가는 길이 다른 마일로 곁을 지나면 그 길은 고르지 않아요(앞을 막으면 멈춰 섰다 다른 데로)
  * - 움직임 줄이기면 멈추지 않고 천천히 걷기만 해요(뛰기 · 돌기 · 흔들기 · 섬 떠오르기 없음). WebGL 을 못 쓰면 아무것도 안 그려요(글자 · 버튼은 그대로)
  */
 const HOME = "30170"; // 섬 가운데쯤(대전 서구). 첫 화면이라 실제 사용자 지역은 아니에요
 const TURN = Math.PI * 0.4; // 섬을 가로로 눕혀 보이게
-const TALL = 1.08; // 마일로 키(섬 단위)
+const TALL = 0.94; // 마일로 키(섬 단위)
+const GAP = 0.8; // 마일로끼리 이만큼은 떨어져 있어요(몸통 폭 + 여유). 걷는 길도 이 안으로 지나가지 않아요
+const STEP = 1.3; // 한 번에 걸어가는 거리 최대(멀리 가로지르지 않고 둘레에서 조금씩)
 const ROAM = 2.5; // 섬 가운데에서 이만큼 안에서만 돌아다녀요
 const TREE_GAP = 0.85; // 트리에 부딪히지 않게(트리 둘레 반지름)
 /** 트리 자리 후보: 섬 오른쪽 위(화면 안쪽). 마일로가 노는 가운데를 비워 둬요. 첫 번째로 땅이 있는 곳에 세워요 */
@@ -26,11 +29,11 @@ const VIEW = 7.4; // 화면 가로에 보이는 섬 폭
 type Kind = { outfit: MiloOutfit; speed: number; waddle: number; slide?: boolean; tricks: Trick[] };
 type Trick = "hop" | "spin" | "look" | "wiggle";
 const CAST: Kind[] = [
-  { outfit: "santa", speed: 0.55, waddle: 1, tricks: ["hop", "look", "wiggle"] },
-  { outfit: "elf", speed: 0.75, waddle: 1.2, tricks: ["hop", "spin", "hop"] },
-  { outfit: "snowman", speed: 0.32, waddle: 0, slide: true, tricks: ["look", "wiggle"] },
-  { outfit: "reindeer", speed: 1.25, waddle: 0.6, tricks: ["hop", "spin"] },
-  { outfit: "bungeo", speed: 0.6, waddle: 1.4, tricks: ["wiggle", "spin", "look"] },
+  { outfit: "santa", speed: 0.34, waddle: 0.7, tricks: ["hop", "look", "wiggle"] },
+  { outfit: "elf", speed: 0.42, waddle: 0.8, tricks: ["hop", "look"] },
+  { outfit: "snowman", speed: 0.22, waddle: 0, slide: true, tricks: ["look", "wiggle"] },
+  { outfit: "reindeer", speed: 0.5, waddle: 0.5, tricks: ["hop", "look"] },
+  { outfit: "bungeo", speed: 0.36, waddle: 1, tricks: ["wiggle", "look"] },
 ];
 
 type Walker = {
@@ -94,14 +97,32 @@ export function LandingIsland() {
       Math.hypot(x, z) <= ROAM && Math.hypot(x - treeX, z - treeZ) >= TREE_GAP && onLand(x, z);
 
     const walkers: Walker[] = [];
-    const pick = (w: Walker | null) => { // 다른 마일로가 가려는 곳과 떨어진 아무 자리
-      for (let k = 0; k < 40; k++) {
-        const a = Math.random() * Math.PI * 2, d = Math.sqrt(Math.random()) * ROAM;
-        const x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8;
+    /** 점 (px, pz) 와 선분 (ax, az)→(bx, bz) 사이 거리 */
+    const segDist = (px: number, pz: number, ax: number, az: number, bx: number, bz: number) => {
+      const dx = bx - ax, dz = bz - az, len = dx * dx + dz * dz;
+      const k = len ? Math.min(1, Math.max(0, ((px - ax) * dx + (pz - az) * dz) / len)) : 0;
+      return Math.hypot(ax + dx * k - px, az + dz * k - pz);
+    };
+    /**
+     * 다음에 갈 곳: 지금 자리에서 STEP 안. 다른 마일로의 지금 자리 · 가는 곳 · 걷는 길과 GAP 이상 떨어지고,
+     * 가는 길도 다른 마일로 곁을 지나지 않아요. 마땅한 곳이 없으면 제자리(쉬어요)
+     */
+    const pick = (w: Walker | null) => {
+      for (let k = 0; k < 60; k++) {
+        const a = Math.random() * Math.PI * 2;
+        let x: number, z: number;
+        if (w) { const d = 0.5 + Math.random() * (STEP - 0.5); x = w.x + Math.cos(a) * d; z = w.z + Math.sin(a) * d * 0.8; }
+        else { const d = Math.sqrt(Math.random()) * ROAM; x = Math.cos(a) * d; z = Math.sin(a) * d * 0.8; }
         if (!walkable(x, z)) continue;
         if (z < -0.8 && Math.random() < 0.6) continue; // 화면 안쪽 끝보다 앞쪽을 더 자주 골라요
-        if (walkers.some((o) => o !== w && Math.hypot(o.tx - x, o.tz - z) < 0.9)) continue;
-        return [x, z] as const;
+        const clear = walkers.every((o) => {
+          if (o === w) return true;
+          if (Math.hypot(o.tx - x, o.tz - z) < GAP || Math.hypot(o.x - x, o.z - z) < GAP) return false;
+          if (!w) return true;
+          if (segDist(o.x, o.z, w.x, w.z, x, z) < GAP || segDist(o.tx, o.tz, w.x, w.z, x, z) < GAP) return false; // 내 길 위에 있어요
+          return !(o.mode === "walk" && segDist(x, z, o.x, o.z, o.tx, o.tz) < GAP); // 남의 걷는 길에 서지 않아요
+        });
+        if (clear) return [x, z] as const;
       }
       return w ? ([w.x, w.z] as const) : ([1.2, 0.6] as const);
     };
@@ -111,7 +132,7 @@ export function LandingIsland() {
       body.traverse((c) => { c.castShadow = true; });
       all.add(body);
       const [x, z] = pick(null);
-      const w: Walker = { kind, body, x, z, face: Math.random() * Math.PI * 2, tx: x, tz: z, mode: "rest", until: Math.random() * 2, phase: Math.random() * 10 };
+      const w: Walker = { kind, body, x, z, face: Math.random() * Math.PI * 2, tx: x, tz: z, mode: "rest", until: 0.5 + Math.random() * 3.5, phase: Math.random() * 10 };
       walkers.push(w);
     }
 
@@ -174,11 +195,12 @@ export function LandingIsland() {
         const { kind } = w, p = t + w.phase;
         if (w.mode === "walk") {
           const dx = w.tx - w.x, dz = w.tz - w.z, left = Math.hypot(dx, dz);
-          const bump = walkers.some((o) => o !== w && Math.hypot(o.x - w.x, o.z - w.z) < 0.42 && (o.x - w.x) * dx + (o.z - w.z) * dz > 0);
-          if (bump) [w.tx, w.tz] = pick(w); // 앞에 다른 마일로가 있으면 비켜서 다른 데로 가요
-          else if (left < 0.05) {
-            w.mode = calm ? "rest" : Math.random() < 0.6 ? kind.tricks[Math.floor(Math.random() * kind.tricks.length)] : Math.random() < 0.5 ? "look" : "rest";
-            w.until = t + (w.mode === "rest" ? 0.6 + Math.random() * 2.2 : 1.4);
+          const bump = walkers.some((o) => o !== w && Math.hypot(o.x - w.x, o.z - w.z) < GAP && (o.x - w.x) * dx + (o.z - w.z) * dz > 0);
+          if (bump) { // 앞에 다른 마일로가 있으면 멈춰 서서 쉬었다가 다른 데로 가요
+            w.tx = w.x; w.tz = w.z; w.mode = "rest"; w.until = t + 1 + Math.random() * 1.5;
+          } else if (left < 0.05) {
+            w.mode = calm ? "rest" : Math.random() < 0.35 ? kind.tricks[Math.floor(Math.random() * kind.tricks.length)] : Math.random() < 0.5 ? "look" : "rest";
+            w.until = t + (w.mode === "rest" ? 2.5 + Math.random() * 3 : 1.4);
           } else {
             const go = Math.min(left, kind.speed * (calm ? 0.5 : 1) * dt);
             const nx = w.x + (dx / left) * go, nz = w.z + (dz / left) * go;
@@ -188,14 +210,14 @@ export function LandingIsland() {
           }
           const gait = p * (kind.speed * 11 + 4);
           if (calm) { place(w); continue; }
-          place(w, kind.slide ? 0 : Math.abs(Math.sin(gait)) * 0.05 * (kind.outfit === "reindeer" ? 2.2 : 1), kind.slide ? 0.08 : 0.05, Math.sin(gait) * 0.09 * kind.waddle);
+          place(w, kind.slide ? 0 : Math.abs(Math.sin(gait)) * 0.03 * (kind.outfit === "reindeer" ? 1.6 : 1), kind.slide ? 0.05 : 0.03, Math.sin(gait) * 0.06 * kind.waddle);
           continue;
         }
         const k = 1 - (w.until - t) / 1.4; // 재주 진행(0 → 1)
-        if (w.mode === "hop") place(w, Math.abs(Math.sin(k * Math.PI * 3)) * 0.22 * (1 - k * 0.3));
+        if (w.mode === "hop") place(w, Math.abs(Math.sin(k * Math.PI * 2)) * 0.14 * (1 - k * 0.3));
         else if (w.mode === "spin") { w.face += dt * Math.PI * 2 / 1.4; place(w, Math.sin(k * Math.PI) * 0.1); }
         else if (w.mode === "look") { turnTo(w, toCamera, dt); place(w, 0, -0.05, Math.sin(p * 3) * 0.06); }
-        else if (w.mode === "wiggle") place(w, 0, 0, Math.sin(k * Math.PI * 6) * 0.16);
+        else if (w.mode === "wiggle") place(w, 0, 0, Math.sin(k * Math.PI * 4) * 0.1);
         else place(w, 0, 0, calm ? 0 : Math.sin(p * 1.7) * 0.03); // 쉬면서 살짝 흔들
         if (t >= w.until) {
           [w.tx, w.tz] = pick(w);

@@ -1,0 +1,83 @@
+/* A4 · A5 마일로 온보딩 (#132). 섬 위 어두운 막 + 비추는 구멍 + 마일로 말풍선. 밤 유리 · 금빛은 섬 화면과 같은 토큰 */
+.layer { position: fixed; inset: 0; z-index: 46; color: var(--on-dark); }
+.layer.layer[data-theme] { background: none; } /* 버튼 색만 지도 테마로, 지도 밤하늘 배경은 빼요 */
+.dim { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.dim:disabled { cursor: default; }
+
+/* 구멍: 둘레를 아주 큰 그림자로 어둡게 칠해요. 비출 곳이 없으면 가운데 점(= 전체가 어두움) */
+.hole {
+  position: absolute; left: 50%; top: 50%; width: 0; height: 0; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 200vmax rgba(3, 10, 18, 0.8);
+  transition: left 480ms cubic-bezier(.3, .8, .3, 1), top 480ms cubic-bezier(.3, .8, .3, 1), width 480ms cubic-bezier(.3, .8, .3, 1),
+    height 480ms cubic-bezier(.3, .8, .3, 1), border-radius 480ms, box-shadow 480ms;
+}
+.hole[data-on] { box-shadow: 0 0 0 200vmax rgba(3, 10, 18, 0.74), 0 0 0 2px var(--gold), 0 0 28px 4px var(--gold-haze); }
+.hole[data-island] { box-shadow: 0 0 0 200vmax rgba(3, 10, 18, 0.62), 0 0 60px 30px rgba(3, 10, 18, 0.5) inset; }
+.layer[data-step="key"] .hole { box-shadow: 0 0 0 200vmax rgba(3, 10, 18, 0.88); }
+.tapTarget { position: absolute; border: 0; padding: 0; background: transparent; cursor: pointer; border-radius: 20px; }
+
+
+/* 마일로 + 말풍선: 비춘 곳 반대편(기본 아래, 비춘 곳이 위면 아래 · 아래면 위) */
+.talk {
+  position: absolute; left: var(--gutter); right: var(--gutter); bottom: calc(var(--cta-bottom, 24px) + 92px); /* 「편지 받기」(58) 위 */
+  display: flex; align-items: flex-end; gap: 10px; cursor: pointer; animation: talk-in 360ms cubic-bezier(.3, .8, .3, 1) both;
+}
+.milo { flex: none; image-rendering: pixelated; filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.4)); animation: milo-bob 2.4s ease-in-out infinite; }
+.bubble {
+  position: relative; flex: 1; min-width: 0; padding: 14px 16px 12px; border-radius: 18px 18px 18px 6px;
+  background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.line { min-height: 46px; font-size: 16px; line-height: 23px; white-space: pre-line; word-break: keep-all; }
+.caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--gold); animation: blink 900ms steps(1) infinite; }
+.caret[data-done] { display: none; }
+.until { margin-top: 8px; font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
+.until b { font-weight: 400; color: var(--gold); text-shadow: var(--gold-glow); }
+.hint { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); }
+.more { margin-left: auto; font-size: 12px; line-height: 16px; color: var(--on-dark-faint); opacity: 0; transition: opacity 200ms; }
+.more[data-show] { opacity: 1; animation: nudge 1.6s ease-in-out infinite; }
+.point { margin-top: 8px; font-size: 13px; line-height: 18px; color: var(--gold); opacity: 0; transition: opacity 200ms; }
+.point[data-show] { opacity: 1; }
+.point::after { content: ""; display: inline-block; width: 0; height: 0; margin-left: 6px; border: 5px solid transparent; border-top: 6px solid var(--gold); vertical-align: -3px; animation: point-down 1.2s ease-in-out infinite; }
+@keyframes point-down { 50% { transform: translateY(3px); } }
+
+/* 관리 링크 카드 (5 · 6): 가운데 밤 유리 카드. 마일로가 위에서 말해요 */
+.card {
+  position: absolute; left: var(--gutter); right: var(--gutter); top: 50%; transform: translateY(-50%); max-height: calc(100dvh - 48px); overflow-y: auto;
+  padding: 20px 20px 16px; border-radius: 24px; background: var(--night-surface); border: 1px solid var(--night-line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5); animation: card-in 420ms cubic-bezier(.3, .8, .3, 1) both;
+}
+.cardHead { display: flex; align-items: flex-end; gap: 10px; }
+.cardLine {
+  flex: 1; min-height: 64px; padding: 12px 14px; border-radius: 16px 16px 16px 6px; background: rgba(255, 255, 255, 0.07);
+  font-size: 15px; line-height: 21px; white-space: pre-line; word-break: keep-all;
+}
+.keyArt { display: grid; place-items: center; margin: 16px 0 0; filter: drop-shadow(0 0 18px var(--gold-haze)); animation: key-turn 2.8s ease-in-out infinite; }
+.facts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 16px; padding: 0; list-style: none; }
+.facts li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-size: 14px; line-height: 20px; color: var(--on-dark-sub); word-break: keep-all; }
+.facts li > :first-child { flex: none; margin-top: 0; }
+.facts b { font-weight: 400; color: var(--on-dark); }
+.ok { display: flex; justify-content: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--glow-green); }
+.alert { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--gold); text-align: center; word-break: keep-all; }
+.actions { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
+.ghost { background: rgb(255 255 255 / 0.08); border: 1px solid var(--night-line); color: var(--on-dark); box-shadow: none; }
+
+.foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.skip { margin: -6px 0; padding: 6px 4px; border: 0; background: none; color: var(--on-dark-faint); font-size: 12px; line-height: 16px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.dots { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.card > .dots { justify-content: center; margin-bottom: 14px; }
+.dots li { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); transition: width 300ms, background 300ms; }
+.dots li[data-past] { background: rgba(255, 255, 255, 0.5); }
+.dots li[data-on] { width: 18px; background: var(--gold); }
+
+@keyframes talk-in { from { opacity: 0; transform: translateY(12px); } }
+@keyframes card-in { from { opacity: 0; transform: translateY(calc(-50% + 16px)) scale(0.97); } }
+@keyframes milo-bob { 50% { transform: translateY(-4px); } }
+@keyframes blink { 50% { opacity: 0; } }
+@keyframes nudge { 50% { transform: translateX(3px); } }
+@keyframes key-turn { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(8deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .hole, .talk, .card, .milo, .keyArt, .more[data-show], .caret, .point::after { animation: none; transition: none; }
+}
