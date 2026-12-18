@@ -1,0 +1,91 @@
+/* 스토리에 링크 스티커 붙이는 법 (8초 반복). 위치는 휴대폰 안 % (카드 점선 칸: 가운데, 위에서 83%) */
+.wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.phone {
+  --t: 8s;
+  position: relative; width: min(232px, calc((100dvh - 360px) * 9 / 16)); min-width: 150px; aspect-ratio: 9 / 16; overflow: hidden;
+  border-radius: 18px; border: 3px solid rgb(255 255 255 / 0.85); background: var(--night-ground); box-shadow: var(--shadow-night-glass);
+}
+.phone img { display: block; width: 100%; height: 100%; }
+
+/* 위 도구: Aa · 스티커 · 음악 */
+.tools { position: absolute; top: 3%; right: 5%; display: flex; gap: 6px; }
+.tools i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: rgb(0 0 0 / 0.45); color: #fff; font: 600 10px/1 -apple-system, sans-serif; font-style: normal; }
+.stickerIcon { animation: tapIcon var(--t) infinite; }
+
+/* 스티커 서랍 */
+.tray {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 46%; padding: 14% 8% 0; border-radius: 14px 14px 0 0;
+  display: grid; grid-template-columns: repeat(3, 1fr); align-content: start; gap: 8px;
+  background: rgb(20 24 30 / 0.92); transform: translateY(100%); animation: tray var(--t) infinite;
+}
+.tray span { height: 22px; border-radius: 11px; background: rgb(255 255 255 / 0.14); }
+.tray .linkChip { display: flex; align-items: center; justify-content: center; gap: 3px; background: #fff; color: #2f6fe0; font: 700 10px/1 -apple-system, sans-serif; animation: tapChip var(--t) infinite; }
+
+/* 링크 입력 + 붙여넣기 말풍선 */
+.input {
+  position: absolute; left: 10%; right: 10%; top: 38%; height: 30px; padding: 0 10px; border-radius: 10px; display: flex; align-items: center;
+  background: #fff; opacity: 0; animation: input var(--t) infinite;
+}
+.url { font: 600 10px/1 -apple-system, sans-serif; color: #2f6fe0; opacity: 0; animation: url var(--t) infinite; }
+.paste {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); translate: -50% 0; padding: 5px 9px; border-radius: 7px;
+  background: #2a2d33; color: #fff; font: 600 10px/1 -apple-system, sans-serif; white-space: nowrap; opacity: 0; animation: paste var(--t) infinite;
+}
+
+/* 생긴 링크 스티커: 가운데에 나타나 점선 칸으로 */
+.sticker {
+  position: absolute; left: 50%; top: 45%; translate: -50% -50%; display: flex; align-items: center; gap: 4px; padding: 7px 11px; border-radius: 9px;
+  background: #fff; color: #2f6fe0; font: 700 10px/1 -apple-system, sans-serif; letter-spacing: 0.02em; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  opacity: 0; animation: sticker var(--t) infinite;
+}
+
+/* 손가락 */
+.finger {
+  position: absolute; left: 72%; top: 20%; width: 22px; height: 22px; translate: -50% -50%; border-radius: 50%;
+  background: rgb(255 255 255 / 0.7); border: 2px solid #fff; box-shadow: 0 0 0 6px rgb(255 255 255 / 0.18); opacity: 0;
+  animation: finger var(--t) infinite;
+}
+
+@keyframes finger {
+  0%, 6% { opacity: 0; left: 72%; top: 22%; scale: 1; }
+  12% { opacity: 1; left: 72%; top: 6.5%; scale: 1; }
+  15% { scale: 0.75; } 18% { scale: 1; left: 72%; top: 6.5%; }
+  25% { left: 50%; top: 64%; scale: 1; } 28% { scale: 0.75; } 31% { scale: 1; left: 50%; top: 64%; }
+  40% { left: 50%; top: 43%; scale: 1; } 44%, 50% { scale: 0.8; left: 50%; top: 43%; }
+  54% { scale: 1; left: 50%; top: 33%; } 56% { scale: 0.75; } 58% { scale: 1; left: 50%; top: 33%; opacity: 1; }
+  62% { opacity: 0; left: 50%; top: 40%; }
+  67% { opacity: 0; left: 50%; top: 45%; } 70% { opacity: 1; left: 50%; top: 45%; scale: 0.85; }
+  84% { opacity: 1; left: 50%; top: 83%; scale: 0.85; }
+  88%, 100% { opacity: 0; left: 50%; top: 83%; scale: 1; }
+}
+@keyframes tapIcon { 0%, 14% { background: rgb(0 0 0 / 0.45); } 15%, 19% { background: rgb(255 255 255 / 0.9); color: #111; } 21%, 100% { background: rgb(0 0 0 / 0.45); } }
+@keyframes tray { 0%, 18% { transform: translateY(100%); } 22%, 31% { transform: none; } 35%, 100% { transform: translateY(100%); } }
+@keyframes tapChip { 0%, 27% { scale: 1; } 29% { scale: 0.9; } 31%, 100% { scale: 1; } }
+@keyframes input { 0%, 33% { opacity: 0; } 36%, 60% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes paste { 0%, 47% { opacity: 0; } 50%, 57% { opacity: 1; } 59%, 100% { opacity: 0; } }
+@keyframes url { 0%, 57% { opacity: 0; } 58%, 100% { opacity: 1; } }
+@keyframes sticker {
+  0%, 62% { opacity: 0; top: 45%; scale: 0.6; }
+  66% { opacity: 1; top: 45%; scale: 1.08; } 69% { scale: 1; top: 45%; }
+  84%, 96% { opacity: 1; top: 83%; scale: 1; }
+  100% { opacity: 0; top: 83%; }
+}
+
+/* 설명: 동작에 맞춰 한 줄씩 */
+.captions { display: grid; list-style: none; font-size: 15px; line-height: 22px; color: var(--on-dark); text-align: center; }
+.captions li { grid-area: 1 / 1; opacity: 0; }
+.captions li:nth-child(1) { animation: cap1 var(--t, 8s) infinite; }
+.captions li:nth-child(2) { animation: cap2 var(--t, 8s) infinite; }
+.captions li:nth-child(3) { animation: cap3 var(--t, 8s) infinite; }
+.wrap { --t: 8s; }
+@keyframes cap1 { 0%, 31% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes cap2 { 0%, 32% { opacity: 0; } 35%, 61% { opacity: 1; } 64%, 100% { opacity: 0; } }
+@keyframes cap3 { 0%, 62% { opacity: 0; } 65%, 97% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 동작 줄이기: 멈춘 채 마지막 모습 + 세 줄 */
+@media (prefers-reduced-motion: reduce) {
+  .phone *, .captions li { animation: none !important; }
+  .sticker { opacity: 1; top: 83%; }
+  .captions { gap: 2px; }
+  .captions li { grid-area: auto; opacity: 1; }
+}

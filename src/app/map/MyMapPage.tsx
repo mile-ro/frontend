@@ -19,8 +19,8 @@ import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
 import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
 import { MiloTour } from "@/features/onboarding/ui/MiloTour";
-import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/features/manage-link/lib/kakao";
-import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
+import { ShareScreen } from "@/features/share-link/ui/ShareScreen";
+import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/shared/lib/kakao";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
 import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
 import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
@@ -46,11 +46,10 @@ const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").th
  *   다시 뜰 수 없어요. 그래서 따로 「봤음」 기록을 남기지 않아요
  *   원본이 없으면(새로고침 등) 카드 없이 /map 으로 가고 「관리 링크를 새로 받아 두세요」 토스트. 원본은 카드를 닫으면 메모리에서도 지워요
  * - A8: 모으는 중(COLLECTING)에 안 본 편지가 있으면 도착 팝업. 다른 카드 · 시트가 없을 때만 띄우고, 닫으면 지금 편지를 본 것으로 남겨요
- * - 「편지 받기」: 스토리에 올리기 시트(A6-s)
+ * - 「편지 받기」: 친구들에게 편지 받기 화면(C03-s, features/share-link). 인스타 스토리 · 카톡 채팅방
  * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
  * - 요정을 누르면 다가가서(ElfFocus) 지역 · 남은 시간을 보여요. 개봉 뒤(OPENED · CLOSED)엔 봉투를 눌러 그 편지를 섬 위 팝업으로 봐요
  * - 마일스톤을 누르면 마일스톤 장식(랜드마크 배치)
- * - 「편지 받기」: 스토리에 올리기 시트(A6-s). 카드 그림은 지금 섬 모습이에요
  * - 세션 · 마일섬이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일섬을 찾았어요」
  */
 export function MyMapPage() {
@@ -70,8 +69,6 @@ export function MyMapPage() {
   const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정(핀 번호)
   const [renewOpen, setRenewOpen] = useState(false);
   const [decorating, setDecorating] = useState(false); // 마일스톤 장식이 열려 있어요 → 헤더 · 「편지 받기」 숨김
-  const snapshot = useRef<(() => string) | null>(null); // 스토리 카드에 넣을 지금 섬 그림
-  const [storyImage, setStoryImage] = useState<string | undefined>();
   useBackToClose(rereadStart !== null, () => setRereadStart(null)); // 섬 위 편지 팝업
   useBackToClose(focusPin !== null && rereadStart === null, () => setFocusPin(null)); // 요정 포커스 → 섬 전체
   const [renewedUrl, setRenewedUrl] = useState<string | null>(null); // 새로 받은 관리 링크 원본. 메모리에만 두고 시트를 닫으면 지워요
@@ -228,7 +225,6 @@ export function MyMapPage() {
   };
   const openShare = () => {
     if (!shareUrl) return show("공유 링크를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요");
-    try { setStoryImage(snapshot.current?.() ?? undefined); } catch { setStoryImage(undefined); }
     setShareOpen(true);
   };
   const creating = isNew && manageUrl !== null;
@@ -256,7 +252,6 @@ export function MyMapPage() {
           unreadMark={opened}
           decorating={decorating}
           onDecoratingChange={setDecorating}
-          snapshot={snapshot}
           envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
           shake={shake}
           onFlatChange={setFlat}
@@ -305,7 +300,7 @@ export function MyMapPage() {
           show("새해 편지는 준비 중이에요");
         }}
       />
-      {shareUrl && <ShareStorySheet open={shareOpen} name={name} shareUrl={shareUrl} image={storyImage} onClose={() => setShareOpen(false)} />}
+      {shareUrl && shareOpen && <ShareScreen name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {rereadStart !== null && (
         <LetterPopup
           letters={received}

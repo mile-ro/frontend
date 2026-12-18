@@ -1,5 +1,5 @@
 "use client";
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
@@ -30,11 +30,10 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  * - mineIndex: 친구 화면에서 「내 요정」(B7). 이름표에 「· 나」
  * - unreadMark: 안 읽은 편지 요정 머리 위 봉투(개봉 뒤 주인)
  * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요
- * - snapshot: 스토리 카드에 넣을 지금 섬 그림(PNG 주소)을 만드는 함수를 넣어 줘요
  */
-export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,snapshot,envelope=null,shake=0,onFlatChange}:{
+export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange}:{
   data:MileMap;tools?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
-  decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;snapshot?:MutableRefObject<(()=>string)|null>;
+  decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;
   envelope?:"sealed"|"open"|null; // 포커스 중 화면 아래 3D 봉투(편지 쓰기 「전달할까요?」와 같은 봉투 · 크기). open 이면 금빛이 숨 쉬어요
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
@@ -43,7 +42,6 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
-  const snapshotRef=snapshot; // 스토리 카드 그림 함수를 넣어 줄 ref
   const focusChange=useRef(onFocusChange);
   useEffect(()=>{focusChange.current=onFocusChange;});
   const focusRef=useRef<{pin:number|null;mine:number|null}>({pin:focusPin,mine:mineIndex});
@@ -109,17 +107,6 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     }
     const goHome=()=>setView(HOME_TARGET,1,HOME_DIR);
     goHome();
-    // 스토리 카드용 그림: 섬 전체 모습을 한 번 그려 가운데를 세로로 조금 긴 네모로 잘라요(제주까지)(바탕은 투명, 카드가 밤하늘을 깔아요)
-    if(snapshotRef)snapshotRef.current=()=>{
-      const saved={target:controls.target.clone(),position:camera.position.clone()};
-      goHome();camera.lookAt(controls.target);
-      snow.visible=false;renderer.render(scene,camera);snow.visible=true;
-      const w=canvas!.width,h=canvas!.height,oh=Math.min(h,Math.round(w*1.12));
-      const out=Object.assign(document.createElement("canvas"),{width:w,height:oh});
-      out.getContext("2d")?.drawImage(canvas!,0,(h-oh)/2,w,oh,0,0,w,oh);
-      controls.target.copy(saved.target);camera.position.copy(saved.position);camera.lookAt(controls.target);
-      return out.toDataURL("image/png");
-    };
 
     // 카메라 이동(포커스 · 돌아가기): 바라보는 점 · 카메라 방향 · 확대를 같이 부드럽게. 사용자가 끌면 바로 멈춰요
     // 바라보는 점 · 방향 · 거리를 같이 옮겨요(거리는 로그로 섞어서 확대가 고르게 느껴져요)
@@ -395,7 +382,6 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       }
     });
     return ()=>{canvas.removeEventListener("webglcontextlost",glLost);
-      if(snapshotRef)snapshotRef.current=null;
       container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",moveP);canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("pointercancel",cancel);observer.disconnect();visibility.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{

@@ -4,7 +4,7 @@ import Script from "next/script";
 import { useState } from "react";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button, Dialog, LinkBox, PixelIcon, SheetActions } from "@/shared/ui";
-import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "../lib/kakao";
+import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/shared/lib/kakao";
 import styles from "./ManageLinkSheet.module.css";
 
 export type ManageLinkSaved = "copied";
