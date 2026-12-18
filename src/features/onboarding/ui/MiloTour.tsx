@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
@@ -16,6 +16,8 @@ import styles from "./MiloTour.module.css";
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
  * - 카톡 나에게 보내기는 부모가 sendToKakao 로 넘겨줘요(manage-link 기능이라 여기서 import 하지 않아요). 못 열면 false → 복사
+ *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「보냈어요」를 직접 눌러야 저장한 걸로 봐요. 그동안 「링크 복사」도 그대로 둬요
+ * - 레이어는 body 바로 아래라 앱 폭(480px) 칸이에요. 넓은 화면에서도 구멍이 제자리에 오게, 비출 곳은 레이어 기준 좌표로 재요
  * - 뒤로 가기는 한 단계 앞으로(1 에선 그대로), 「편지 받기부터 시작」은 onDone
  */
 type Spot = "island" | "countdown" | "milestone" | "receive";
@@ -32,20 +34,24 @@ const SELECTOR: Record<Exclude<Spot, "island">, string> = {
 
 type Rect = { x: number; y: number; w: number; h: number; r: number };
 
-/** 비출 곳의 화면 자리. 섬은 헤더 아래 ~ 버튼 위 가운데 원이에요 */
-function measure(spot: Spot | null): Rect | null {
+/**
+ * 비출 곳의 자리 (레이어 기준). 섬은 헤더 아래 ~ 버튼 위 가운데 원이에요.
+ * 레이어는 앱 폭(480px) 칸이라, 화면이 더 넓으면 뷰포트 좌표에서 레이어 왼쪽 · 위를 빼요
+ */
+function measure(spot: Spot | null, layer: HTMLElement | null): Rect | null {
   if (!spot) return null;
+  const frame = layer?.getBoundingClientRect() ?? { left: 0, top: 0, width: innerWidth, height: innerHeight };
   if (spot === "island") {
-    const top = document.querySelector('[data-tour="letters"]')?.getBoundingClientRect().bottom ?? 160;
-    const bottom = document.querySelector('[data-tour="receive"]')?.getBoundingClientRect().top ?? innerHeight - 100;
-    const size = Math.min(innerWidth * 0.86, bottom - top - 24);
-    return { x: (innerWidth - size) / 2, y: top + (bottom - top - size) / 2 + 30, w: size, h: size, r: size / 2 };
+    const top = (document.querySelector('[data-tour="letters"]')?.getBoundingClientRect().bottom ?? 160) - frame.top;
+    const bottom = (document.querySelector('[data-tour="receive"]')?.getBoundingClientRect().top ?? frame.top + frame.height - 100) - frame.top;
+    const size = Math.min(frame.width * 0.86, bottom - top - 24);
+    return { x: (frame.width - size) / 2, y: top + (bottom - top - size) / 2 + 30, w: size, h: size, r: size / 2 };
   }
   const el = document.querySelector(SELECTOR[spot]);
   const box = el?.getBoundingClientRect();
   if (!box || !box.width) return null;
   const pad = spot === "receive" ? 6 : 10;
-  return { x: box.left - pad, y: box.top - pad, w: box.width + pad * 2, h: box.height + pad * 2, r: spot === "receive" ? 20 : 16 };
+  return { x: box.left - frame.left - pad, y: box.top - frame.top - pad, w: box.width + pad * 2, h: box.height + pad * 2, r: spot === "receive" ? 20 : 16 };
 }
 
 /** 마일로가 말하듯 한 글자씩. 모션 줄이기면 바로 다 보여요 */
@@ -79,7 +85,9 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
   const [at, setAt] = useState(0);
   const [saved, setSaved] = useState<"copy" | "kakao" | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [kakaoOpened, setKakaoOpened] = useState(false); // 카톡 창을 열었어요(보냈는지는 아직 몰라요)
   const [rect, setRect] = useState<Rect | null>(null);
+  const layer = useRef<HTMLDivElement>(null);
   const calm = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
   const id: StepId = STEPS[at];
 
@@ -99,7 +107,7 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
 
   // 비출 곳: 단계가 바뀔 때 · 화면 크기 · 3D 섬이 뜨며 자리가 움직일 때를 따라가요
   useLayoutEffect(() => {
-    const update = () => setRect(measure(step.spot));
+    const update = () => setRect(measure(step.spot, layer.current));
     update();
     const t = setInterval(update, 400);
     addEventListener("resize", update);
@@ -119,10 +127,12 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
     } else setCopyFailed(true); // 길게 눌러 복사하는 길만 남아요. 그걸로 저장한 걸로 봐요
   };
   const kakao = () => {
-    if (sendToKakao(manageUrl, `${name}님의 마일섬 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.`)) {
-      setSaved("kakao");
-      onSaved("kakao");
-    } else void copy();
+    if (sendToKakao(manageUrl, `${name}님의 마일섬 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.`)) setKakaoOpened(true);
+    else void copy();
+  };
+  const kakaoSent = () => { // 카톡에서 보내고 돌아와 직접 눌러요
+    setSaved("kakao");
+    onSaved("kakao");
   };
   const canGo = saved !== null || copyFailed;
 
@@ -131,11 +141,11 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
       {STEPS.map((s, i) => <li key={s} data-on={i === at ? "" : undefined} data-past={i < at ? "" : undefined} />)}
     </ol>
   );
-  const bubbleBelow = rect !== null && rect.y + rect.h / 2 < innerHeight * 0.45; // 비춘 곳이 위쪽이면 말풍선은 아래에
+  const bubbleBelow = rect !== null && rect.y + rect.h / 2 < innerHeight * 0.45; // 비춘 곳이 위쪽이면 말풍선은 아래에 (레이어 높이 = 화면 높이)
   const card = id === "key";
 
   return createPortal(
-    <div className={styles.layer} data-theme="map" role="dialog" aria-modal aria-label="마일섬 안내" data-step={id}>
+    <div ref={layer} className={styles.layer} data-theme="map" role="dialog" aria-modal aria-label="마일섬 안내" data-step={id}>
       {/* 어두운 막 + 비추는 구멍. 막을 누르면 다음(1~4) */}
       <button type="button" className={styles.dim} onClick={next} aria-label="다음" disabled={card || id === "receive"} />
       <div
@@ -187,15 +197,19 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
           <LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} />
           {saved && <p className={styles.ok} role="status"><span aria-hidden>✓</span>{saved === "copy" ? "복사했어요" : "카톡으로 보냈어요"}</p>}
           {copyFailed && !saved && <p className={styles.alert} role="alert">복사가 안 되는 브라우저예요. 위 링크를 길게 눌러 복사해 주세요</p>}
+          {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 아래 버튼을 눌러 주세요</p>}
           <div className={styles.actions}>
             {canGo ? (
               <Button onClick={() => setAt(at + 1)}>다음</Button>
-            ) : (
+            ) : kakaoOpened ? (
               <>
-                <Button onClick={kakao}>카카오톡 나에게 보내기</Button>
-                <Button variant="text" onClick={() => void copy()}>링크 복사</Button>
+                <Button onClick={kakaoSent}>카톡으로 보냈어요</Button>
+                <Button variant="secondary" className={styles.ghost} onClick={kakao}>카카오톡 다시 열기</Button>
               </>
+            ) : (
+              <Button onClick={kakao}>카카오톡 나에게 보내기</Button>
             )}
+            {saved !== "copy" && <Button variant="text" onClick={() => void copy()}>링크 복사</Button>}
           </div>
         </div>
       )}

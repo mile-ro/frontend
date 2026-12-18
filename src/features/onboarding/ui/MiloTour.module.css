@@ -60,6 +60,8 @@
 .ok { display: flex; justify-content: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--glow-green); }
 .alert { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--gold); text-align: center; word-break: keep-all; }
 .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
+.ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
+.ghost { background: rgb(255 255 255 / 0.08); border: 1px solid var(--night-line); color: var(--on-dark); box-shadow: none; }
 
 .foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
 .skip { margin: -6px 0; padding: 6px 4px; border: 0; background: none; color: var(--on-dark-faint); font-size: 12px; line-height: 16px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
