@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Button, ScreenLayout, SheetActions } from "@/shared/ui";
-import { MapHeader } from "./MapHeader";
+import { type HeaderSound, MapHeader } from "./MapHeader";
 import styles from "./VisitorMapScreen.module.css";
 
 /**
@@ -12,7 +12,7 @@ import styles from "./VisitorMapScreen.module.css";
  * - closed: 12/25 0시가 지나 새 편지를 못 남길 때(MAILBOX_CLOSED). 「편지 쓰기」를 숨겨요
  * 예전에는 손잡이 달린 바텀시트였는데 끌어도 안 닫혀서 어색했어요. 그래서 손잡이 없는 판으로 바꿨어요
  */
-export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, writing, onWrite, onMakeMine, onMine, toast }: {
+export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, sound, writing, onWrite, onMakeMine, onMine, toast }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -20,6 +20,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
   closed: boolean;
   map?: ReactNode;
   focus?: ReactNode;
+  sound?: HeaderSound; // BGM 켜기/끄기 (헤더 마일스톤 왼쪽)
   writing: boolean;
   onWrite: () => void;
   onMakeMine: () => void;
@@ -31,7 +32,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
       theme="map"
       fit
       background={<>{map}{focus}</>}
-      top={focus ? undefined : <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} />}
+      top={focus ? undefined : <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} sound={sound} />}
     >
       {!focus && (
         <section className={styles.panel} aria-label={`${name}에게 편지 남기기`}>

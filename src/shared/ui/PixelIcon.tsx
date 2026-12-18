@@ -195,6 +195,36 @@ const ICONS = {
     ".....c......",
     "............",
   ],
+  // 소리 켜짐: 상아색 스피커 + 금빛 소리 물결 (섬 BGM)
+  soundOn: [
+    "............",
+    "......w.....",
+    ".....ww..y..",
+    "....www...y.",
+    "wwwwwww.y..y",
+    "wwwwwww..y.y",
+    "wwwwwww..y.y",
+    "wwwwwww.y..y",
+    "....www...y.",
+    ".....ww..y..",
+    "......w.....",
+    "............",
+  ],
+  // 소리 꺼짐: 같은 스피커 + 글자색 ×
+  soundOff: [
+    "............",
+    "......w.....",
+    ".....ww.....",
+    "....www.....",
+    "wwwwwww.c..c",
+    "wwwwwww..cc.",
+    "wwwwwww..cc.",
+    "wwwwwww.c..c",
+    "....www.....",
+    ".....ww.....",
+    "......w.....",
+    "............",
+  ],
 } satisfies Record<string, string[]>;
 
 export type PixelIconName = keyof typeof ICONS;

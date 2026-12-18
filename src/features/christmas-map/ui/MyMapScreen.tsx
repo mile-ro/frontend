@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Button, ScreenLayout } from "@/shared/ui";
-import { MapHeader } from "./MapHeader";
+import { type HeaderSound, MapHeader } from "./MapHeader";
 import styles from "./MyMapScreen.module.css";
 
 /**
@@ -13,7 +13,7 @@ import styles from "./MyMapScreen.module.css";
  * data-tour: 첫 안내(onboarding MiloTour)가 비출 자리예요
  * 3D 섬이 화면을 꽉 채우고 페이지는 스크롤되지 않아요(끌기는 섬 돌리기)
  */
-export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, onShare, onMenu, onMilestone, children }: {
+export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, sound, onShare, onMenu, onMilestone, children }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -21,6 +21,7 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
   map: ReactNode;
   immersive?: boolean;
   focus?: ReactNode;
+  sound?: HeaderSound; // BGM 켜기/끄기 (헤더 마일스톤 왼쪽)
   onShare: () => void;
   onMenu: () => void; // 플레이어 아이콘 → A6-m
   onMilestone: () => void; // 마일스톤 → 장식
@@ -32,7 +33,7 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
       theme="map"
       fit
       background={<>{map}{!immersive && focus}</>}
-      top={plain ? <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} onMenu={onMenu} onMilestone={onMilestone} /> : undefined}
+      top={plain ? <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} sound={sound} onMenu={onMenu} onMilestone={onMilestone} /> : undefined}
       cta={plain ? (
         <Button onClick={onShare} className={styles.receive} data-tour="receive">
           편지 받기
