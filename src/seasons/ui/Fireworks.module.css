@@ -27,6 +27,22 @@
   100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30px)) scale(0.4); }
 }
 
+/* loop: 한 바퀴 5.2초 = 터지는 2.6초 + 쉬는 틈. 같은 모양을 시간만 늘려 되풀이해요 */
+.fireworks[data-loop] .flash { animation: flash-loop 5200ms ease-out var(--delay) infinite both; }
+.fireworks[data-loop] .spark { animation: spark-loop 5200ms cubic-bezier(0.12, 0.75, 0.3, 1) var(--delay) infinite both; }
+@keyframes flash-loop {
+  0% { opacity: 0; transform: scale(0.4); }
+  2.4% { opacity: 0.9; }
+  8% { opacity: 0; transform: scale(1.6); }
+  100% { opacity: 0; }
+}
+@keyframes spark-loop {
+  0% { opacity: 1; transform: translate(0, 0) scale(1.2); }
+  16% { opacity: 1; transform: translate(var(--x), var(--y)) scale(0.9); }
+  25% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30px)) scale(0.4); }
+  100% { opacity: 0; transform: translate(var(--x), calc(var(--y) + 30px)) scale(0.4); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fireworks { display: none; }
 }

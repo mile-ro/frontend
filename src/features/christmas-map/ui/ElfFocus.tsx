@@ -40,7 +40,7 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
   const [shakes, setShakes] = useState(0); // 봉투를 누른 횟수. 안내는 누른 뒤에만 보여요
   const hint = !opened
     ? untilOpen === null ? "" : `${leftText(untilOpen)} 뒤에 ${mine ? "내" : nickname + "의"} 편지가 열려요`
-    : onOpen ? `봉투를 눌러 ${nickname}의 편지를 열어요` : `${owner}만 열어 볼 수 있어요`;
+    : onOpen ? `봉투를 눌러 ${nickname}의 편지를 열어요` : `편지는 ${owner}만 열어볼 수 있어요`;
   const tap = () => {
     if (opened && onOpen) { onOpen(); return; }
     setShakes((n) => n + 1);

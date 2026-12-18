@@ -13,7 +13,7 @@ import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
-import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
+import { LETTER_FOCUS_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
@@ -252,6 +252,7 @@ export function MyMapPage() {
           unreadMark={opened}
           decorating={decorating}
           onDecoratingChange={setDecorating}
+          focusFrame={rereadStart !== null ? LETTER_FOCUS_FRAME : undefined}
           envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
           shake={shake}
           onFlatChange={setFlat}
@@ -265,7 +266,7 @@ export function MyMapPage() {
           owner={name}
           untilOpen={opened ? 0 : status === "COLLECTING" ? untilOpen : 0}
           onOpen={opened && focused.letterId !== null ? openFocused : undefined}
-          onBack={() => setFocusPin(null)}
+          onBack={rereadStart !== null ? closeReread : () => setFocusPin(null)} // 편지가 떠 있으면 편지만 닫고 요정 앞으로
           flat={flat}
           quiet={rereadStart !== null}
           onEnvelopeTap={() => setShake((n) => n + 1)}
@@ -273,6 +274,7 @@ export function MyMapPage() {
           key={focusPin}
         />
       )}
+      receiving={status === "COLLECTING"}
       onShare={openShare}
       onMenu={() => setMenuOpen(true)}
       onMilestone={() => { setFocusPin(null); setDecorating(true); }}
@@ -305,6 +307,7 @@ export function MyMapPage() {
         <LetterPopup
           letters={received}
           start={rereadStart}
+          center
           onFocus={focusLetter}
           onClose={closeReread}
           onSessionLost={() => { // 쿠키가 사라졌어요 → C09

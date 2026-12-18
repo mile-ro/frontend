@@ -13,7 +13,7 @@ import styles from "./MyMapScreen.module.css";
  * data-tour: 첫 안내(onboarding MiloTour)가 비출 자리예요
  * 3D 섬이 화면을 꽉 채우고 페이지는 스크롤되지 않아요(끌기는 섬 돌리기)
  */
-export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, onShare, onMenu, onMilestone, children }: {
+export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, receiving = true, onShare, onMenu, onMilestone, children }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -21,6 +21,7 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
   map: ReactNode;
   immersive?: boolean;
   focus?: ReactNode;
+  receiving?: boolean; // 편지를 받는 동안(12/25 0시 전)만 「편지 받기」를 보여요
   onShare: () => void;
   onMenu: () => void; // 플레이어 아이콘 → A6-m
   onMilestone: () => void; // 마일스톤 → 장식
@@ -33,7 +34,7 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
       fit
       background={<>{map}{!immersive && focus}</>}
       top={plain ? <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} onMenu={onMenu} onMilestone={onMilestone} /> : undefined}
-      cta={plain ? (
+      cta={plain && receiving ? (
         <Button onClick={onShare} className={styles.receive} data-tour="receive">
           편지 받기
         </Button>
