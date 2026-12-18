@@ -6,6 +6,8 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
+import { CHRISTMAS_BGM_SRC } from "@/seasons/christmas/bgm";
+import { useBgm } from "@/shared/lib/bgm";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { openCountOf } from "@/entities/christmas-map/milestones";
@@ -88,6 +90,9 @@ export function MyMapPage() {
     status === "READY_TO_OPEN" ? (map.data!.letterCount > 0 || !hasSeen(seenKeys.emptyArrival(milemapId)))
       : status === "OPENED" ? !hasSeen(seenKeys.allRead(milemapId)) : false
   );
+  // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에). 로딩 · 되찾기 · /map/open 으로 가는 중에는 틀지 않아요
+  const bgm = useBgm(CHRISTMAS_BGM_SRC, Boolean(map.data?.isOwner) && !toOpen);
+  const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
 
   const lostOriginal = useRef(false);
   // 시트를 닫아서 원본을 지운 거예요(잃은 게 아니에요). closeSheet 가 ?new=1 을 지우는 건 시트의 history 칸을 걷은 뒤라,
@@ -238,6 +243,7 @@ export function MyMapPage() {
 
   return (
     <MyMapScreen
+      sound={sound}
       name={name}
       letterCount={letterCount}
       milestone={openCountOf(map.data)}

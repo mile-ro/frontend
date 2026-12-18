@@ -265,7 +265,14 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     if(anchors)area=area.filter(p=>anchors.some(a=>Math.hypot(a.x-p.x,a.z-p.z)<=REACH));
     territories.set(k,area.filter(p=>clearOf(p.x,p.z)).map(p=>({p,y:landY(p.x,p.z)})).filter(c=>c.y!==null && c.y<.27).map(c=>new T.Vector3(c.p.x,c.y!,c.p.z)));
   }
-  // 처음 자리: 자기 시군구에서 가장 가까운 빈 땅. 요정끼리 ELF_SPACING 이상 떨어져요(못 찾으면 조금씩 좁혀요)
+  /** (x, z) 에서 radius 안, 장식 자리를 피한 평평한 땅(가까운 순). 자기 시 · 도에 빈 땅이 없을 때 써요 */
+  const openNear=(x:number,z:number,radius:number)=>landGrid()
+    .filter(p=>Math.hypot(p.x-x,p.z-z)<=radius && clearOf(p.x,p.z))
+    .sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))
+    .map(p=>({p,y:landY(p.x,p.z)})).filter(c=>c.y!==null && c.y<.27).map(c=>new T.Vector3(c.p.x,c.y!,c.p.z));
+  // 처음 자리: 자기 시군구에서 가장 가까운 빈 땅. 요정끼리 ELF_SPACING 이상 떨어져요(못 찾으면 조금씩 좁혀요).
+  // 마일스톤 장식(트리) 자리는 주인 시군구라, 주인과 같은 동네에서 온 편지가 자기 시 · 도에 빈 땅이 없으면 둘레 땅으로 넓혀 찾아요.
+  // 어떤 경우에도 장식 둘레(keepOut) 안에는 서지 않아요
   const fallback=elfSpots(arrived.map(({pin})=>pin.departureSigunguCode));
   const placedHomes:T.Vector3[]=[];
   const homes=arrived.map(({pin,index},i)=>{
@@ -273,11 +280,19 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     const area=territories.get(sidoOfCode(code))??[];
     const near=[...area].sort((a,b)=>Math.hypot(a.x-anchor.x,a.z-anchor.z)-Math.hypot(b.x-anchor.x,b.z-anchor.z));
     let at:T.Vector3|undefined;
-    for(const gap of [ELF_SPACING,ELF_SPACING*.75,ELF_SPACING*.5]){
-      at=near.find(p=>Math.hypot(p.x-anchor.x,p.z-anchor.z)<1.2 && placedHomes.every(h=>Math.hypot(h.x-p.x,h.z-p.z)>=gap));
-      if(at)break;
+    const spaced=(list:T.Vector3[],within:number)=>{
+      for(const gap of [ELF_SPACING,ELF_SPACING*.75,ELF_SPACING*.5]){
+        const found=list.find(p=>Math.hypot(p.x-anchor.x,p.z-anchor.z)<within && placedHomes.every(h=>Math.hypot(h.x-p.x,h.z-p.z)>=gap));
+        if(found)return found;
+      }
+    };
+    at=spaced(near,1.2)??spaced(openNear(anchor.x,anchor.z,2.4),2.4);
+    if(!at){ // 그래도 없으면 예비 자리. 장식 둘레 안이면 가장 가까운 바깥 땅으로 옮겨요
+      const f=fallback[i];
+      const out=clearOf(f.x,f.z)?f:landGrid().filter(p=>clearOf(p.x,p.z)).sort((a,b)=>Math.hypot(a.x-f.x,a.z-f.z)-Math.hypot(b.x-f.x,b.z-f.z))[0]??f;
+      at=new T.Vector3(out.x,ground(out.x,out.z),out.z);
     }
-    at=at?.clone()??new T.Vector3(fallback[i].x,ground(fallback[i].x,fallback[i].z),fallback[i].z);
+    at=at.clone();
     placedHomes.push(at);
     return {pin,index,code,at};
   });
@@ -415,10 +430,15 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     }
   }
 
+  /** 돌아다닐 땅: 자기 시 · 도 땅 중 처음 자리 둘레(ROAM). 시 · 도 밖으로 밀려난 요정은 둘레의 빈 땅(장식 자리 빼고) */
+  function roamArea(e:Elf){
+    const own=(territories.get(sidoOfCode(e.code))??[]).filter(p=>Math.hypot(p.x-e.home.x,p.z-e.home.z)<=ROAM);
+    return own.length>=4?own:openNear(e.home.x,e.home.z,ROAM);
+  }
   // 요정 움직임: 가끔 자리 안에서 조금 옮기고 고개를 돌려요. hop 은 통통 두 번
   const rand=seeded(ownerCode+"-idle");
   const idle=elves.map(e=>({next:.5+rand()*4,from:new T.Vector3(),to:new T.Vector3(),t:1,dur:1,turnFrom:0,turnTo:0,hopT:-1,size:1,
-    start:e.home.clone(),area:(territories.get(sidoOfCode(e.code))??[]).filter(p=>Math.hypot(p.x-e.home.x,p.z-e.home.z)<=ROAM)}));
+    start:e.home.clone(),area:roamArea(e)}));
   /** 다음에 걸어갈 곳: 처음 자리 둘레(ROAM) 안, 다른 요정이 서 있거나 가는 곳과 떨어진 땅 */
   function roamTarget(i:number){
     const {area}=idle[i];
@@ -427,6 +447,8 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
       const d=Math.hypot(p.x-elves[i].holder.position.x,p.z-elves[i].holder.position.z);
       if(d<.12 || d>.45)continue;
       if(lamps.some(l=>Math.hypot(l.x-p.x,l.z-p.z)<.22) || !clearOf(p.x,p.z))continue; // 가로등 · 장식 자리는 피해 걸어요
+      const from=elves[i].holder.position;
+      if([.25,.5,.75].some(k=>!clearOf(from.x+(p.x-from.x)*k,from.z+(p.z-from.z)*k)))continue; // 가는 길에 장식을 뚫고 지나가지 않게
       if(elves.every((o,j)=>j===i || (Math.hypot(o.holder.position.x-p.x,o.holder.position.z-p.z)>=ELF_SPACING*.8 && Math.hypot(idle[j].to.x-p.x,idle[j].to.z-p.z)>=ELF_SPACING*.8)))return p;
     }
     return null;

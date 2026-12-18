@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
+import { CHRISTMAS_BGM_SRC } from "@/seasons/christmas/bgm";
+import { useBgm } from "@/shared/lib/bgm";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { openCountOf } from "@/entities/christmas-map/milestones";
@@ -46,6 +48,9 @@ export function VisitorMapPage() {
   useBackToClose(focusPin !== null, () => setFocusPin(null));
 
   const isOwner = Boolean(map.data?.isOwner);
+  // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에)
+  const bgm = useBgm(CHRISTMAS_BGM_SRC, Boolean(map.data) && !isOwner);
+  const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
   useEffect(() => {
     if (isOwner) router.replace("/map");
   }, [isOwner, router]);
@@ -93,6 +98,7 @@ export function VisitorMapPage() {
   const focused = focusPin === null ? null : pins[focusPin];
   return (
     <VisitorMapScreen
+      sound={sound}
       name={name}
       letterCount={map.data.letterCount}
       milestone={openCountOf(map.data)}

@@ -23,6 +23,8 @@ export interface AnalyticsEvents {
   manage_recover: { ok: boolean };
   // 방문자
   visit_map: { is_owner: boolean };
+  // 섬 BGM 켜기/끄기 (주인 · 방문자 모두)
+  bgm_toggle: { on: boolean };
   letter_start: Record<string, never>;
   letter_sent: { sticker_count: number; has_photo: boolean };
   // 12/25
