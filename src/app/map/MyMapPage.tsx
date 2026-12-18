@@ -1,5 +1,6 @@
 "use client";
 
+import Script from "next/script";
 import { useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,7 +18,8 @@ import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
 import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
-import { WelcomeOnboarding } from "@/features/onboarding/ui/WelcomeOnboarding";
+import { MiloTour } from "@/features/onboarding/ui/MiloTour";
+import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/features/manage-link/lib/kakao";
 import { ShareStorySheet } from "@/features/share-link/ui/ShareStorySheet";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
 import { useRenewManageLink } from "@/features/manage-link/api/use-renew-manage-link";
@@ -59,7 +61,6 @@ export function MyMapPage() {
   const recovered = params.get("recovered") === "1";
   const [manageUrl, setManageUrl] = useState(() => qc.getQueryData<string>(queryKeys.pendingManageLink) ?? null);
   const { toast, show } = useToast();
-  const [onboarded, setOnboarded] = useState(false); // A4 「시작하기」를 눌렀어요 → A5 카드
   const [arrivalClosed, setArrivalClosed] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -281,8 +282,17 @@ export function MyMapPage() {
       onMenu={() => setMenuOpen(true)}
       onMilestone={() => { setFocusPin(null); setDecorating(true); }}
     >
-      {creating && !onboarded && <WelcomeOnboarding onNext={() => setOnboarded(true)} />}
-      {creating && onboarded && <ManageLinkSheet manageUrl={manageUrl} onSaved={closeSheet} onClose={() => closeSheet()} />}
+      {creating && kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
+      {creating && (
+        <MiloTour
+          name={name}
+          manageUrl={manageUrl}
+          sendToKakao={sendToKakao}
+          countdown={status === "COLLECTING" && untilOpen ? formatCountdown(untilOpen) : null}
+          onSaved={(method) => track("manage_link_copy", { method })}
+          onDone={() => { closeSheet(); openShare(); }}
+        />
+      )}
       {arrival && <LetterArrivalPopup arrival={arrival} onClose={closeArrival} />}
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
