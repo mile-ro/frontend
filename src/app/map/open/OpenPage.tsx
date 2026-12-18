@@ -167,8 +167,10 @@ export function OpenPage() {
             onFinish={finishReading}
           />
         )}
+        {/* 새로 받기 창 · 새 링크 시트가 떠 있는 동안은 숨겨요(마일로가 body 위에 떠서 창을 가려요) */}
         {(phase === "closing" ? miloShown : !reading) && (
-          <ClosingMilo onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)} />
+          <ClosingMilo
+            hidden={renewOpen || !!renewedUrl} onToMap={() => toMap(seenKeys.allRead(milemapId))} onRenew={() => setRenewOpen(true)} />
         )}
         <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
         {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed opened onSaved={closeRenewed} onClose={() => closeRenewed()} />}

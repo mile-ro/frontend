@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { track } from "@/analytics/track";
 import { Icon } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
 import { LetterPaper, type LetterPreview, PaperState } from "./LetterPaper";
@@ -54,6 +55,14 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   useEffect(() => {
     if (letterId !== null) onFocus(letterId);
   }, [letterId, onFocus]);
+
+  // 12/25 처음 읽기에서 편지가 열리면 한 통에 한 번 letter_open (사진 주소 새로고침 재조회는 다시 세지 않아요). 지도에서 다시 보기는 세지 않아요
+  const counted = useRef(new Set<number>());
+  useEffect(() => {
+    if (!reading || !letter.isSuccess || letterId === null || counted.current.has(letterId)) return;
+    counted.current.add(letterId);
+    track("letter_open");
+  }, [reading, letter.isSuccess, letterId]);
 
   useEffect(() => {
     if (failure === "session") onSessionLost(); // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)

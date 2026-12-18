@@ -395,9 +395,11 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   },[sceneKey,glAttempt,tools]);
   useEffect(()=>{if(shake)shakeEnvelope.current();},[shake]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
+  // focusFrame 배율이 바뀌어도(지도에서 편지 다시 보기 시작 · 끝) 같은 요정에게 그 배율로 다시 다가가요
+  const frameZoom=focusFrame?.zoom;
   useEffect(()=>{
     if(!inventoryOpen)focusCamera.current(focusPin);
-  },[sceneKey,focusPin,glAttempt,inventoryOpen]);
+  },[sceneKey,focusPin,glAttempt,inventoryOpen,frameZoom]);
   // 장식 화면을 열면 다음에 열릴 장식(모두 열렸으면 첫 장식)을 골라 섬에서 보여 줘요
   const shownId=inventoryOpen?picked??MILESTONES.find(m=>!opened.has(m.id))?.id??MILESTONES[0].id:null;
   useEffect(()=>{showDecor.current(opened,shownId,inventoryOpen);},[sceneKey,glAttempt,opened,shownId,inventoryOpen]);

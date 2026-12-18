@@ -38,7 +38,8 @@ function useTyped(text: string, calm: boolean) {
   return { typed: text.slice(0, n), done: n >= text.length, finish: () => setShown({ text, n: text.length }) };
 }
 
-export function ClosingMilo({ onToMap, onRenew }: { onToMap: () => void; onRenew: () => void }) {
+/** hidden: 위에 다른 창이 떠 있는 동안 숨겨요(말풍선 글자 진행은 그대로 둬요) */
+export function ClosingMilo({ onToMap, onRenew, hidden = false }: { onToMap: () => void; onRenew: () => void; hidden?: boolean }) {
   const calm = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
   const [at, setAt] = useState(0);
   const { typed, done, finish } = useTyped(LINES[at], calm);
@@ -49,7 +50,7 @@ export function ClosingMilo({ onToMap, onRenew }: { onToMap: () => void; onRenew
   };
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className={styles.layer} data-theme="map" role="dialog" aria-modal aria-label="마일로의 인사">
+    <div className={styles.layer} data-theme="map" role="dialog" aria-modal aria-label="마일로의 인사" hidden={hidden}>
       <button type="button" className={styles.dim} onClick={next} disabled={last && done} aria-label={done ? "다음" : "글자 모두 보기"} />
       <div className={styles.talk} onClick={next}>
         <div className={styles.miloWrap} data-step={at}>

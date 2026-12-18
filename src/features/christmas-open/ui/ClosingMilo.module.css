@@ -1,6 +1,7 @@
 /* C3 마무리 (#134). 온보딩 마일로(MiloTour)와 같은 밤 유리 · 금빛. 섬이 물러난 뒤 천천히 어두워지고 마일로가 올라와요 */
 .layer { position: fixed; inset: 0; z-index: 46; display: flex; flex-direction: column; justify-content: center; padding: 0 var(--gutter) calc(env(safe-area-inset-bottom) + 24px); color: var(--on-dark); }
 .layer.layer[data-theme] { background: none; } /* 버튼 색만 지도 테마로 */
+.layer[hidden] { display: none; } /* 새로 받기 창이 떠 있는 동안 */
 .dim {
   position: absolute; inset: 0; border: 0; padding: 0; cursor: pointer;
   background: radial-gradient(circle at 50% 42%, rgba(3, 10, 18, 0.45), rgba(3, 10, 18, 0.82) 70%);
