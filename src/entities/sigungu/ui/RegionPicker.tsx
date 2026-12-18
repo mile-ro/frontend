@@ -67,6 +67,7 @@ export function RegionPicker({ value, onChange, onLocateFail, onQueryChange, onL
   }, [codes.length > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // iOS 는 목록 줄을 눌러도 검색 입력의 포커스가 빠지지 않아 키보드가 그대로 남아요. 고르면 키보드를 내려요
+  // useKeyboard 는 포커스가 빠진 뒤 보이는 높이가 돌아와야 닫힌 걸로 봐서, 포커스만 빼면 키보드에 붙은 카드도 제자리로 가요
   const pick = (code: string) => {
     document.getElementById(REGION_SEARCH_ID)?.blur();
     onChange(code);
@@ -78,7 +79,7 @@ export function RegionPicker({ value, onChange, onLocateFail, onQueryChange, onL
     try {
       const { latitude, longitude } = await locate();
       setQuery("");
-      onChange(nearestSigungu(latitude, longitude).code);
+      pick(nearestSigungu(latitude, longitude).code);
     } catch {
       onLocateFail();
       document.getElementById(REGION_SEARCH_ID)?.focus();
