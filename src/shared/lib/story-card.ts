@@ -3,7 +3,8 @@
  * 색은 hex 를 다시 쓰지 않고 화면의 CSS 토큰을 읽어요(theme 요소를 넘겨 받아요).
  * 인앱 브라우저는 파일 다운로드가 막혀서, 이 이미지를 <img> 로 띄워 길게 눌러 저장하는 게 기본이에요 (ARCHITECTURE §3-2)
  */
-export type StoryCard = { eyebrow: string; title: string; imageSrc?: string }; // imageSrc 가 없으면 그림 없이 글자만
+/** name: 마일섬 주인 이름 */
+export type StoryCard = { name: string };
 
 const W = 1080;
 const H = 1920;
@@ -17,6 +18,16 @@ function loadImage(src: string) {
   });
 }
 
+/**
+ * C03-s 스토리 카드 (#128). 누구에게나 같은 부분(남색 밤하늘 · 눈 · 「Merry Christmas」 글자 · 섬 · 「링크붙이기」 점선 칸)은
+ * 미리 만든 바탕 그림 한 장이고, 여기서는 그 위에 「○○님이 마일섬에 초대했어요」 이름 줄만 그려요(3D 를 다시 그리지 않아요).
+ * 이름 줄은 앱 지역 이름표와 같은 밤 유리 알약을 3배로 키운 모양이에요.
+ * 점선 칸은 실제 링크 스티커보다 작게 그려 두어, 스티커를 올리면 칸이 다 가려져요
+ */
+export const STORY_BASE_SRC = "/seasons/christmas/story-base.webp";
+const NAME_Y = 790; // 이름 줄 가운데 (바탕의 글자와 섬 사이)
+const NAME_MAX_W = 880;
+
 export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<Blob> {
   const css = getComputedStyle(themeEl);
   const v = (name: string) => css.getPropertyValue(name).trim();
@@ -25,53 +36,26 @@ export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas 2d 없음");
-  await document.fonts?.ready;
+  const [base] = await Promise.all([loadImage(STORY_BASE_SRC), document.fonts?.ready]);
+  ctx.drawImage(base, 0, 0, W, H);
 
-  // 밤 지도 바탕 (위 → 아래)
-  const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, v("--night-ground"));
-  bg.addColorStop(0.6, v("--map-ground"));
-  bg.addColorStop(1, v("--night-ground"));
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, W, H);
-
-  // 눈 (매번 같은 자리)
-  ctx.fillStyle = v("--snow");
-  for (let i = 0; i < 70; i++) {
-    const x = (i * 397) % W;
-    const y = (i * 653) % (H - 500);
-    ctx.globalAlpha = 0.2 + ((i * 37) % 50) / 100;
-    ctx.beginPath();
-    ctx.arc(x, y, 2 + (i % 4) * 1.5, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
-
-  // 가운데 그림(섬) + 금빛
-  if (card.imageSrc) {
-    const img = await loadImage(card.imageSrc);
-    const iw = img.height < img.width * 1.3 ? W - 60 : 560; // 거의 네모난 그림(섬 스냅숏)은 카드 폭 가득
-    const ih = (img.height / img.width) * iw;
-    const cx = W / 2;
-    const cy = 760;
-    const glow = ctx.createRadialGradient(cx, cy, 40, cx, cy, 420);
-    glow.addColorStop(0, v("--lamp"));
-    glow.addColorStop(1, "transparent");
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = glow;
-    ctx.fillRect(cx - 420, cy - 420, 840, 840);
-    ctx.globalAlpha = 1;
-    ctx.drawImage(img, cx - iw / 2, cy - ih / 2, iw, ih);
-  }
-
-  // 글자 (왼쪽 아래)
-  ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = v("--gold");
-  ctx.font = `600 52px ${font}`;
-  ctx.fillText(card.eyebrow, 96, 1420);
+  // 이름이 길면 글자를 줄여 한 줄에 맞춰요
+  const text = `${card.name}님이 마일섬에 초대했어요`;
+  let size = 48;
+  ctx.font = `${size}px ${font}`;
+  while (ctx.measureText(text).width > NAME_MAX_W && size > 30) ctx.font = `${--size}px ${font}`;
+  const h = size * 2.1, w = ctx.measureText(text).width + size * 1.5;
+  ctx.fillStyle = v("--night-glass");
+  ctx.strokeStyle = v("--night-line");
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect((W - w) / 2, NAME_Y - h / 2, w, h, 42);
+  ctx.fill();
+  ctx.stroke();
   ctx.fillStyle = v("--on-dark");
-  ctx.font = `600 92px ${font}`;
-  card.title.split("\n").forEach((line, i) => ctx.fillText(line, 96, 1550 + i * 124));
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, W / 2, NAME_Y + 2);
 
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob 실패"))), "image/png"));
 }
