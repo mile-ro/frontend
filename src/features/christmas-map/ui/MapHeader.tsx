@@ -19,8 +19,8 @@ export function MapHeader({ name, letterCount, milestone, countdown, onMenu, onM
     <header className={styles.header}>
       <div className={styles.corner}>
         {stone && (onMilestone
-          ? <button type="button" className={styles.stone} onClick={onMilestone} aria-label={`마일스톤 장식 ${milestone}개 열림 · 장식 보기`}>{stone}</button>
-          : <span className={styles.stone} role="img" aria-label={`마일스톤 장식 ${milestone}개 열림`}>{stone}</span>)}
+          ? <button type="button" className={styles.stone} onClick={onMilestone} data-tour="milestone" aria-label={`마일스톤 장식 ${milestone}개 열림 · 장식 보기`}>{stone}</button>
+          : <span className={styles.stone} role="img" data-tour="milestone" aria-label={`마일스톤 장식 ${milestone}개 열림`}>{stone}</span>)}
         {onMenu && (
           <button type="button" className={styles.player} onClick={onMenu} aria-label="내 마일섬 메뉴">
             <PixelIcon name="player" size={24} />
@@ -28,7 +28,7 @@ export function MapHeader({ name, letterCount, milestone, countdown, onMenu, onM
         )}
       </div>
       <h1 className={styles.name}>{name}의 마일섬</h1>
-      <p className={styles.count}><PixelIcon name="mail" size={16} />편지 {letterCount}통</p>
+      <p className={styles.count} data-tour="letters"><PixelIcon name="mail" size={16} />편지 {letterCount}통</p>
       {countdown && <Countdown value={countdown} plain label={onMenu ? "크리스마스 오픈까지" : undefined} />}
     </header>
   );

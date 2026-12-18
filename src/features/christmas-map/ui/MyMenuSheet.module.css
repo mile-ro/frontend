@@ -1,1 +1,14 @@
-.credit { margin: 12px 0 0; font-size: 12px; line-height: 18px; color: var(--text-faint); }
+/* 메뉴 버튼 카드: 왼쪽 아이콘 칸 + 제목 · 설명 + 오른쪽 복사/화살표 */
+.actions { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.action {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 14px 16px 14px 14px; border-radius: var(--r-card);
+  background: var(--fill); border: 1px solid var(--slot-line); text-align: left; color: var(--text);
+  transition: transform 120ms ease-out, background-color 120ms;
+}
+.action:active { transform: scale(0.98); }
+.icon { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--night-surface); box-shadow: inset 0 0 0 1px var(--night-line); }
+.text { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.title { font-weight: 500; }
+.sub { font-size: 14px; line-height: 21px; color: var(--text-sub); }
+.end { flex: none; color: var(--text-faint); }
+.credit { margin: 16px 0 0; font-size: 12px; line-height: 18px; color: var(--text-faint); }

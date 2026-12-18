@@ -1,17 +1,7 @@
 .screen { position: relative; display: flex; flex-direction: column; min-height: 100dvh; overflow: hidden; padding-top: env(safe-area-inset-top); }
 .screen[data-theme="light"] { background: var(--bg-gradient); }
 .background { position: absolute; inset: 0; z-index: 0; }
-/* 배경 사진: 값은 시즌 테마의 [data-backdrop] 토큰. 위쪽 흐림(--backdrop-fade)으로 제목 뒤를 비워요 */
-.backdrop {
-  position: absolute; inset: 0; z-index: 0;
-  background-color: var(--backdrop-color, transparent); background-image: var(--backdrop-image, none);
-  background-size: var(--backdrop-size, cover); background-repeat: var(--backdrop-repeat, no-repeat); background-position: var(--backdrop-position, top center);
-}
-.backdrop::after { content: ""; position: absolute; inset: 0; background: var(--backdrop-fade, none); }
 .layer { position: relative; z-index: 1; display: flex; flex: 1; flex-direction: column; }
-/* 배경 사진 위 글자가 무늬에 묻히지 않게 바탕색 번짐(halo). 제목 · 부제 · 글자 버튼 · 화면별 작은 글씨가 var(--halo) 로 써요 */
-.backdrop ~ .layer { --halo: 0 0 2px var(--bg), 0 0 6px var(--bg), 0 0 12px var(--bg); }
-.title { text-shadow: var(--halo, none); }
 /* 밤 지도: 빈 자리 터치는 아래 지도로 통과 (끌기 · 확대). 헤더 · 시트 · 버튼만 받아요 */
 .screen:is([data-theme="map"], [data-theme="stage"]) .layer, .screen:is([data-theme="map"], [data-theme="stage"]) .body { pointer-events: none; }
 .screen:is([data-theme="map"], [data-theme="stage"]) .layer > :not(.body), .screen:is([data-theme="map"], [data-theme="stage"]) .body > * { pointer-events: auto; }
@@ -80,7 +70,7 @@
  * 본문 · 버튼 안에는 position: fixed(FAB · 시트 · 토스트)가 있어서 transform 을 쓰지 않아요(쓰면 fixed 기준이 바뀌어요).
  * from 만 두고 fill-mode backwards 라 끝난 뒤엔 아무 스타일도 남지 않아요. 동작 줄이기 설정이면 globals.css 가 멈춰요
  */
-.background, .backdrop { animation: screen-fade 480ms ease-out backwards; }
+.background { animation: screen-fade 480ms ease-out backwards; }
 .top, .title { animation: screen-rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .title { animation-delay: 40ms; }
 .body { animation: screen-fade 420ms ease-out 100ms backwards; }

@@ -26,7 +26,7 @@ function loadImage(src: string) {
  */
 export const STORY_BASE_SRC = "/seasons/christmas/story-base.webp";
 const NAME_Y = 790; // 이름 줄 가운데 (바탕의 글자와 섬 사이)
-const NAME_MAX_W = 880;
+const NAME_MAX_W = 880; // 이름 알약 최대 폭(좌우 100 여백)
 
 export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<Blob> {
   const css = getComputedStyle(themeEl);
@@ -39,11 +39,18 @@ export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<
   const [base] = await Promise.all([loadImage(STORY_BASE_SRC), document.fonts?.ready]);
   ctx.drawImage(base, 0, 0, W, H);
 
-  // 이름이 길면 글자를 줄여 한 줄에 맞춰요
-  const text = `${card.name}님이 마일섬에 초대했어요`;
+  // 이름이 길면 글자를 30px 까지 줄이고, 그래도 넘치면 이름 끝을 「…」로 잘라 알약이 NAME_MAX_W 안에 들어와요(이름은 최대 20자)
+  const line = (name: string) => `${name}님이 마일섬에 초대했어요`;
+  const fits = (s: string, px: number) => ctx.measureText(s).width + px * 1.5 <= NAME_MAX_W; // 글자 + 알약 좌우 여백
   let size = 48;
+  let text = line(card.name);
   ctx.font = `${size}px ${font}`;
-  while (ctx.measureText(text).width > NAME_MAX_W && size > 30) ctx.font = `${--size}px ${font}`;
+  while (!fits(text, size) && size > 30) ctx.font = `${--size}px ${font}`;
+  const chars = [...card.name];
+  while (!fits(text, size) && chars.length > 1) {
+    chars.pop();
+    text = line(`${chars.join("").trimEnd()}…`);
+  }
   const h = size * 2.1, w = ctx.measureText(text).width + size * 1.5;
   ctx.fillStyle = v("--night-glass");
   ctx.strokeStyle = v("--night-line");
