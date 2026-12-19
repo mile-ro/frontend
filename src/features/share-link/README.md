@@ -7,4 +7,5 @@
   복사와 공유창을 다른 버튼으로 나눠서 iOS 에서 공유창이 막히지 않아요(#87). 카드 맨 아래 점선 「링크 스티커 자리」가 스토리 편집 화면에서 ③을 다시 알려 줘요.
 - **카톡 채팅방**: 카카오 공유(`shared/lib/kakao`, 관리 링크와 같이 씀) → 키가 없거나 막히면 기기 공유창 → 그것도 안 되면 링크 복사.
 - **규칙**: 복사가 막히면 `shared/ui/LinkBox`(share)를 보여 길게 눌러 복사하게 해요.
+- **유입 구분**: 나가는 링크에 누른 버튼마다 `utm_source`(`instagram` · `kakao` · `copy` · `share_sheet`)를 붙여요(`lib/with-source`). 관리 링크에는 붙이지 않아요.
 - **폴더**: `ui/ShareScreen`. 카드 그리기(canvas)는 C06-s 카드와 같이 쓰므로 `shared/lib/story-card`. 누구에게나 같은 부분은 바탕 그림 한 장(`public/seasons/christmas/story-base.webp`, 1080×1920)이고 이름 줄만 그 위에 그려요
