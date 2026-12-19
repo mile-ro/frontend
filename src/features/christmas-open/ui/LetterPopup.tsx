@@ -16,6 +16,8 @@ import styles from "./LetterPopup.module.css";
  * - onFinish 가 있으면 12/25 처음 읽기(C06, #134): 처음부터 차례로 넘기고 끝에서 처음으로 이어지지 않아요.
  *   첫 편지는 「›」만, 그 뒤로 「‹ ›」. 오른쪽 위 「3/10」은 「›」로 넘어간 만큼(읽은 편지 수)만 늘어요.
  *   편지가 열리기 전에는 「›」를 막아요(서버가 하나씩 읽음으로 바꿔서, 건너뛰면 다 읽지 못해요). 마지막에서 「›」 → onFinish
+ * - 가운데 편지(#167): 화면 전체가 스크롤 판이에요. 편지지는 화면 가운데쯤에서 시작해 아래로 이어지고, 손가락으로 올리면 편지지 전체가 올라가요(스크롤바 없음).
+ *   편지지 폭은 편지 쓰기와 같게 두고, 「‹ ›」는 편지지를 가리지 않게 화면 아래 양끝에 둬요
  */
 /** 편지를 가운데에 띄울 때 MapScene focusFrame: 요정을 편지 위쪽 빈 곳에, 얼굴이 다 보이게 조금 덜 다가가요 (#134) */
 export const LETTER_FOCUS_FRAME = { lift: 0.3, zoom: 3 };
@@ -50,10 +52,12 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   const showPrev = reading ? index > 0 : many;
   const showNext = reading || many;
   const centered = reading || center;
+  const popup = useRef<HTMLElement>(null);
 
 
   useEffect(() => {
     if (letterId !== null) onFocus(letterId);
+    popup.current?.scrollTo({ top: 0 }); // 편지가 바뀌면 편지지 맨 위부터
   }, [letterId, onFocus]);
 
   // 12/25 처음 읽기에서 편지가 열리면 한 통에 한 번 letter_open (사진 주소 새로고침 재조회는 다시 세지 않아요). 지도에서 다시 보기는 세지 않아요
@@ -89,7 +93,11 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
           <p className={styles.counter} aria-live="polite" aria-label={`${n}통 중 ${read}통째`}><b>{read}</b>/{n}</p>
         </div>
       )}
-      <section role="dialog" aria-modal aria-label="받은 편지" className={styles.popup} data-center={centered || undefined} data-theme="light">
+      <section
+        ref={popup} role="dialog" aria-modal aria-label="받은 편지" className={styles.popup} data-center={centered || undefined}
+        data-below-top={(center && !reading) || undefined} data-theme="light"
+        onClick={centered && !reading ? (e) => { if (e.target === e.currentTarget) onClose(); } : undefined} // 가운데 편지는 판이 딤을 덮어서, 편지지 바깥을 누르면 닫아요
+      >
         {showPrev && !centered && (
           <button type="button" className={styles.arrow} onClick={() => move(-1)} aria-label="이전 편지">
             <Icon name="prev" size={20} />

@@ -146,7 +146,7 @@ export function VisitorMapPage() {
       closed={closed}
       map={
         <MapScene
-          data={map.data} tools={false} focusPin={focusPin} onFocusChange={setFocusPin}
+          data={map.data} tools={false} recenter focusPin={focusPin} onFocusChange={setFocusPin}
           envelope={focused ? "sealed" : null} shake={shake} onFlatChange={setFlat} onReady={() => setMapReady(true)}
           // 친구는 열린 뒤에도 못 열어요: 봉해진 봉투를 누르면 부들부들 + 「편지는 ○○만 열어볼 수 있어요」
         />

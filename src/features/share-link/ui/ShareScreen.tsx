@@ -21,6 +21,8 @@ import { StoryHowTo } from "./StoryHowTo";
  * - 인스타: 가운데 동작 안내(StoryHowTo: 스티커 → 링크 → 붙여넣기 → 점선 칸에 놓기) + 아래 버튼
  *   「카드 저장하기」(공유창) · 「링크 복사」 · 「저장이 안 되면 캡처하기」. 공유가 막힌 브라우저(안드로이드 인스타 인앱, 12/7 확인)는 저장 대신 캡처가 첫 버튼이에요.
  *   복사와 공유창을 다른 버튼으로 나눠서, 복사를 기다리느라 공유창이 안 뜨는 일이 없어요(#87).
+ *   저장을 마친 때만 알려요: 공유창은 고른 동작(이미지 저장 · 보내기)이 끝나야 share() 가 풀려서 그때 「저장했어요」 토스트.
+ *   캡처 · 길게 눌러 저장은 브라우저가 알려 주지 않아서, 크게 보기를 닫을 때 사진첩을 확인하라고만 해요(저장했다고 하지 않아요)
  *   카드 맨 아래 「링크붙이기」 점선 칸이 스토리 편집 화면에서 어디에 붙일지 다시 알려 줘요(shared/lib/story-card)
  * - 카톡: 카카오 공유(채팅방 고르기) → 안 되면 기기 공유창 → 그것도 안 되면 링크 복사
  * - 복사가 막히면 링크 박스를 보여 길게 눌러 복사하게 해요. 공유 링크는 언제든 다시 복사할 수 있어요(관리 링크와 달라요)
@@ -98,12 +100,19 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
     setFull(true);
     send("story_capture");
   };
+  const closeCapture = () => {
+    setFull(false);
+    show("캡처한 카드는 사진첩에서 찾을 수 있어요");
+  };
   const saveCard = () => {
     if (!card) return;
     if (!canShare) return capture();
     // 누른 직후 바로 공유창을 열어요(앞에서 기다리면 iOS 가 공유창을 막아요)
     navigator.share({ files: [card.file] })
-      .then(() => send("story_card"))
+      .then(() => {
+        send("story_card");
+        show("카드를 저장했어요. 사진첩에서 확인해 주세요", { done: true });
+      })
       .catch((e) => { // 닫은 건 그대로, 막힌 건 캡처로
         if (!(e instanceof DOMException && e.name === "AbortError")) capture();
       });
@@ -171,7 +180,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
           </div>
         )}
       </ScreenLayout>
-      {full && card && <CaptureView src={card.url} alt={alt} hint="화면을 캡처하고 아무 곳이나 눌러 나와요" onClose={() => setFull(false)} />}
+      {full && card && <CaptureView src={card.url} alt={alt} hint="화면을 캡처하고 아무 곳이나 눌러 나와요" onClose={closeCapture} />}
       {!full && toast}
     </div>
   );

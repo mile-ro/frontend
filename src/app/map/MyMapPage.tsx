@@ -277,6 +277,7 @@ export function MyMapPage() {
         <MapScene
           data={map.data}
           tools
+          recenter
           focusPin={focusPin}
           onFocusChange={setFocusPin}
           unreadMark={opened}

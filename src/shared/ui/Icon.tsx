@@ -9,6 +9,7 @@ const PATHS = {
   chevron: <path d="M9 5l7 7-7 7" />,
   search: <><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></>,
   locate: <path d="M4 11l16-7-7 16-2-7-7-2z" />,
+  recenter: <><circle cx="12" cy="12" r="5.5" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /></>,
   copy: <><rect x="8" y="8" width="11" height="11" rx="3" /><path d="M16 5H8a3 3 0 0 0-3 3v8" /></>,
   share: <><path d="M12 4v11M7.5 8.5L12 4l4.5 4.5" /><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5" /></>,
   key: <><circle cx="8" cy="12" r="4" /><path d="M12 12h8M17 12v3M20 12v2" /></>,
