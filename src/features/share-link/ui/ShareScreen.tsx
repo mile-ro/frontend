@@ -7,7 +7,7 @@ import { track } from "@/analytics/track";
 import { Snowfall } from "@/seasons/ui/Snowfall";
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
-import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/shared/lib/kakao";
+import { KAKAO_SDK_SRC, kakaoEnabled, sendCardToKakao } from "@/shared/lib/kakao";
 import { canShareFile, drawStoryCard } from "@/shared/lib/story-card";
 import { Button, CaptureView, Icon, LinkBox, ScreenLayout, useToast } from "@/shared/ui";
 import styles from "./ShareScreen.module.css";
@@ -31,8 +31,7 @@ export type ShareVariant = {
   title: string;
   sub: string;
   alt: string; // 카드 그림 설명
-  kakaoText: string;
-  kakaoButton: string;
+  kakao: { title: string; description: string; button: string };
   draw: (themeEl: Element) => Promise<Blob>; // 1080×1920 카드
   event: "share_link_share" | "story_share";
 };
@@ -42,8 +41,11 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
     title: "친구들에게 편지 받기",
     sub: "링크를 받은 친구들이 내 마일섬에 편지를 남겨요",
     alt: `Merry Christmas! ${name}님이 마일섬에 초대했어요`,
-    kakaoText: `${name}의 마일섬에 크리스마스 편지를 남겨 주세요 🎄 12월 25일에 한꺼번에 열려요`,
-    kakaoButton: "편지 남기러 가기",
+    kakao: {
+      title: `${name}의 마일섬에 크리스마스 편지를 남겨 주세요 🎄`,
+      description: "12월 25일에 한꺼번에 열려요",
+      button: "편지 남기러 가기",
+    },
     draw: (el) => drawStoryCard({ name }, el),
     event: "share_link_share",
   };
@@ -107,11 +109,10 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
       });
   };
   const kakao = async () => {
-    const text = v.kakaoText;
-    if (sendToKakao(withSource(shareUrl, "kakao"), text, v.kakaoButton)) return send("kakao");
+    if (sendCardToKakao(withSource(shareUrl, "kakao"), v.kakao)) return send("kakao");
     if (typeof navigator.share === "function") {
       try {
-        await navigator.share({ text, url: withSource(shareUrl, "share_sheet") });
+        await navigator.share({ text: `${v.kakao.title} ${v.kakao.description}`, url: withSource(shareUrl, "share_sheet") });
         return send("share_sheet");
       } catch (e) {
         if (e instanceof DOMException && e.name === "AbortError") return;

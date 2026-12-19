@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { Suspense } from "react";
 import { PageViewTracker } from "@/analytics/PageViewTracker";
+import { linkPreview } from "@/shared/config/link-preview";
+import { publicEnv } from "@/shared/config/public-env";
 import { Providers } from "./providers";
 import "./globals.css";
 import "@/seasons/christmas/theme.css";
@@ -28,9 +30,12 @@ const dosIyagi = localFont({
   variable: "--font-dos-iyagi",
 });
 
+const DESCRIPTION = "크리스마스에 한꺼번에 열리는 친구들의 편지";
 export const metadata: Metadata = {
+  metadataBase: new URL(publicEnv.siteUrl || "http://localhost:3000"), // 미리보기 그림은 전체 주소여야 떠요
   title: { default: "마일로", template: "%s · 마일로" },
-  description: "크리스마스에 한꺼번에 열리는 친구들의 편지",
+  description: DESCRIPTION,
+  ...linkPreview("마일로", DESCRIPTION),
 };
 
 // 인앱 브라우저(인스타·카톡) 기준: 노치·하단 바 safe-area 사용, 키보드가 올라오면 레이아웃을 줄여 하단 CTA가 가려지지 않게
