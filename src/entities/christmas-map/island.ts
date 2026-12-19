@@ -243,7 +243,10 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   if(decor){
     const own=point(ownerCode);
     const mine=landGrid().filter(p=>p.code===ownerCode);
-    const pick=[own,...mine].filter((p):p is {x:number;z:number}=>!!p).map(p=>({p,y:landY(p.x,p.z)})).find(c=>c.y!==null && c.y<.27);
+    const flat=(list:({x:number;z:number}|undefined)[])=>list.filter((p):p is {x:number;z:number}=>!!p).map(p=>({p,y:landY(p.x,p.z)})).find(c=>c.y!==null && c.y<.27);
+    // 내 동네가 작은 섬이거나 산등성이뿐이면(영도구 등) 가장 가까운 평평한 땅에 세워요. 트리는 섬을 만들 때부터 늘 있어요
+    const near=own?landGrid().map(p=>({p,d:Math.hypot(p.x-own.x,p.z-own.z)})).sort((a,b)=>a.d-b.d).slice(0,400).map(c=>c.p):[];
+    const pick=flat([own,...mine])??flat(near);
     if(pick){treeSpot=new T.Vector3(pick.p.x,pick.y!,pick.p.z);keepOut.push({x:treeSpot.x,z:treeSpot.z,r:.5,back:.9,half:.32});}
   }
 
@@ -400,13 +403,20 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   if(decor){
     const far=landGrid().filter((_,i)=>i%2===0 && _.z>-4.6 && clearOf(_.x,_.z))
       .map(p=>({p,score:Math.min(1.6,...homes.map(h=>Math.hypot(h.at.x-p.x,h.at.z-p.z)))-.18*Math.hypot(p.x-.5,p.z-.4)}))
-      .filter(c=>homes.every(h=>Math.hypot(h.at.x-c.p.x,h.at.z-c.p.z)>ROAM+.5))
       .sort((a,b)=>b.score-a.score);
-    for(const c of far.slice(0,60)){
-      const y=landY(c.p.x,c.p.z);
-      if(y!==null && y<.24 && landY(c.p.x+.3,c.p.z)!==null && landY(c.p.x-.3,c.p.z)!==null && landY(c.p.x,c.p.z+.3)!==null){cabinSpot=new T.Vector3(c.p.x,y,c.p.z);break;}
+    // 요정 사이가 좁아 넉넉한 자리가 없으면(해운대 주인 + 편지 2통 등) 조건을 줄여 가며 찾아요. 자리가 없으면 오두막이 열려도 · 미리 봐도 안 보였어요(#164)
+    for(const [gap,tries] of [[ROAM+.5,60],[ROAM,240],[.3,Infinity]]){
+      for(const c of far.filter(c=>homes.every(h=>Math.hypot(h.at.x-c.p.x,h.at.z-c.p.z)>gap)).slice(0,tries)){
+        const y=landY(c.p.x,c.p.z);
+        if(y!==null && y<.24 && landY(c.p.x+.3,c.p.z)!==null && landY(c.p.x-.3,c.p.z)!==null && landY(c.p.x,c.p.z+.3)!==null){cabinSpot=new T.Vector3(c.p.x,y,c.p.z);break;}
+      }
+      if(cabinSpot)break;
     }
-    if(cabinSpot)keepOut.push({x:cabinSpot.x,z:cabinSpot.z,r:.55,back:.9,half:.4});
+    if(cabinSpot){
+      keepOut.push({x:cabinSpot.x,z:cabinSpot.z,r:.55,back:.9,half:.4});
+      // 작은 나무는 오두막 자리보다 먼저 세워져서, 그 자리에 선 나무는 치워요(반투명 미리 보기가 나무에 덮이지 않게)
+      for(const t of [...treeGroup.children])if(Math.hypot(t.position.x-cabinSpot.x,t.position.z-cabinSpot.z)<.45)treeGroup.remove(t);
+    }
   }
 
   // 가로등 5개: 섬 곳곳 평평한 눈밭에 고르게(서로 멀리). 요정이 돌아다니는 자리 · 나무 · 장식 자리와는 떨어져요
@@ -526,10 +536,11 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   const decorItems=new Map<DecorId,{object:T.Object3D;update:(t:number)=>void;view:{target:T.Vector3;zoom:number}}>();
   if(decor){
     if(treeSpot){
+      // 내 동네 트리는 섬을 만들 때부터 별만 달고 서 있어요. 마일스톤 「트리 장식」(편지 1통)은 장식볼 · 전구만 붙여요
       const xmas=christmasTree();xmas.scale.setScalar(.4);xmas.position.copy(treeSpot);xmas.rotation.y=.4;
       const star=halo(.8,.85);star.position.set(treeSpot.x,treeSpot.y+.68,treeSpot.z);
-      const g=new T.Group();g.add(xmas,star);
-      decorItems.set("tree",{object:g,update:t=>(xmas.userData.twinkle as (t:number)=>void)(t),view:{target:treeSpot.clone().add(new T.Vector3(0,.3,0)),zoom:2.3}});
+      decorGroup.add(xmas,star);
+      decorItems.set("tree",{object:xmas.userData.ornaments as T.Group,update:t=>(xmas.userData.twinkle as (t:number)=>void)(t),view:{target:treeSpot.clone().add(new T.Vector3(0,.3,0)),zoom:2.3}});
     }
     if(cabinSpot){
       const c=cabin();c.position.copy(cabinSpot);c.rotation.y=-.35+.7*(cabinSpot.x>.5?1:0);c.scale.setScalar(1.1);
@@ -541,7 +552,7 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
     decorItems.set("train",{object:sky,update:t=>(sky.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.1,-2.5),zoom:.85}});
     const lights=aurora(new T.Vector3(.5,.6,-9.5),13);
     decorItems.set("aurora",{object:lights,update:t=>(lights.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.3,-3),zoom:.8}});
-    for(const item of decorItems.values()){item.object.visible=false;decorGroup.add(item.object);}
+    for(const item of decorItems.values()){item.object.visible=false;if(!item.object.parent)decorGroup.add(item.object);}
   }
   let ghost:DecorId|null=null;
   /** open: 조건을 채운 장식(그대로 보여요), preview: 반투명으로 미리 보여 줄 장식(아직 안 열린 것) */

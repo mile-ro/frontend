@@ -16,7 +16,7 @@ import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
-import { LETTER_FOCUS_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
+import { LETTER_REVIEW_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
@@ -277,12 +277,13 @@ export function MyMapPage() {
         <MapScene
           data={map.data}
           tools
+          recenter
           focusPin={focusPin}
           onFocusChange={setFocusPin}
           unreadMark={opened}
           decorating={decorating}
           onDecoratingChange={setDecorating}
-          focusFrame={rereadStart !== null ? LETTER_FOCUS_FRAME : undefined}
+          focusFrame={rereadStart !== null ? LETTER_REVIEW_FRAME : undefined}
           envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
           shake={shake}
           onFlatChange={setFlat}

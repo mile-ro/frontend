@@ -40,3 +40,6 @@
 /* 2D 섬일 때 3D 다시 시도 (아래 버튼 위 작은 글자 버튼). 아래 판이 높은 화면에서는 --gl-retry-offset 을 늘려요 */
 .glRetry{position:absolute;z-index:3;left:50%;bottom:calc(var(--cta-bottom,24px) + var(--gl-retry-offset,72px));transform:translateX(-50%);padding:6px 12px;font-size:13px;color:var(--on-dark-sub);background:none;border:0;text-decoration:underline;text-underline-offset:3px}
 .srOnly{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;list-style:none}
+/* 「섬 전체 보기」(#166): 처음 시점에서 벗어났을 때만. 오른쪽 아래 「편지 받기」 · 「편지 쓰기」 위 */
+.recenter{position:absolute;z-index:3;right:16px;bottom:calc(var(--cta-bottom,24px) + 76px);display:flex;align-items:center;gap:6px;padding:8px 14px 8px 11px;font-size:14px;line-height:20px;color:var(--on-dark);background:var(--night-glass);backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);border:1px solid var(--night-line);border-radius:var(--r-button);box-shadow:var(--shadow-night-glass);animation:recenter-in .2s ease-out}
+@keyframes recenter-in{from{opacity:0;transform:translateY(6px)}}
