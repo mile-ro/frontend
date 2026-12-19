@@ -12,9 +12,10 @@ test("12a. → 키를 누른 채여도 한 통만 넘어가고, Esc 로 닫혀�
   await expect.poll(() => calls(page, OPEN)).toBe(1);
   await expect(page.getByRole("button", { name: "다음 편지" })).toBeEnabled(); // 편지가 열려야 넘길 수 있어요
 
-  await page.keyboard.down("ArrowRight");
-  for (let i = 0; i < 4; i++) await page.keyboard.down("ArrowRight"); // 누르고 있는 동안 repeat 이벤트
-  await page.keyboard.up("ArrowRight");
+  // 누르고 있는 동안 repeat 이벤트. 하나씩 보내면 그 사이 다음 편지가 열려 버려서(느린 엔진) 한꺼번에 보내요
+  await page.evaluate(() => {
+    for (let i = 0; i < 5; i++) window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", repeat: i > 0 }));
+  });
   await expectRead(page, total, 2);
   await expect.poll(() => calls(page, OPEN)).toBe(2); // 중간 편지는 열지 않았어요
   await page.waitForTimeout(500);

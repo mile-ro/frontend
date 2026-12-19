@@ -313,12 +313,14 @@ test.describe("20. 에러 경계", () => {
 
   test("10초 지난 뒤의 청크 실패는 다시 새로 불러와요", async ({ page }) => {
     await boom(page, "Loading chunk 9 failed. (ChunkLoadError)");
-    await page.goto("/map/open"); // 1회차 reload 까지
-    await expect(page.getByRole("heading", { name: "문제가 생겼어요" })).toBeVisible({ timeout: 30_000 });
     const seen = docs(page);
+    await page.goto("/map/open");
+    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(2); // 1회차 reload 까지. 안 기다리면 새로 불러오는 중에 아래 evaluate 가 끊겨요
+    await page.waitForLoadState();
+    await expect(page.getByRole("heading", { name: "문제가 생겼어요" })).toBeVisible({ timeout: 30_000 });
     await page.evaluate((k) => sessionStorage.setItem(k, String(Date.now() - 11_000)), FLAG); // 10초 넘게 지난 걸로
     await page.getByRole("button", { name: "다시 시도" }).click(); // 다시 렌더 → 같은 에러 → 가드가 풀려 있어서 reload
-    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(1);
+    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(3);
   });
 
   test("저장소가 막힌 인앱: 청크 실패여도 새로 불러오지 않아요", async ({ page }) => {
