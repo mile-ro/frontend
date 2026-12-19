@@ -23,6 +23,7 @@ import { stepElf } from "@/entities/christmas-map/island-shape";
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
+const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 시간(VisitorMapScreen.module.css data-leaving 과 같아요)
 const MAX_WAIT_MS = 3000; // 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
 
 /**
@@ -59,6 +60,17 @@ export function VisitorMapPage() {
     return () => clearTimeout(timer);
   }, []);
 
+  // 섬을 보는 동안 편지 쓰기 화면과 3D 무대를 미리 받아 둬요. 눌렀을 때 빈 무대를 기다리지 않게요
+  const writePath = `/c/${encodeURIComponent(mapId)}/write`;
+  const canWrite = map.data?.status === "COLLECTING" && !map.data.isOwner;
+  useEffect(() => {
+    if (!canWrite || !(mapReady || late)) return;
+    router.prefetch(writePath);
+    void import("@/features/map-letter/lib/milo-stage").catch(() => {}); // 실패하면 편지 쓰기 화면이 다시 받아요
+  }, [canWrite, mapReady, late, router, writePath]);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => () => setLeaving(false), []); // 뒤로 돌아오면(숨겨졌던 화면이 다시 보이면) 섬을 다시 보여요
+
   const isOwner = Boolean(map.data?.isOwner);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에)
   const bgm = useBgm(CHRISTMAS_BGM_SRC, Boolean(map.data) && !isOwner);
@@ -94,10 +106,15 @@ export function VisitorMapPage() {
     if (busy.current) return;
     busy.current = true;
     setWriting(true);
+    setLeaving(true);
     try {
-      if (!me.data) await start.mutateAsync(); // 세션이 없거나 아직 모름. 이미 있으면 서버가 200 으로 그대로 둬요
-      router.push(`/c/${encodeURIComponent(mapId)}/write`);
+      await Promise.all([
+        me.data ? null : start.mutateAsync(), // 세션이 없거나 아직 모름. 이미 있으면 서버가 200 으로 그대로 둬요
+        new Promise((done) => setTimeout(done, LEAVE_MS)),
+      ]);
+      router.push(writePath);
     } catch {
+      setLeaving(false);
       show("편지를 쓰러 가지 못했어요. 다시 눌러 주세요");
     } finally {
       // 뒤로 가기로 돌아오면 Next 가 이 화면 상태를 그대로 살려 둬요. 풀어 두지 않으면 다시 못 눌러요
@@ -113,6 +130,7 @@ export function VisitorMapPage() {
     <>
     <VisitorMapScreen
       loading={loading}
+      leaving={leaving}
       mapReady={mapReady}
       sound={sound}
       name={name}
