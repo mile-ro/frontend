@@ -62,3 +62,34 @@ export async function createMap(page: Page, name = "산타") {
   await page.getByRole("button", { name: /마일섬 만들기/ }).click();
   await expect(page).toHaveURL(/\/map/);
 }
+
+/** 12/25 처음 읽기 위쪽의 「1/10」. 화면 읽기용 이름(「10통 중 1통째」)으로 찾아요 */
+export const readCount = (page: Page) => page.getByLabel(/^\d+통 중 \d+통째$/);
+export const expectRead = (page: Page, total: number, read: number) =>
+  expect(readCount(page)).toHaveAttribute("aria-label", `${total}통 중 ${read}통째`);
+
+/** /map/open 에서 「편지 열기」 → 첫 편지. 받은 편지 수를 돌려줘요(목업 데이터가 바뀌어도 맞게) */
+export async function openLetters(page: Page) {
+  await page.goto("/map/open");
+  await page.getByRole("button", { name: "편지 열기" }).click();
+  await expect(readCount(page)).toHaveText(/^1\/\d+$/);
+  return Number((await readCount(page).innerText()).split("/")[1]);
+}
+
+/** 마지막 편지까지 「›」로 넘겨요. 편지가 열리기 전에는 「›」가 막혀 있어서 하나씩 기다려요 */
+export async function readToLast(page: Page, total: number) {
+  for (let read = 2; read <= total; read++) {
+    await page.getByRole("button", { name: "다음 편지" }).click();
+    await expectRead(page, total, read);
+  }
+  await expect(page.getByRole("button", { name: "다 읽었어요" })).toBeEnabled();
+}
+
+/** 다 읽은 뒤 마일로의 인사. 말풍선을 누르면 글자가 바로 다 나오고, 또 누르면 다음 말로 넘어가요 */
+export const closingMilo = (page: Page) => page.getByRole("dialog", { name: "마일로의 인사" });
+export async function passClosingMilo(page: Page) {
+  const line = closingMilo(page).locator("p");
+  await expect(line).toBeVisible();
+  for (let i = 0; i < 3; i++) await line.click(); // 글자 모두 보기 → 다음 말 → 글자 모두 보기
+  await expect(closingMilo(page).getByRole("button", { name: "내 마일섬으로" })).toBeEnabled();
+}
