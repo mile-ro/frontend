@@ -1,3 +1,4 @@
+import type { Locator, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
 import { createMap } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
@@ -55,55 +56,67 @@ test.describe("8. 관리 링크 붙여넣기 파서 (C09)", () => {
   });
 });
 
-test.describe("9. 온보딩(A4) → 관리 링크 카드(A5)", () => {
+test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
   test.use({ baseURL: url("newUser") });
 
-  test("복사 전에는 Esc · 딤으로 안 닫히고 안내가 떠요 @inapp", async ({ page, context }) => {
+  /** 만든 직후 안내에서 건너뛰어 관리 링크 카드까지 */
+  async function toKeyCard(page: Page) {
+    await createMap(page);
+    const tour = page.getByRole("dialog", { name: "마일섬 안내" });
+    await tour.getByRole("button", { name: "건너뛰기" }).click();
+    await expect(tour).toHaveAttribute("data-step", "key");
+    return tour;
+  }
+  /** 저장한 뒤에만 나오는 아래 버튼. 같은 이름의 어두운 막은 카드에서 못 눌러요 */
+  const next = (tour: Locator) => tour.getByRole("button", { name: "다음", exact: true, disabled: false });
+
+  test("차례로 눌러 안내를 보고, 링크를 복사해야 「다음」이 나오고, 끝나면 편지 받기 화면이 열려요", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await createMap(page);
-    await expect(page.getByRole("alertdialog", { name: /마일로에 오신 걸\s*환영해요/ })).toBeVisible();
-    await page.getByRole("button", { name: "시작하기" }).click();
-    const sheet = page.getByRole("alertdialog", { name: /이 링크로 열어요/ });
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("button", { name: "닫기" })).toBeHidden();
-
-    await page.waitForTimeout(400); // 연 직후 300ms 는 딤 클릭을 무시해서
-    await page.keyboard.press("Escape");
-    await expect(sheet.getByRole("alert")).toHaveText("링크를 복사하면 닫을 수 있어요");
-    await page.mouse.click(195, 40); // 시트 밖(딤)
-    await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole("alert")).toBeVisible();
-  });
-
-  test("카톡을 못 열면 링크를 복사하고 시트는 그대로 둬요 @inapp", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await createMap(page);
-    await page.getByRole("button", { name: "시작하기" }).click();
-    const sheet = page.getByRole("alertdialog", { name: /이 링크로 열어요/ });
-    await sheet.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
-    await expect(sheet.getByRole("status")).toHaveText(/카톡을 열지 못해 링크를 복사했어요/);
-    await expect(sheet).toBeVisible();
+    const tour = page.getByRole("dialog", { name: "마일섬 안내" });
+    for (const id of ["island", "elves", "countdown", "milestone"]) {
+      await expect(tour).toHaveAttribute("data-step", id);
+      await expect(tour.getByText("눌러서 계속")).toHaveAttribute("data-show", ""); // 말이 다 나온 뒤
+      await tour.locator("p[aria-live]").click(); // 말풍선 아무 데나. 「눌러서 계속」은 계속 움직여서 못 눌러요
+    }
+    await expect(tour).toHaveAttribute("data-step", "key");
+    await expect(next(tour)).toHaveCount(0);
+    await tour.getByRole("button", { name: "링크 복사", exact: true }).click();
+    await expect(tour.getByRole("status")).toContainText("복사했어요");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
-    await sheet.getByRole("button", { name: "닫기" }).click(); // 이제 닫을 수 있어요
-    await expect(sheet).toBeHidden();
+    await next(tour).click();
+    await tour.getByRole("button", { name: "편지 받기" }).click();
+    await expect(page.getByRole("heading", { name: "친구들에게 편지 받기" })).toBeVisible();
+    await expect(page).toHaveURL(/\/map$/);
   });
 
-  test("「링크만 복사」하면 시트가 닫히고 완료 토스트가 떠요", async ({ page, context }) => {
+  test("저장 전에는 Esc · 바깥 누르기로 안 닫히고, 뒤로 가면 앞 안내로 돌아가요 @inapp", async ({ page }) => {
+    const tour = await toKeyCard(page);
+    await page.keyboard.press("Escape");
+    await page.mouse.click(195, 8); // 카드 바깥
+    await expect(tour).toHaveAttribute("data-step", "key");
+    await expect(next(tour)).toHaveCount(0);
+    await page.goBack();
+    await expect(tour).toHaveAttribute("data-step", "milestone");
+  });
+
+  test("카톡을 못 열면 링크를 복사하고 카드는 그대로 둬요 @inapp", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
-    await createMap(page);
-    await page.getByRole("button", { name: "시작하기" }).click();
-    await page.getByRole("button", { name: "링크만 복사" }).click();
-    await expect(page.getByRole("alertdialog", { name: /이 링크로 열어요/ })).toBeHidden();
-    await expect(page.getByText("관리용 링크를 복사했어요")).toBeVisible();
+    const tour = await toKeyCard(page);
+    await tour.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
+    await expect(tour.getByRole("status")).toContainText("복사했어요");
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
+    await expect(next(tour)).toBeVisible(); // 이제 넘어갈 수 있어요
   });
 
-  test("새로고침하면 온보딩 · 카드가 다시 뜨지 않아요(원본은 메모리에만)", async ({ page }) => {
+  test("새로고침하면 안내 · 카드가 다시 뜨지 않아요(원본은 메모리에만)", async ({ page }) => {
     await createMap(page);
-    await expect(page.getByRole("alertdialog", { name: /환영해요/ })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "마일섬 안내" })).toBeVisible();
     await page.reload();
     await expect(page).toHaveURL(/\/map$/);
-    // 목업은 새로고침하면 상태가 처음으로 돌아가요(new-user = 마일섬 없음). 여기서는 온보딩 · 카드가 다시 안 뜨는 것만 봐요 (토스트는 10번)
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+    // 목업은 새로고침하면 상태가 처음으로 돌아가요(new-user = 마일섬 없음). 여기서는 안내가 다시 안 뜨는 것만 봐요 (토스트는 10번)
+    await expect(page.getByRole("heading").first()).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   });
 });
 

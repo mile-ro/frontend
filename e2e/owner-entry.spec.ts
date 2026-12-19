@@ -28,7 +28,7 @@ test.describe("세션 있음", () => {
     await loseSession(page);
     await page.getByRole("button", { name: "내 마일섬 메뉴" }).click();
     await page.getByRole("button", { name: /관리 링크 새로 받기/ }).click();
-    await page.getByRole("button", { name: "새로 받기" }).click();
+    await page.getByRole("button", { name: "새로 받기", exact: true }).click();
     await expect(page.getByRole("heading", { name: /이 기기엔\s*마일섬이 없어요/ })).toBeVisible();
   });
 });

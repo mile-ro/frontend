@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 import { calls, expect, failNext, test } from "./fixtures";
-import { openObjectStep, startWriting } from "./flows";
+import { closingMilo, openLetters, openObjectStep, readToLast, startWriting } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("default") });
@@ -245,44 +245,44 @@ test("22. GA 비활성: gtag 요청 0건 · 콘솔 에러 0 · gtag 없음", asy
 test.describe("19. reduced-motion", () => {
   test.use({ baseURL: url("afterOpen") });
 
-  test("뷰어 따라가기 · 편지 솟기 · 진행 막대 · 눈 모션이 설정을 따라요 @motion", async ({ page }) => {
-    await page.goto("/map/open");
+  test("눈 · 편지 나타나기 · 마일로 말풍선 모션이 설정을 따라요 @motion", async ({ page }) => {
+    const total = await openLetters(page);
     const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const popup = page.getByRole("dialog", { name: "받은 편지" });
+    const seconds = await popup.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+    expect(seconds < 0.1).toBe(reduced); // 260ms 로 떠오르는 연출
+
+    await page.keyboard.press("Escape");
     const flake = page.locator('[class*="flake"]').first();
     await expect(flake).toBeAttached();
     expect(await flake.evaluate((el) => getComputedStyle(el).animationName === "none")).toBe(reduced); // 눈 떨어지기
 
     await page.getByRole("button", { name: "편지 열기" }).click();
-    await expect(page.getByRole("progressbar", { name: "읽은 편지" })).toHaveAttribute("aria-valuenow", "1");
-    const rise = page.locator('[class*="rise"]').first();
-    await expect(rise).toBeAttached();
-    const seconds = await rise.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
-    expect(seconds < 0.1).toBe(reduced); // 480ms 솟기 연출
-
-    // 밀고 있는 동안 편지가 손가락을 따라가는지(드래그 중 transform)
-    const box = (await page.locator('[class*="stage"]').first().boundingBox())!;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(box.x + box.width * 0.75, y);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width * 0.75 - 40, y, { steps: 4 });
-    const moved = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('[class*="stage"] *')].some((e) => e.style.transform.includes("translateX")));
-    expect(moved).toBe(!reduced);
-    await page.mouse.up();
+    await readToLast(page, total);
+    await page.getByRole("button", { name: "다 읽었어요" }).click();
+    const typing = closingMilo(page).getByRole("button", { name: "글자 모두 보기" });
+    if (reduced) { // 한 글자씩 나오지 않고 바로 다 보여요
+      await expect(closingMilo(page)).toContainText("마일섬에 찾아와 주세요.");
+      await expect(typing).toHaveCount(0);
+    } else {
+      await expect(typing).toBeAttached();
+    }
   });
 });
 
 test.describe("20. 에러 경계", () => {
   test.use({ baseURL: url("afterOpen") });
   const FLAG = "milero:chunk-reloaded";
-  /** C05 의 「가장 먼 편지 km」 렌더(Number#toLocaleString)에서 던지게 해서 라우트 렌더 에러를 만들어요. __boom=false 면 정상 */
+  /** C05 가 렌더하면서 편지 목록을 고를 때(pins.flatMap) 던지게 해서 라우트 렌더 에러를 만들어요. __boom=false 면 정상 */
   const boom = (page: Page, message: string) => page.addInitScript((m) => {
     const w = window as unknown as { __boom: string | false };
     w.__boom = m;
-    const orig = Number.prototype.toLocaleString;
-    Number.prototype.toLocaleString = function (this: number, ...a: Parameters<typeof orig>) {
-      if (w.__boom) throw new Error(w.__boom);
+    const orig = Array.prototype.flatMap;
+    Array.prototype.flatMap = function (this: unknown[], ...a: Parameters<typeof orig>) {
+      const first = this[0];
+      if (w.__boom && first && typeof first === "object" && "letterId" in first) throw new Error(w.__boom); // 편지 목록일 때만
       return orig.apply(this, a);
-    };
+    } as typeof orig;
   }, message);
   const docs = (page: Page) => {
     const seen = { n: 0 };
@@ -313,12 +313,14 @@ test.describe("20. 에러 경계", () => {
 
   test("10초 지난 뒤의 청크 실패는 다시 새로 불러와요", async ({ page }) => {
     await boom(page, "Loading chunk 9 failed. (ChunkLoadError)");
-    await page.goto("/map/open"); // 1회차 reload 까지
-    await expect(page.getByRole("heading", { name: "문제가 생겼어요" })).toBeVisible({ timeout: 30_000 });
     const seen = docs(page);
+    await page.goto("/map/open");
+    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(2); // 1회차 reload 까지. 안 기다리면 새로 불러오는 중에 아래 evaluate 가 끊겨요
+    await page.waitForLoadState();
+    await expect(page.getByRole("heading", { name: "문제가 생겼어요" })).toBeVisible({ timeout: 30_000 });
     await page.evaluate((k) => sessionStorage.setItem(k, String(Date.now() - 11_000)), FLAG); // 10초 넘게 지난 걸로
     await page.getByRole("button", { name: "다시 시도" }).click(); // 다시 렌더 → 같은 에러 → 가드가 풀려 있어서 reload
-    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(1);
+    await expect.poll(() => seen.n, { timeout: 30_000 }).toBe(3);
   });
 
   test("저장소가 막힌 인앱: 청크 실패여도 새로 불러오지 않아요", async ({ page }) => {
