@@ -19,12 +19,19 @@ function loadImage(src: string) {
 }
 
 /**
- * C03-s 스토리 카드 (#128). 누구에게나 같은 부분(남색 밤하늘 · 눈 · 「Merry Christmas」 글자 · 섬 · 「링크붙이기」 점선 칸)은
- * 미리 만든 바탕 그림 한 장이고, 여기서는 그 위에 「○○님이 마일섬에 초대했어요」 이름 줄만 그려요(3D 를 다시 그리지 않아요).
+ * C03-s 스토리 카드 (#128). 누구에게나 같은 부분(남색 밤하늘 · 눈 · 섬 · 「링크붙이기」 점선 칸)은
+ * 미리 만든 바탕 그림 한 장이고, 여기서는 그 위에 「Merry Christmas」 글자 그림(자랑하기 카드와 같은 파일, #142)과
+ * 「○○님이 마일섬에 초대했어요」 이름 줄만 그려요(3D 를 다시 그리지 않아요).
  * 이름 줄은 앱 지역 이름표와 같은 밤 유리 알약을 3배로 키운 모양이에요.
  * 점선 칸은 실제 링크 스티커보다 작게 그려 두어, 스티커를 올리면 칸이 다 가려져요
  */
-export const STORY_BASE_SRC = "/seasons/christmas/story-base.webp";
+export const STORY_BASE_SRC = "/seasons/christmas/story-base.webp"; // 밤하늘 · 섬 · 링크 칸 (글자 그림은 빼 두고 STORY_TITLE_SRC 로 따로 그려요)
+/** 「Merry Christmas」 글자 그림. 편지 받기 · 자랑하기 카드가 함께 써요 */
+export const STORY_TITLE_SRC = "/seasons/christmas/story-title.webp";
+function drawTitle(ctx: CanvasRenderingContext2D, title: HTMLImageElement) {
+  const tw = 880, th = (title.height / title.width) * tw;
+  ctx.drawImage(title, (W - tw) / 2, 200, tw, th);
+}
 const NAME_Y = 790; // 이름 줄 가운데 (바탕의 글자와 섬 사이)
 const NAME_MAX_W = 880; // 이름 알약 최대 폭(좌우 100 여백)
 
@@ -36,8 +43,9 @@ export async function drawStoryCard(card: StoryCard, themeEl: Element): Promise<
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas 2d 없음");
-  const [base] = await Promise.all([loadImage(STORY_BASE_SRC), document.fonts?.ready]);
+  const [base, title] = await Promise.all([loadImage(STORY_BASE_SRC), loadImage(STORY_TITLE_SRC), document.fonts?.ready]);
   ctx.drawImage(base, 0, 0, W, H);
+  drawTitle(ctx, title); // 바탕에는 글자 그림이 없어요. 자랑하기 카드와 같은 그림을 같은 자리에
 
   // 이름이 길면 글자를 30px 까지 줄이고, 그래도 넘치면 이름 끝을 「…」로 잘라 알약이 NAME_MAX_W 안에 들어와요(이름은 최대 20자)
   const line = (name: string) => `${name}님이 마일섬에 초대했어요`;
@@ -104,7 +112,6 @@ function trimmed(img: HTMLImageElement) {
  * 아래: 「N명의 요정이 찾아왔어요」 · 「○○네 섬 구경하러가기」 · 「링크붙이기」 점선 칸.
  * 섬 그림이 없으면(WebGL 못 씀) 글자만 그려요
  */
-export const STORY_TITLE_SRC = "/seasons/christmas/story-title.webp";
 export async function drawOpenStoryCard(card: OpenCard, themeEl: Element): Promise<Blob> {
   const css = getComputedStyle(themeEl);
   const v = (name: string) => css.getPropertyValue(name).trim();
@@ -150,8 +157,7 @@ export async function drawOpenStoryCard(card: OpenCard, themeEl: Element): Promi
   ctx.globalAlpha = 1;
 
   // 「Merry Christmas」 글자 그림
-  const tw = 880, th = (title.height / title.width) * tw;
-  ctx.drawImage(title, (W - tw) / 2, 200, tw, th);
+  drawTitle(ctx, title);
 
   // 섬: 투명한 가장자리를 잘라 가운데에
   const isl = island ? trimmed(island) : null;
