@@ -14,6 +14,14 @@ test.describe("오픈 직전(NOW=12/24 23:59:55)", () => {
     expect(await page.evaluate(() => (window as unknown as { __alive?: boolean }).__alive)).toBe(true); // 풀 리로드가 아니었어요
   });
 
+  test("1b. 주인: 메뉴를 열어 둔 채 0시가 돼도 빈 화면에 멈추지 않고 /map/open 으로 넘어가요", async ({ page }) => {
+    await page.goto("/map");
+    await page.getByRole("button", { name: "내 마일섬 메뉴" }).click();
+    await expect(page.getByRole("button", { name: /관리 링크 새로 받기/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/map\/open$/, { timeout: 15_000 });
+    await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible();
+  });
+
   test("2. 방문자: 0시가 되면 「편지 쓰기」가 사라지고 닫힘 안내가 떠요", async ({ page }) => {
     await page.goto(`/c/${FRIEND_MAP_ID}`);
     const write = page.getByRole("button", { name: "편지 쓰기" });

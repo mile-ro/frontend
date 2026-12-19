@@ -117,7 +117,11 @@ export function MyMapPage() {
     router.replace("/map");
   }, [recovered, map.data, toOpen, show, router]);
   useEffect(() => {
-    if (toOpen) router.replace(recovered ? "/map/open?recovered=1" : "/map/open");
+    if (!toOpen) return;
+    // 0시에 창(메뉴 · 편지 알림 등)이 열려 있으면 그 창의 history 칸을 걷는 뒤로 가기가 이동을 덮어서 빈 화면에 멈춰요. 다 걷은 뒤에 이동해요
+    let alive = true;
+    afterOverlayClose(() => { if (alive) router.replace(recovered ? "/map/open?recovered=1" : "/map/open"); });
+    return () => { alive = false; };
   }, [toOpen, recovered, router]);
 
   const closeSheet = (saved?: ManageLinkSaved) => {
