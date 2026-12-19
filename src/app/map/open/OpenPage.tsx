@@ -201,8 +201,11 @@ export function OpenPage() {
             title: "친구들에게 자랑하기",
             sub: "내 마일섬에 찾아온 요정들을 보여 줘요",
             alt: `메리 크리스마스! ${letterCount}명의 요정이 ${name}의 마일섬에 찾아왔어요`,
-            kakaoText: `${name}의 마일섬에 요정 ${letterCount}명이 편지를 들고 찾아왔어요 🎄 구경하러 와 주세요`,
-            kakaoButton: "섬 구경하러 가기",
+            kakao: {
+              title: `${name}의 마일섬에 요정 ${letterCount}명이 편지를 들고 찾아왔어요 🎄`,
+              description: "구경하러 와 주세요",
+              button: "섬 구경하러 가기",
+            },
             draw: (el) => drawOpenStoryCard({ count: letterCount, name, island: shareShot }, el),
             event: "story_share",
           }}
