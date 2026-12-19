@@ -1,21 +1,37 @@
+import { FALLBACK_SKIN, sampleSkin, type FaceTexture } from "@/seasons/christmas/face-texture";
 import { FACE_ASPECT } from "@/seasons/christmas/milo-3d";
 import { preparePhoto } from "./make-sticker";
+import { ImageReadError } from "./resize-image";
 
 /**
  * 「내 사진으로 만들기」 얼굴 (#110, 시험): 사진에서 얼굴을 타원으로 잘라 3D 마일로 머리 앞면에 입혀요.
  * - 타원은 마일로 얼굴 자리(milo-3d FACE_W × FACE_H)와 같은 비율이라 머리에 붙여도 늘어나지 않아요. 탈 모자 구멍도 같은 크기예요
- * - 사진은 브라우저 안에서만 써요. preparePhoto 가 긴 변 1024 로 다시 그려서 EXIF(촬영 위치)도 남지 않아요
+ * - 원본은 브라우저 안에서만 써요. 잘라낸 얼굴을 PNG로 저장해요
  * - 붙인 티가 안 나게: 가장자리를 넓게 흐리고, 볼 색을 뽑아(skin) 마일로 피부를 그 색으로 맞춰요. 흐려진 곳으로 같은 색 피부가 비쳐요
  * - 같은 캔버스를 계속 다시 그려요. 3D 무대 텍스처 · 2D 그림이 이 캔버스를 그대로 읽어서, 끌어 옮기는 동안 바로 바뀌어요
  */
 export const FACE_SIZE = 512; // 캔버스 가로. 세로는 비율대로
 /** 사진 위 타원: 가운데(cx, cy) · 세로 반지름 r (가로 반지름은 r × FACE_ASPECT). 모두 사진 픽셀 */
 export type FaceCrop = { cx: number; cy: number; r: number };
-export type FacePhoto = { photo: HTMLCanvasElement; crop: FaceCrop; canvas: HTMLCanvasElement; skin: number };
+export type FacePhoto = FaceTexture & { photo: HTMLCanvasElement; crop: FaceCrop };
 export { FACE_ASPECT };
 
 const FEATHER = 0.28; // 가장자리를 흐리는 폭(반지름 비율)
-const FALLBACK_SKIN = 0xf6c8aa;
+const MAX_UPLOAD_WIDTH = 200;
+
+export async function encodeFace({ canvas, crop }: FacePhoto): Promise<Blob> {
+  const output = document.createElement("canvas");
+  output.width = Math.max(1, Math.floor(Math.min(MAX_UPLOAD_WIDTH, canvas.width, 2 * crop.r * FACE_ASPECT)));
+  output.height = Math.max(1, Math.round(output.width * canvas.height / canvas.width));
+  const ctx = output.getContext("2d");
+  if (!ctx) throw new ImageReadError();
+  ctx.imageSmoothingQuality = "high";
+  if (output.width === 1) ctx.globalAlpha = 0.99; // 한 픽셀로 줄여도 투명도 유지
+  ctx.drawImage(canvas, 0, 0, output.width, output.height);
+  const blob = await new Promise<Blob | null>((resolve) => output.toBlob(resolve, "image/png"));
+  if (!blob?.size || blob.type !== "image/png") throw new ImageReadError();
+  return blob;
+}
 
 export async function loadFacePhoto(file: File): Promise<FacePhoto> {
   const { photo } = await preparePhoto(file);
@@ -70,18 +86,4 @@ export function drawFace(face: FacePhoto) {
   ctx.fillStyle = fade;
   ctx.fillRect(-half, -half, W, W);
   ctx.restore();
-}
-
-/** 양 볼(타원 가운데보다 조금 아래 양옆)의 색. 밝기 순으로 가운데 절반만 평균 내서 그림자 · 반사를 빼요 */
-function sampleSkin(ctx: CanvasRenderingContext2D, W: number, H: number) {
-  const size = Math.round(W * 0.08), px: [number, number, number][] = [];
-  for (const sx of [0.3, 0.7]) {
-    const { data } = ctx.getImageData(Math.round(W * sx - size / 2), Math.round(H * 0.62 - size / 2), size, size);
-    for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 200) px.push([data[i], data[i + 1], data[i + 2]]);
-  }
-  if (px.length < 16) return FALLBACK_SKIN;
-  px.sort((a, b) => a[0] + a[1] + a[2] - (b[0] + b[1] + b[2]));
-  const mid = px.slice(Math.floor(px.length / 4), Math.ceil((px.length * 3) / 4));
-  const avg = [0, 1, 2].map((c) => Math.round(mid.reduce((s, p) => s + p[c], 0) / mid.length));
-  return (avg[0] << 16) | (avg[1] << 8) | avg[2];
 }

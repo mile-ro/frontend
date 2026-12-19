@@ -25,6 +25,7 @@ export type MockLetter = {
   envelopeDesign: string | null;
   envelopeDecoration: unknown;
   envelopeImageKey: string | null;
+  characterFaceKey?: string;
   content: string | null;
   photo: Photo | null;
   departureSigunguCode: string | null;

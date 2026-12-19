@@ -15,6 +15,7 @@ export const endpoints = {
   letterNickname: (letterId: number) => `/api/letters/${id(letterId)}/nickname`, // POST 닉네임 다시 뽑기
   letterPhotoUploadUrl: (letterId: number) => `/api/letters/${id(letterId)}/photo/upload-url`, // POST 사진 올릴 주소 받기
   letterPhoto: (letterId: number) => `/api/letters/${id(letterId)}/photo`, // DELETE 사진 빼기
+  letterCharacterFace: (letterId: number) => `/api/letters/${id(letterId)}/character-face`,
   letterSeal: (letterId: number) => `/api/letters/${id(letterId)}/seal`, // POST 봉인하기
   letterOpen: (letterId: number) => `/api/letters/${id(letterId)}/open`, // POST 받은 편지 열기 (12/25 이후, 주인)
   // 세션

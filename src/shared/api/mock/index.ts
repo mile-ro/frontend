@@ -13,6 +13,7 @@ type Handler = (params: string[], body: Body) => Reply;
 
 const DELAY_MS = 250;
 const uploaded = new Set<string>(); // mockUpload 로 올라간 키
+const characterFaces = new Map<string, string>();
 const ok = (body?: unknown, status = 200): Reply => ({ status, body });
 const fail = (status: number, code: string, message: string): Reply => ({ status, body: { code, message } });
 const noSession = () => fail(401, "NO_SESSION", "세션이 없습니다.");
@@ -170,6 +171,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     return ok({
       letterId: l.letterId, senderNickname: l.senderNickname, envelopeDesign: l.envelopeDesign,
       envelopeDecoration: l.envelopeDecoration, envelopeImageUrl: l.envelopeImageKey ? mockImageUrl(l.envelopeImageKey) : null,
+      characterFaceUrl: characterFaces.get(l.characterFaceKey ?? "") ?? null,
       content: l.content, photo: l.photo ? { url: mockImageUrl(l.photo.key), layout: l.photo.layout } : null,
       departureSigunguCode: l.departureSigunguCode, status: l.status, sealedAt: l.departedAt,
     });
@@ -214,6 +216,12 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
       l.senderNickname = n;
     }
     if (typeof body.envelopeDesign === "string") l.envelopeDesign = body.envelopeDesign;
+    if (typeof body.characterFaceKey === "string") {
+      const key = body.characterFaceKey;
+      if (!key.startsWith(`letters/${l.letterId}/character-face/`)) return fail(400, "INVALID_CHARACTER_FACE_KEY", "이 편지의 얼굴이 아닙니다.");
+      if (!characterFaces.has(key)) return fail(404, "PHOTO_NOT_UPLOADED", "업로드된 얼굴을 찾을 수 없습니다.");
+      l.characterFaceKey = key;
+    }
     if (typeof body.photoKey === "string") { // 사진 붙이기 (backend#56: PATCH 의 photoKey)
       if (!body.photoKey.startsWith(`letters/${l.letterId}/photo/`)) return fail(400, "INVALID_PHOTO_KEY", "사진 경로 형식이 올바르지 않습니다.");
       if (!uploaded.has(body.photoKey)) return fail(404, "PHOTO_NOT_UPLOADED", "업로드된 사진을 찾을 수 없습니다.");
@@ -228,15 +236,27 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     const blocked = notEditable(l);
     if (blocked) return blocked;
     const purpose = body?.purpose;
-    if (purpose !== "LETTER_PHOTO" && purpose !== "ENVELOPE_IMAGE") return fail(400, "INVALID_PURPOSE", "purpose가 잘못됐습니다.");
+    if (purpose !== "LETTER_PHOTO" && purpose !== "ENVELOPE_IMAGE" && purpose !== "CHARACTER_FACE") return fail(400, "INVALID_PURPOSE", "purpose가 잘못됐습니다.");
     const type = body?.contentType;
     if (type !== "image/jpeg" && type !== "image/png" && type !== "image/webp") return fail(400, "UNSUPPORTED_CONTENT_TYPE", "jpg, png, webp만 올릴 수 있습니다.");
     const size = Number(body?.contentLength);
+    if (purpose === "CHARACTER_FACE" && (type !== "image/png" || !Number.isInteger(size) || size <= 0 || size > 1024 * 1024)) {
+      return fail(400, "INVALID_CHARACTER_FACE", "얼굴 사진은 1 MiB 이하의 PNG여야 합니다.");
+    }
     if (!Number.isInteger(size) || size <= 0) return fail(400, "INVALID_CONTENT_LENGTH", "파일 크기가 잘못됐습니다.");
     if (size > 5 * 1024 * 1024) return fail(400, "PHOTO_TOO_LARGE", "사진은 5MB까지입니다.");
     const ext = type.split("/")[1].replace("jpeg", "jpg");
-    const key = `letters/${l.letterId}/${purpose === "LETTER_PHOTO" ? "photo" : "envelope"}/${crypto.randomUUID()}.${ext}`;
+    const dir = { LETTER_PHOTO: "photo", ENVELOPE_IMAGE: "envelope", CHARACTER_FACE: "character-face" }[purpose];
+    const key = `letters/${l.letterId}/${dir}/${crypto.randomUUID()}.${ext}`;
     return ok({ key, uploadUrl: `mock-s3://${key}` });
+  }],
+  ["DELETE", /^\/api\/letters\/(\d+)\/character-face$/, ([id]) => {
+    const l = myLetter(id);
+    if (isReply(l)) return l;
+    const blocked = notEditable(l);
+    if (blocked) return blocked;
+    delete l.characterFaceKey;
+    return ok(undefined, 204);
   }],
   ["DELETE", /^\/api\/letters\/(\d+)\/photo$/, ([id]) => {
     const l = myLetter(id);
@@ -267,6 +287,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     return ok({
       senderNickname: l.senderNickname, recipientName: map.name, envelopeDesign: l.envelopeDesign,
       envelopeDecoration: l.envelopeDecoration, envelopeImageUrl: l.envelopeImageKey ? mockImageUrl(l.envelopeImageKey) : null,
+      characterFaceUrl: characterFaces.get(l.characterFaceKey ?? "") ?? null,
       content: l.content, hanmadi: null, photo: l.photo ? { url: mockImageUrl(l.photo.key), layout: l.photo.layout } : null,
       departureSigunguCode: l.departureSigunguCode, arrivalSigunguCode: map.ownerSigunguCode,
       departedAt: l.departedAt, arrivedAt: OPENS_AT,
@@ -302,7 +323,9 @@ export async function mockUpload(uploadUrl: string, file: Blob): Promise<boolean
     return false;
   }
   if (!uploadUrl.startsWith("mock-s3://") || file.size === 0) return false;
-  uploaded.add(uploadUrl.slice("mock-s3://".length));
+  const key = uploadUrl.slice("mock-s3://".length);
+  uploaded.add(key);
+  if (key.includes("/character-face/")) characterFaces.set(key, URL.createObjectURL(file));
   return true;
 }
 

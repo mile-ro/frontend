@@ -6,7 +6,7 @@ import type { PhotoLayout } from "@/entities/letter/model";
 import { Icon, RemoteImage } from "@/shared/ui";
 import styles from "./LetterPhoto.module.css";
 
-const ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif";
+const ACCEPT = "image/jpeg,image/png,image/webp";
 const WHEEL_SPEED = 0.0015; // 휠 한 칸(약 100) ≈ 16% 확대
 
 type Point = { x: number; y: number };
