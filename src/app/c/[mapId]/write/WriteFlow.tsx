@@ -35,7 +35,7 @@ import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
 import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
-import { afterOverlayClose } from "@/shared/lib/back-to-close";
+import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
@@ -90,9 +90,11 @@ export function WriteFlow() {
   const go = (next: Step, replace = false) => {
     if (!alive.current) return;
     // writeDepth: 이 화면이 쌓은 history 칸 수. 봉인 뒤 뒤로 가기에서 한 번에 C01 로 나갈 때 써요
-    const depth = (window.history.state?.writeDepth ?? 0) + (replace ? 0 : 1);
-    const state = { ...window.history.state, writeStep: next, writeDepth: depth };
-    if (replace) window.history.replaceState(state, "");
+    const { overlayKey, ...here } = window.history.state ?? {};
+    const depth = (here.writeDepth ?? 0) + (replace ? 0 : 1);
+    const state = { ...here, writeStep: next, writeDepth: depth };
+    // 나가기 전에 물으려고 쌓아 둔 칸(아래 useBackToClose) 위라면 그 칸을 다음 단계로 바꿔 써요
+    if (replace || overlayKey) window.history.replaceState(state, "");
     else window.history.pushState(state, "");
     setStep(next);
   };
@@ -105,6 +107,7 @@ export function WriteFlow() {
     track("letter_start"); // 초안이 열린 때 한 번 (복구로 초안이 바뀌어도 다시 세지 않아요)
   }, [hasDraft]);
   const [leaveOpen, setLeaveOpen] = useState(false); // 저장 전 글이 있을 때 나갈지 묻는 Dialog
+  const [leaving, setLeaving] = useState(false); // 「나갈게요」를 눌러 나가는 중
   const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
   const [sentFocus, setSentFocus] = useState<number | null | undefined>(undefined); // B7 에서 다가가 있는 요정. undefined = 처음(내 요정)
   const [edited, setEdited] = useState<string | null>(null); // 손대기 전에는 서버 본문(이어 쓰기)
@@ -149,6 +152,10 @@ export function WriteFlow() {
   const [failedClosed, setFailedClosed] = useState(false); // 어느 단계의 409 MAILBOX_CLOSED
   const closedNow = failedClosed || (untilOpen === 0 && letter?.status !== "SEALED");
   const endClosed = () => setFailedClosed(true);
+  // 본문이 저장 전이거나 저장에 실패했어요
+  const unsaved = letter?.status === "DRAFT" && (autosave.status === "error" || content !== (letter.content ?? ""));
+  // 첫 단계에서 휴대폰 뒤로 가기를 눌러도 「←」처럼 먼저 물어요 (다른 단계에서는 이전 단계로만 가서 안 막아요)
+  useBackToClose(unsaved && step === "object" && !closedNow && !leaveOpen && !leaving, () => setLeaveOpen(true));
   useEffect(() => {
     if (!closedNow) return;
     show("받는 시간이 끝났어요");
@@ -539,9 +546,8 @@ export function WriteFlow() {
     );
   }
 
-  // 본문이 저장 전이거나 저장에 실패했으면 나가기 전에 물어요(나가도 마지막으로 한 번 더 보내 봐요)
+  // 저장 안 된 글이 있으면 나가기 전에 물어요(나가도 마지막으로 한 번 더 보내 봐요)
   const leave = () => {
-    const unsaved = autosave.status === "error" || content !== (letter.content ?? "");
     if (unsaved) setLeaveOpen(true);
     else back();
   };
@@ -549,7 +555,7 @@ export function WriteFlow() {
     <Dialog open={leaveOpen} onClose={() => setLeaveOpen(false)} title="작성 중인 글이 저장되지 않았어요" description="나갈까요?">
       <SheetActions>
         <Button variant="neutral" onClick={() => setLeaveOpen(false)}>계속 쓸게요</Button>
-        <Button onClick={() => { setLeaveOpen(false); afterOverlayClose(back); }}>나갈게요</Button>
+        <Button onClick={() => { setLeaving(true); setLeaveOpen(false); afterOverlayClose(back); }}>나갈게요</Button>
       </SheetActions>
     </Dialog>
   );
