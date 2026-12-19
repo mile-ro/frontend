@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
-import { CHRISTMAS_BGM_SRC } from "@/seasons/christmas/bgm";
+import { CHRISTMAS_BGM } from "@/seasons/christmas/bgm";
 import { useBgm } from "@/shared/lib/bgm";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
@@ -107,7 +107,7 @@ export function MyMapPage() {
     return () => clearTimeout(timer);
   }, [hasIsland]);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에). 로딩 · 되찾기 · /map/open 으로 가는 중에는 틀지 않아요
-  const bgm = useBgm(CHRISTMAS_BGM_SRC, shown);
+  const bgm = useBgm(CHRISTMAS_BGM, shown);
   const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
 
   const lostOriginal = useRef(false);
