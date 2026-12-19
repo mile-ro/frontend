@@ -454,10 +454,11 @@ export function WriteFlow() {
     // 내 편지는 아직 가는 중이지만 B7 에서는 섬에 세워 둬요(mineIndex)
     const pins = map.data.pins;
     const mineAt = pins.findLastIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
+    const sentPin = sentFocus === undefined ? (sentArrived && mineAt >= 0 ? mineAt : null) : sentFocus;
     return (
       <SentStep
         mapName={map.data.name}
-        map={<MapScene data={map.data} focusPin={sentFocus === undefined ? (sentArrived && mineAt >= 0 ? mineAt : null) : sentFocus} onFocusChange={setSentFocus} mineIndex={mineAt >= 0 ? mineAt : null} mineFaceUrl={faceUrl} />}
+        map={<MapScene data={map.data} focusPin={sentPin} onFocusChange={setSentFocus} mineIndex={mineAt >= 0 ? mineAt : null} focusFace={sentPin === mineAt ? displayedFace : null} />} // 주소(5분)가 만료돼도 보이게 이미 불러온 얼굴을 넘겨요
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
         onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
         onOneOnOne={() => setOneOnOneOpen(true)}

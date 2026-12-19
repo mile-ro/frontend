@@ -6,28 +6,39 @@
   display: flex; align-items: center; gap: 6px; width: min(375px, 100vw); padding: 0 8px;
   max-height: calc(100dvh - 400px); animation: pop 240ms ease-out;
 }
-/* 긴 편지(1000자 + 사진)는 편지지 안에서 스크롤. 기울인 모서리 · 그림자가 잘리지 않게 여백을 둬요 */
-.scroll { flex: 1; min-width: 0; max-height: calc(100dvh - 400px); overflow-y: auto; margin: -12px 0; padding: 12px 0; overscroll-behavior: contain; }
+/* 긴 편지(1000자 + 사진)는 편지지 안에서 스크롤(스크롤바는 숨겨요). 기울인 모서리 · 그림자가 잘리지 않게 여백을 둬요 */
+.scroll { flex: 1; min-width: 0; max-height: calc(100dvh - 400px); overflow-y: auto; margin: -12px 0; padding: 12px 0; overscroll-behavior: contain; scrollbar-width: none; }
+.scroll::-webkit-scrollbar { display: none; }
 .arrow {
   flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%;
   background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
 }
 
-/* 가운데 편지 (#134, 처음 읽기 · 다시 보기): 편지는 화면 가운데, 위쪽 빈 곳에 요정 얼굴(MapScene focusFrame). 「‹ ›」는 편지와 떨어진 화면(앱 폭) 양끝 */
+/*
+ * 가운데 편지 (#134, 처음 읽기 · 다시 보기 · #167): 화면 전체가 세로 스크롤 판이에요(스크롤바 없음).
+ * 편지지는 화면 가운데쯤에서 시작해 아래로 이어지고, 올리면 편지지 전체가 올라가요. 위쪽 빈 곳에 요정 얼굴(MapScene focusFrame), 올리면 가려져도 괜찮아요.
+ * 편지지 폭은 화면 폭 - 양옆 44(넓은 화면은 편지 쓰기와 같은 335). 「‹ ›」(32)는 편지지 양옆, 편지지와 화면(앱 폭) 끝 사이 가운데에 떠 있어요
+ */
 .popup[data-center] {
-  top: calc(50% + 36px); bottom: auto; transform: translate(-50%, -50%); width: min(420px, 100vw); padding: 0 54px; max-height: calc(100dvh - 300px);
-  animation: pop-center 260ms ease-out;
+  top: 0; right: 0; bottom: 0; left: 0; transform: none; display: block; width: auto; max-height: none;
+  padding: calc(50dvh - 70px) 44px calc(env(safe-area-inset-bottom) + 32px);
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: none;
 }
-.popup[data-center] .scroll { max-height: calc(100dvh - 300px); }
+.popup[data-center]::-webkit-scrollbar { display: none; }
+.popup[data-center] .scroll { width: min(335px, 100%); max-height: none; margin: 0 auto; padding: 0; overflow: visible; animation: pop-center 260ms ease-out; }
+.popup[data-center] .scroll > * { width: 100%; }
+/* 다시 보기: 위 지역 이름 줄(ElfFocus)은 판이 덮지 않아요 */
+.popup[data-center][data-below-top] { top: calc(env(safe-area-inset-top) + 96px); padding-top: calc(50dvh - 166px - env(safe-area-inset-top)); }
 .side {
-  position: fixed; top: calc(50% + 18px); z-index: 42; display: grid; place-items: center; width: 36px; height: 36px; padding: 0;
+  --w: min(100vw, var(--app-max-width)); --gap: calc((var(--w) - min(335px, var(--w) - 88px)) / 2); /* 편지지 옆 빈 폭 */
+  position: fixed; top: calc(50dvh + 84px); z-index: 42; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
   border-radius: 50%; background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
 }
-.side[data-side="prev"] { left: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
-.side[data-side="next"] { right: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
+.side[data-side="prev"] { left: calc((100vw - var(--w)) / 2 + var(--gap) / 2 - 16px); }
+.side[data-side="next"] { right: calc((100vw - var(--w)) / 2 + var(--gap) / 2 - 16px); }
 .side[data-next] { background: var(--gold); border-color: var(--gold); color: var(--night-ground); box-shadow: var(--gold-glow); }
 .side:disabled { opacity: 0.4; }
-@keyframes pop-center { from { opacity: 0; transform: translate(-50%, calc(-50% + 12px)); } }
+@keyframes pop-center { from { opacity: 0; transform: translateY(12px); } }
 /* 처음 읽기 위 줄: 왼쪽 그만 읽기 · 오른쪽 「3/10」(지역 이름표와 같은 밤 유리 알약) */
 .bar {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 14px); z-index: 42; transform: translateX(-50%);

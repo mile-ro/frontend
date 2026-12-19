@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
@@ -13,11 +12,9 @@ import { FlatIsland } from "./FlatIsland";
 import { ENVELOPE_SCALE, buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
 import { buildMilo, disposeMilo } from "@/seasons/christmas/milo-3d";
 import { outfitOf } from "@/seasons/christmas/objects";
-import type { OpenedLetter } from "@/entities/letter/model";
-import { queryKeys } from "@/shared/query/keys";
-import { loadFaceTexture } from "@/seasons/christmas/face-texture";
+import { loadFaceTexture, type FaceTexture } from "@/seasons/christmas/face-texture";
 import { useBackToClose } from "@/shared/lib/back-to-close";
-import { PixelIcon } from "@/shared/ui";
+import { Icon, PixelIcon } from "@/shared/ui";
 import styles from "./MapScene.module.css";
 
 const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
@@ -36,11 +33,13 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  * - mineIndex: 친구 화면에서 「내 요정」(B7). 이름표에 「· 나」
  * - unreadMark: 안 읽은 편지 요정 머리 위 봉투(개봉 뒤 주인)
  * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요
+ * - recenter: 섬을 돌리거나 확대해 처음 시점에서 벗어나면 「섬 전체 보기」 버튼이 떠요. 누르면 처음 가운데 시점으로 돌아가요(#166).
+ *   요정에게 다가가 있거나 장식 화면일 때는 숨겨요. /map · /c/[mapId] 가 켜요
  */
-export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,mineFaceUrl,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,onReady,focusFrame}:{
-  data:MileMap;tools?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
+export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,onFocusChange,mineIndex=null,focusFace=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,onReady,focusFrame}:{
+  data:MileMap;tools?:boolean;recenter?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
   decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;
-  mineFaceUrl?:string|null;
+  focusFace?:string|FaceTexture|null; // 다가간 요정에게 입힐 얼굴(사진 주소 또는 이미 불러온 그림). 없으면 기본 얼굴
   envelope?:"sealed"|"open"|null; // 포커스 중 화면 아래 3D 봉투(편지 쓰기 「전달할까요?」와 같은 봉투 · 크기). open 이면 금빛이 숨 쉬어요
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
@@ -51,10 +50,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
-  const focusedLetterId=focusPin===null?null:data.pins[focusPin]?.letterId;
-  const openedLetter=useQuery<OpenedLetter>({queryKey:queryKeys.openedLetter(focusedLetterId??-1),enabled:false}); // 편지 읽기 화면에서 이미 받은 주소만 써요
-  const faceUrl=focusPin===null?null:focusPin===mineIndex?mineFaceUrl:openedLetter.data?.characterFaceUrl;
-  const showFace=useRef<(pin:number,url:string)=>()=>void>(()=>()=>{});
+  const showFace=useRef<(pin:number,face:string|FaceTexture)=>()=>void>(()=>()=>{});
   const frameRef=useRef(focusFrame);
   useEffect(()=>{frameRef.current=focusFrame;});
   const focusChange=useRef(onFocusChange);
@@ -74,6 +70,8 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   const gallery=useRef<HTMLDivElement>(null);
   const labels=useRef<HTMLDivElement>(null);
   const focusCamera=useRef<(pin:number|null)=>void>(()=>{});
+  const goHomeView=useRef<()=>void>(()=>{});
+  const [away,setAway]=useState(false); // 처음 시점에서 벗어났는지(「섬 전체 보기」 버튼)
   // 봉투 모드는 그리는 루프가 매 프레임 읽어요(장면을 다시 만들 때 효과 순서로 놓치지 않게)
   const envelopeMode=useRef(envelope);
   useEffect(()=>{envelopeMode.current=envelope;});
@@ -103,12 +101,12 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     const scene=new THREE.Scene();
     const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
     let clearFace=()=>{};
-    showFace.current=(pin,url)=>{
+    showFace.current=(pin,face)=>{
       const elf=elves.find(e=>e.pinIndex===pin);
       if(!elf)return ()=>{};
       let active=true;
       let restore=()=>{};
-      void loadFaceTexture(url).then(({canvas,skin})=>{
+      void Promise.resolve(typeof face==="string"?loadFaceTexture(face):face).then(({canvas,skin})=>{
         if(!active)return;
         const map=new THREE.CanvasTexture(canvas);
         map.colorSpace=THREE.SRGBColorSpace;
@@ -151,6 +149,11 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     }
     const goHome=()=>setView(HOME_TARGET,1,HOME_DIR);
     goHome();
+    goHomeView.current=()=>flyTo(HOME_TARGET,1,HOME_DIR);
+    let wasAway=false;
+    /** 처음 시점(가운데 · 확대 1 · 같은 방향)에서 눈에 띄게 벗어났는지 */
+    const awayFromHome=()=>Math.abs(Math.log(zoomNow()))>.08 || controls.target.distanceTo(HOME_TARGET)>.15
+      || camera.position.clone().sub(controls.target).normalize().dot(HOME_DIR.clone().normalize())<.995;
 
     // 카메라 이동(포커스 · 돌아가기): 바라보는 점 · 카메라 방향 · 확대를 같이 부드럽게. 사용자가 끌면 바로 멈춰요
     // 바라보는 점 · 방향 · 거리를 같이 옮겨요(거리는 로그로 섞어서 확대가 고르게 느껴져요)
@@ -380,6 +383,8 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       renderer.clear();
       renderer.render(scene,camera);
       if(!drawn){drawn=true;ready.current?.();}
+      const nowAway=awayFromHome();
+      if(nowAway!==wasAway){wasAway=nowAway;setAway(nowAway);}
       // 시 · 도 이름표: 다가가 있거나 장식을 놓을 땐 숨겨요. 겹치면 아래쪽(앞) 이름표가 위에
       const shownTags=regionTagsAt.update(camera,cw,ch,dt,!previewing && focused===null && zoomNow()<NAME_ZOOM,calm,tagWidth);
       for(const t of shownTags){
@@ -436,8 +441,8 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   },[sceneKey,glAttempt,tools]);
   useEffect(()=>{
-    if(focusPin!==null && faceUrl)return showFace.current(focusPin,faceUrl);
-  },[sceneKey,glAttempt,tools,focusPin,faceUrl]);
+    if(focusPin!==null && focusFace)return showFace.current(focusPin,focusFace);
+  },[sceneKey,glAttempt,tools,focusPin,focusFace]);
   useEffect(()=>{if(shake)shakeEnvelope.current();},[shake]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
   // focusFrame 배율이 바뀌어도(지도에서 편지 다시 보기 시작 · 끝) 같은 요정에게 그 배율로 다시 다가가요
@@ -461,6 +466,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     </ul>
     {glFailed && focusPin===null && !inventoryOpen && <button type="button" className={styles.glRetry} onClick={()=>{setGlFailed(false);setGlAttempt(n=>n+1);}}>3D 로 다시 보기</button>}
     <div ref={labels} hidden={inventoryOpen} className={styles.nameTags} aria-hidden />
+    {recenter && away && !glFailed && focusPin===null && !inventoryOpen && <button type="button" className={styles.recenter} onClick={()=>goHomeView.current()}><Icon name="recenter" size={18}/>섬 전체 보기</button>}
     {inventoryOpen && <div className={styles.buildHud}>
       <div className={styles.regionPill}><PixelIcon name="milestone" size={16}/>마일스톤 장식</div>
       <button className={styles.round} aria-label="장식 닫기" onClick={closeInventory}><PixelIcon name="close" size={16}/></button>

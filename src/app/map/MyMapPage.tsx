@@ -16,7 +16,8 @@ import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
-import { LETTER_FOCUS_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
+import { useOpenedFace } from "@/features/christmas-open/api/use-open-letter";
+import { LETTER_REVIEW_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
@@ -85,6 +86,7 @@ export function MyMapPage() {
   const open = useOpenWithToken();
   const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
+  const focusFace = useOpenedFace(focusPin === null ? null : map.data?.pins[focusPin]?.letterId);
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
@@ -277,12 +279,14 @@ export function MyMapPage() {
         <MapScene
           data={map.data}
           tools
+          recenter
           focusPin={focusPin}
+          focusFace={focusFace}
           onFocusChange={setFocusPin}
           unreadMark={opened}
           decorating={decorating}
           onDecoratingChange={setDecorating}
-          focusFrame={rereadStart !== null ? LETTER_FOCUS_FRAME : undefined}
+          focusFrame={rereadStart !== null ? LETTER_REVIEW_FRAME : undefined}
           envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
           shake={shake}
           onFlatChange={setFlat}

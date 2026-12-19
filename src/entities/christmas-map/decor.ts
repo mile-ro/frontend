@@ -185,7 +185,9 @@ export function setAlpha(root: T.Object3D, a: number) {
       if (one.userData.base === undefined) one.userData.base = { opacity: one.opacity, transparent: one.transparent, depthWrite: one.depthWrite };
       const base = one.userData.base as { opacity: number; transparent: boolean; depthWrite: boolean };
       one.opacity = base.opacity * a;
-      one.transparent = base.transparent || a < 1;
+      const transparent = base.transparent || a < 1;
+      // 불투명으로 처음 그린 재질은 셰이더가 알파를 1로 고정해 둬서(OPAQUE), 투명 여부가 바뀌면 다시 만들어요
+      if (one.transparent !== transparent) { one.transparent = transparent; one.needsUpdate = true; }
       one.depthWrite = base.depthWrite && a >= 1;
     }
   });

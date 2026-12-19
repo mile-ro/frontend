@@ -24,6 +24,11 @@ export function useOpenLetter(letterId: number | null) {
   return useQuery({ ...openLetterQuery(letterId ?? -1), enabled: letterId !== null });
 }
 
+/** 이미 연 편지의 얼굴 주소. 서버에 새로 묻지 않아요(묻는 순간 「읽음」이 돼요). 안 열었거나 기본 얼굴이면 null */
+export function useOpenedFace(letterId: number | null | undefined) {
+  return useQuery({ ...openLetterQuery(letterId ?? -1), enabled: false }).data?.characterFaceUrl ?? null;
+}
+
 /**
  * 열기 실패 나누기 (API 명세 open 오류)
  * - session: 401 NO_SESSION. 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
