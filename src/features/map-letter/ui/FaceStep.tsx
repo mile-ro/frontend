@@ -14,13 +14,14 @@ const ROOM = 1.5; // 칸에는 타원 가로보다 1.5배 넓게 보여서 주�
  * 금색 타원은 마일로 얼굴 자리와 같은 비율(가로로 조금 긴 타원)이에요.
  * 사진 칸을 끌어 옮기고, 두 손가락이나 아래 막대로 크기를 바꿔요. 화면만 그려요(자르기 · 무대는 app 에서 조합)
  */
-export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toast }: {
+export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, saving, toast }: {
   face: FacePhoto;
   version: number; // face.canvas 를 다시 그릴 때마다 올라가요
   onCrop: (crop: FaceCrop) => void;
   onRepick: (file: File) => void;
   onDone: () => void;
   onBack: () => void; // 취소: 얼굴을 넣기 전으로
+  saving: boolean;
   toast: ReactNode;
 }) {
   const view = useRef<HTMLCanvasElement>(null);
@@ -89,14 +90,16 @@ export function FaceStep({ face, version, onCrop, onRepick, onDone, onBack, toas
             type="range"
             min={0}
             max={88}
+            disabled={saving}
             value={zoom}
             aria-label="얼굴 크기"
             onChange={(e) => onCrop(clampCrop(photo, { ...crop, r: most * (1 - Number(e.target.value) / 100) }))}
           />
-          <Button onClick={onDone}>이 얼굴로 할게요</Button>
+          <Button onClick={onDone} disabled={saving} aria-busy={saving || undefined}>이 얼굴로 할게요</Button>
           <label className={styles.repick}>
             <input
               type="file"
+              disabled={saving}
               accept={STICKER_ACCEPT}
               onChange={(e) => {
                 const file = e.currentTarget.files?.[0];

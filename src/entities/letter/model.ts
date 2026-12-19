@@ -29,6 +29,7 @@ export const letterSchema = z.object({
   envelopeDesign: z.string().nullable(),
   envelopeDecoration: z.unknown().nullable(),
   envelopeImageUrl: z.string().nullable(),
+  characterFaceUrl: z.string().nullish(),
   content: z.string().nullable(),
   photo: z.object({ url: z.string().nullable(), layout: photoLayoutSchema.nullable() }).nullable(), // url 은 S3 주소를 못 만들면 null
   departureSigunguCode: z.string().nullable(),
@@ -46,6 +47,7 @@ export const openedLetterSchema = z.object({
   recipientName: z.string(), // 마일섬 주인 이름
   envelopeDesign: z.string().nullable(),
   envelopeImageUrl: z.string().nullable(),
+  characterFaceUrl: z.string().nullish(),
   content: z.string().nullable(),
   // 사진 키가 잘못 저장돼 있으면 서버가 url 을 null 로 줘요 (backend PhotoReadUrls.urlOrNull)
   photo: z.object({ url: z.string().nullable(), layout: photoLayoutSchema.nullable() }).nullable(),

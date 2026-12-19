@@ -12,6 +12,7 @@ import type { Letter, PhotoLayout } from "@/entities/letter/model";
 import { useMe } from "@/entities/user/api";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useAutosaveLetter } from "@/features/map-letter/api/use-autosave-letter";
+import { useCharacterFace } from "@/features/map-letter/api/use-character-face";
 import { createLetterRecovery } from "@/features/map-letter/api/letter-recovery";
 import { letterDraftErrorMessage, useLetterDraft, useRefreshDraftImages, useRerollNickname } from "@/features/map-letter/api/use-letter-draft";
 import { letterPhotoErrorMessage, useLetterPhoto } from "@/features/map-letter/api/use-letter-photo";
@@ -21,7 +22,7 @@ import { useSaveObject } from "@/features/map-letter/api/use-save-object";
 import { sealErrorMessage, useSealLetter } from "@/features/map-letter/api/use-seal-letter";
 import { useSaveSticker } from "@/features/map-letter/api/use-save-sticker";
 import { NoSubjectError, preparePhoto, stickerFromCutout, stickerFromMask, StickerTimeoutError, within, type PreparedPhoto } from "@/features/map-letter/lib/make-sticker";
-import { drawFace, loadFacePhoto, type FaceCrop, type FacePhoto } from "@/features/map-letter/lib/face-photo";
+import { drawFace, encodeFace, loadFacePhoto, type FaceCrop, type FacePhoto } from "@/features/map-letter/lib/face-photo";
 import { ImageReadError } from "@/features/map-letter/lib/resize-image";
 import { createSegmenter, SegmenterLoadError } from "@/features/map-letter/lib/sam-segmenter";
 import { FaceStep } from "@/features/map-letter/ui/FaceStep";
@@ -34,6 +35,7 @@ import { ObjectPickStep } from "@/features/map-letter/ui/ObjectPickStep";
 import { SealStep } from "@/features/map-letter/ui/SealStep";
 import { OneOnOneDialog, SentStep } from "@/features/map-letter/ui/SentStep";
 import { StickerStep, type StickerState } from "@/features/map-letter/ui/StickerStep";
+import { loadFaceTexture, type FaceTexture } from "@/seasons/christmas/face-texture";
 import { DEFAULT_OBJECT, MILO_OUTFITS, PHOTO_DESIGN, findObject, letterPaper, type EnvelopeChoice } from "@/seasons/christmas/objects";
 import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { isApiError } from "@/shared/api/http";
@@ -184,7 +186,7 @@ export function WriteFlow() {
       return;
     }
     const before = qc.getQueryData<Letter>(queryKeys.letterDraft(mapId));
-    const lost = [before?.photo && "사진", before?.envelopeDesign === PHOTO_DESIGN && "사진 스티커"].filter(Boolean);
+    const lost = [before?.photo && "사진", before?.envelopeDesign === PHOTO_DESIGN && "사진 스티커", before?.characterFaceUrl && "얼굴 사진"].filter(Boolean);
     const wanted = snap.current.senderNickname; // 새 초안에 옮겨 담는 이름. 서버가 못 받으면 새 이름이라 알려요
     recoverRef.current ??= createLetterRecovery(qc, mapId, () => snap.current);
     recoverRef.current().then(
@@ -273,22 +275,57 @@ export function WriteFlow() {
       });
     }).catch(stickerFailed(run));
   };
-  // 「내 사진으로 만들기」 = 마일로 얼굴에 내 사진 (#110, 시험). 사진은 이 브라우저 메모리에만 있고 서버에 올리지 않아요.
-  // 그래서 새로고침하면 사라지고, 친구 지도 · 편지에는 아직 원래 마일로로 보여요(저장하려면 API 가 필요해요)
+  const saveFace = useCharacterFace(mapId);
+  const [savingFace, setSavingFace] = useState(false);
+  const faceBusy = useRef(false);
   const [face, setFace] = useState<FacePhoto | null>(null);
   const [faceVersion, setFaceVersion] = useState(0);
-  const faceBefore = useRef<FacePhoto | null>(null); // 얼굴 맞추기를 취소하면 돌아갈 얼굴
+  const faceRun = useRef(0);
+  const faceUrl = letter?.characterFaceUrl;
+  const [savedFace, setSavedFace] = useState<{ url: string; texture: FaceTexture } | null>(null);
+  const faceRefresh = useRef<string | null>(null);
+  useEffect(() => {
+    if (!faceUrl) return;
+    let current = true;
+    void loadFaceTexture(faceUrl).then(
+      (texture) => { if (current) setSavedFace({ url: faceUrl, texture }); },
+      () => {
+        const path = faceUrl.split("?")[0];
+        if (current && /^https?:/.test(faceUrl) && faceRefresh.current !== path) {
+          faceRefresh.current = path;
+          void refreshDraftImages();
+        }
+      },
+    );
+    return () => { current = false; };
+  }, [faceUrl, refreshDraftImages]);
   const startFace = (file: File) => {
+    const run = ++faceRun.current;
     loadFacePhoto(file).then((f) => {
-      if (!alive.current) return;
-      if (step !== "face") faceBefore.current = face;
+      if (!alive.current || run !== faceRun.current) return;
       setFace(f);
       setFaceVersion((v) => v + 1);
       go("face", step === "face");
-    }, () => show("이 사진은 열 수 없어요. 다른 사진을 골라 주세요"));
+    }, () => { if (run === faceRun.current) show("이 사진은 열 수 없어요. 다른 사진을 골라 주세요"); });
+  };
+  const changeFace = async (letterId: number, next: FacePhoto | null) => {
+    if (faceBusy.current) return;
+    faceBusy.current = true;
+    faceRun.current++;
+    setSavingFace(true);
+    try {
+      const png = next ? await encodeFace(next) : null;
+      await saveFace.mutateAsync({ letterId, face: png });
+      if (next && window.history.state?.writeStep === "face") stepBack();
+    } catch (e) {
+      fail(e, "얼굴을 저장하지 못했어요. 다시 눌러 주세요", undefined, letterId);
+    } finally {
+      faceBusy.current = false;
+      setSavingFace(false);
+    }
   };
   const cropFace = (crop: FaceCrop) => {
-    if (!face) return;
+    if (!face || faceBusy.current) return;
     const next = { ...face, crop };
     drawFace(next);
     setFace(next);
@@ -363,6 +400,7 @@ export function WriteFlow() {
     const onPop = (e: PopStateEvent) => {
       if (window.location.pathname !== path) return;
       const next: Step = e.state?.writeStep ?? "object";
+      faceRun.current++;
       if (sealedRef.current && next !== "sent") { // 봉인 뒤 뒤로 = 쓰던 단계들을 건너뛰고 마일맵으로 (이 화면의 칸 + 1)
         window.history.go(-((e.state?.writeDepth ?? 0) + 1));
         return;
@@ -403,8 +441,9 @@ export function WriteFlow() {
 
   // B2 ~ B6: 3D 무대 하나 위에 단계 화면. 무대는 매번 같은 자리(맨 바깥)에 있어서 단계가 바뀌어도 새로 만들지 않아요
   const milo = MILO_OUTFITS.find((o) => o.code === pickChoice) ?? MILO_OUTFITS[0];
+  const displayedFace = step === "face" ? face : savedFace && savedFace.url === faceUrl ? savedFace.texture : null;
   const onStage = (screen: ReactNode) => (
-    <MiloStage outfit={milo.outfit} face={face} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
+    <MiloStage outfit={milo.outfit} face={displayedFace} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
@@ -415,10 +454,11 @@ export function WriteFlow() {
     // 내 편지는 아직 가는 중이지만 B7 에서는 섬에 세워 둬요(mineIndex)
     const pins = map.data.pins;
     const mineAt = pins.findLastIndex((p) => p.senderNickname === letter.senderNickname && p.departureSigunguCode === letter.departureSigunguCode);
+    const sentPin = sentFocus === undefined ? (sentArrived && mineAt >= 0 ? mineAt : null) : sentFocus;
     return (
       <SentStep
         mapName={map.data.name}
-        map={<MapScene data={map.data} focusPin={sentFocus === undefined ? (sentArrived && mineAt >= 0 ? mineAt : null) : sentFocus} onFocusChange={setSentFocus} mineIndex={mineAt >= 0 ? mineAt : null} />}
+        map={<MapScene data={map.data} focusPin={sentPin} onFocusChange={setSentFocus} mineIndex={mineAt >= 0 ? mineAt : null} focusFace={sentPin === mineAt ? displayedFace : null} />} // 주소(5분)가 만료돼도 보이게 이미 불러온 얼굴을 넘겨요
         onClose={() => router.replace(`/c/${encodeURIComponent(mapId)}`)}
         onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
         onOneOnOne={() => setOneOnOneOpen(true)}
@@ -465,6 +505,7 @@ export function WriteFlow() {
         nickname={letter.senderNickname}
         onBack={() => { if (!seal.isPending) stepBack(); }}
         onSeal={() => new Promise<void>((resolve, reject) => {
+          if (faceBusy.current) return reject(new Error("얼굴 사진을 저장하는 중"));
           if (sealing.current) return reject(new Error("이미 보내는 중"));
           sealing.current = true;
           setFlying(true); // 봉인이 끝나도 봉투가 마일로에게 닿을 때까지 이 화면에 머물러요
@@ -487,7 +528,7 @@ export function WriteFlow() {
           setFlying(false);
           go("sent", true); // C04. replace 라서 뒤로 가도 전달 · 위치 단계로 돌아오지 않아요
         }, SENT_PAUSE_MS)}
-        sealing={seal.isPending || flying}
+        sealing={seal.isPending || flying || savingFace}
         toast={toast}
       />,
     );
@@ -500,8 +541,9 @@ export function WriteFlow() {
         version={faceVersion}
         onCrop={cropFace}
         onRepick={startFace}
-        onDone={() => { faceBefore.current = null; stepBack(); }}
-        onBack={() => { setFace(faceBefore.current); setFaceVersion((v) => v + 1); faceBefore.current = null; stepBack(); }}
+        onDone={() => { void changeFace(letter.letterId, face); }}
+        onBack={() => { if (!faceBusy.current) stepBack(); }}
+        saving={savingFace}
         toast={toast}
       />,
     );
@@ -669,11 +711,12 @@ export function WriteFlow() {
       <ObjectPickStep
         selected={pickChoice}
         onSelect={setPicked}
-        hasFace={Boolean(face)}
-        onRemoveFace={() => { setFace(null); setFaceVersion((v) => v + 1); }}
+        hasFace={Boolean(faceUrl)}
+        onRemoveFace={() => { void changeFace(letter.letterId, null); }}
         onBack={leave}
         onDone={() => {
-          if (saveObject.isPending) return;
+          if (saveObject.isPending || faceBusy.current) return;
+          faceRun.current++;
           const save = (letterId: number, retry: boolean) => saveObject.mutate(
             { letterId, code: pickChoice },
             {
@@ -683,7 +726,7 @@ export function WriteFlow() {
           );
           save(letter.letterId, true);
         }}
-        saving={saveObject.isPending}
+        saving={saveObject.isPending || savingFace}
         toast={toast}
       />
       {leaveDialog}

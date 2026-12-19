@@ -10,6 +10,9 @@ import { ELF_HEIGHT, createIsland } from "@/entities/christmas-map/island";
 import { createRegionTags, type RegionTag } from "@/entities/christmas-map/region-tags";
 import { FlatIsland } from "./FlatIsland";
 import { ENVELOPE_SCALE, buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
+import { buildMilo, disposeMilo } from "@/seasons/christmas/milo-3d";
+import { outfitOf } from "@/seasons/christmas/objects";
+import { loadFaceTexture, type FaceTexture } from "@/seasons/christmas/face-texture";
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { Icon, PixelIcon } from "@/shared/ui";
 import styles from "./MapScene.module.css";
@@ -33,9 +36,10 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  * - recenter: 섬을 돌리거나 확대해 처음 시점에서 벗어나면 「섬 전체 보기」 버튼이 떠요. 누르면 처음 가운데 시점으로 돌아가요(#166).
  *   요정에게 다가가 있거나 장식 화면일 때는 숨겨요. /map · /c/[mapId] 가 켜요
  */
-export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,onReady,focusFrame}:{
+export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,onFocusChange,mineIndex=null,focusFace=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,onReady,focusFrame}:{
   data:MileMap;tools?:boolean;recenter?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
   decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;
+  focusFace?:string|FaceTexture|null; // 다가간 요정에게 입힐 얼굴(사진 주소 또는 이미 불러온 그림). 없으면 기본 얼굴
   envelope?:"sealed"|"open"|null; // 포커스 중 화면 아래 3D 봉투(편지 쓰기 「전달할까요?」와 같은 봉투 · 크기). open 이면 금빛이 숨 쉬어요
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
@@ -46,6 +50,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
   const data=useMemo(()=>({...mapData,pins:mapData.pins.map(pin=>({...pin,departureSigunguCode:pin.departureSigunguCode??mapData.ownerSigunguCode}))}),[mapData]);
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
+  const showFace=useRef<(pin:number,face:string|FaceTexture)=>()=>void>(()=>()=>{});
   const frameRef=useRef(focusFrame);
   useEffect(()=>{frameRef.current=focusFrame;});
   const focusChange=useRef(onFocusChange);
@@ -95,6 +100,33 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
     renderer.shadowMap.type=THREE.PCFShadowMap;
     const scene=new THREE.Scene();
     const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
+    let clearFace=()=>{};
+    showFace.current=(pin,face)=>{
+      const elf=elves.find(e=>e.pinIndex===pin);
+      if(!elf)return ()=>{};
+      let active=true;
+      let restore=()=>{};
+      void Promise.resolve(typeof face==="string"?loadFaceTexture(face):face).then(({canvas,skin})=>{
+        if(!active)return;
+        const map=new THREE.CanvasTexture(canvas);
+        map.colorSpace=THREE.SRGBColorSpace;
+        const model=buildMilo(outfitOf(data.pins[pin].envelopeDesign),{map,skin});
+        model.traverse(o=>{o.userData.elf=pin;});
+        const original=[...elf.body.children];
+        elf.body.remove(...original).add(model);
+        restore=()=>{
+          elf.body.remove(model).add(...original);
+          disposeMilo(model);
+          map.dispose();
+        };
+      },()=>{});
+      clearFace=()=>{
+        active=false;
+        restore();
+        restore=()=>{};
+      };
+      return clearFace;
+    };
     const regionTagsAt=createRegionTags(elves,mineIndex);
 
     // 빛: 편지 쓰기 무대와 같은 달빛 + 하늘/땅 반사 + 앞쪽 따뜻한 보조광
@@ -400,7 +432,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         occupied.push({x,y});
       }
     });
-    return ()=>{canvas.removeEventListener("webglcontextlost",glLost);
+    return ()=>{clearFace();showFace.current=()=>()=>{};canvas.removeEventListener("webglcontextlost",glLost);
       container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",moveP);canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("pointercancel",cancel);observer.disconnect();visibility.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
@@ -408,6 +440,9 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
     });envScene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(o.material as THREE.Material).dispose();}});moon.shadow.dispose();renderer.dispose();};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   },[sceneKey,glAttempt,tools]);
+  useEffect(()=>{
+    if(focusPin!==null && focusFace)return showFace.current(focusPin,focusFace);
+  },[sceneKey,glAttempt,tools,focusPin,focusFace]);
   useEffect(()=>{if(shake)shakeEnvelope.current();},[shake]);
   // 장면을 만드는 효과보다 뒤에 둬야, 장면이 새로 만들어진 같은 렌더에서도 새 카메라 함수로 포커스한다
   // focusFrame 배율이 바뀌어도(지도에서 편지 다시 보기 시작 · 끝) 같은 요정에게 그 배율로 다시 다가가요

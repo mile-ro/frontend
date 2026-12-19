@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_PHOTO_LAYOUT } from "@/entities/letter/lib/photo-layout";
 import { photoUploadUrlSchema, type Letter } from "@/entities/letter/model";
 import { endpoints } from "@/shared/api/endpoints";
-import { api, isApiError, uploadToPresignedUrl } from "@/shared/api/http";
+import { api, ApiError, isApiError, uploadToPresignedUrl } from "@/shared/api/http";
 import { queryKeys } from "@/shared/query/keys";
 import { ImageReadError, resizeImage } from "../lib/resize-image";
 import { retryOnce } from "../lib/retry-once";
@@ -12,8 +12,8 @@ import { retryOnce } from "../lib/retry-once";
 /**
  * C02 편지 사진 (1장, 선택). 서버 순서 3단계:
  *   ① POST …/photo/upload-url → 60초짜리 S3 주소   ② 그 주소로 파일을 직접 PUT   ③ PATCH /api/letters/{id} { photoKey, photoLayout } 로 편지에 붙이기
- * 주소가 60초만 유효해서, 사진을 줄인 다음에 주소를 받아요.
- * 붙인 뒤에는 방금 고른 사진(브라우저 안 주소)을 바로 보여 줘요. 다시 들어오면 서버가 준 주소로 보여요.
+ * 본문 사진은 브라우저에서 긴 변 800px 이하의 JPEG로 만든 뒤 그 파일만 올려요.
+ * 붙인 직후에는 올린 JPEG의 브라우저 안 주소를 쓰고, 다시 들어오면 서버 주소를 써요.
  */
 export function useLetterPhoto(milemapId: string) {
   const qc = useQueryClient();
@@ -26,19 +26,22 @@ export function useLetterPhoto(milemapId: string) {
 
   const attach = useMutation({
     mutationFn: async ({ letterId, file }: { letterId: number; file: File }) => {
-      const blob = await resizeImage(file);
+      if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+        throw new ApiError(400, "UNSUPPORTED_CONTENT_TYPE", "지원하지 않는 사진 형식입니다.");
+      }
+      const photo = await resizeImage(file);
       // PUT 이 403 이면 주소가 만료됐을 수 있어서(60초) 새 주소를 받아 한 번만 다시 올려요
       const key = await retryOnce(async () => {
         const { uploadUrl, key } = await api.post(
           endpoints.letterPhotoUploadUrl(letterId),
-          { purpose: "LETTER_PHOTO", contentType: blob.type, contentLength: blob.size },
+          { purpose: "LETTER_PHOTO", contentType: photo.type, contentLength: photo.size },
           photoUploadUrlSchema,
         );
-        await uploadToPresignedUrl(uploadUrl, blob);
+        await uploadToPresignedUrl(uploadUrl, photo);
         return key;
       }, (e) => isApiError(e, "UPLOAD_FAILED") && e.status === 403);
       await api.patch(endpoints.letter(letterId), { photoKey: key, photoLayout: DEFAULT_PHOTO_LAYOUT });
-      return URL.createObjectURL(blob);
+      return URL.createObjectURL(photo);
     },
     onSuccess: (url) => setPhoto({ url, layout: DEFAULT_PHOTO_LAYOUT }),
   });

@@ -60,9 +60,9 @@ export function ObjectPickStep({ selected, onSelect, hasFace, onRemoveFace, onBa
               />
               {hasFace ? "다른 사진으로 바꾸기" : "내 사진으로 만들기"}
             </label>
-            {hasFace && <button type="button" className={styles.photo} onClick={onRemoveFace}>원래 얼굴</button>}
+            {hasFace && <button type="button" className={styles.photo} disabled={saving} onClick={onRemoveFace}>원래 얼굴</button>}
           </div>
-          <Button onClick={onDone} aria-busy={saving || undefined}>{`${milo.label} 요정에게 보내기`}</Button>
+          <Button onClick={onDone} disabled={saving} aria-busy={saving || undefined}>{`${milo.label} 요정에게 보내기`}</Button>
         </>
       }
     />

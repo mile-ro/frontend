@@ -16,6 +16,7 @@ import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
 import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
+import { useOpenedFace } from "@/features/christmas-open/api/use-open-letter";
 import { LETTER_REVIEW_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
@@ -85,6 +86,7 @@ export function MyMapPage() {
   const open = useOpenWithToken();
   const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
+  const focusFace = useOpenedFace(focusPin === null ? null : map.data?.pins[focusPin]?.letterId);
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
@@ -279,6 +281,7 @@ export function MyMapPage() {
           tools
           recenter
           focusPin={focusPin}
+          focusFace={focusFace}
           onFocusChange={setFocusPin}
           unreadMark={opened}
           decorating={decorating}

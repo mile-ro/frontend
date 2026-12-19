@@ -8,6 +8,7 @@ import { useMileMap } from "@/entities/christmas-map/api";
 import type { MileMap } from "@/entities/christmas-map/model";
 import { useMe } from "@/entities/user/api";
 import { MapScene } from "@/features/christmas-map/ui/MapScene";
+import { useOpenedFace } from "@/features/christmas-open/api/use-open-letter";
 import { ArrivedScreen } from "@/features/christmas-open/ui/ArrivedScreen";
 import { ClosingMilo } from "@/features/christmas-open/ui/ClosingMilo";
 import { LETTER_FOCUS_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
@@ -79,6 +80,7 @@ export function OpenPage() {
   }, [recovered, map.data, show, router]);
 
   const island = readMap ?? map.data;
+  const focusFace = useOpenedFace(focusPin === null ? null : island?.pins[focusPin]?.letterId);
   // 편지 팝업에서 넘기면 섬도 그 요정에게 다가가요
   const focusLetter = useCallback((letterId: number) => {
     const at = island?.pins.findIndex((p) => p.letterId === letterId) ?? -1;
@@ -155,7 +157,7 @@ export function OpenPage() {
       <ScreenLayout
         theme="map"
         fit
-        background={<MapScene data={island} focusPin={focusPin} focusFrame={reading ? LETTER_FOCUS_FRAME : undefined} />} // 요정은 편지를 넘겨서만 바뀌어요(눌러도 그대로)
+        background={<MapScene data={island} focusPin={focusPin} focusFace={focusFace} focusFrame={reading ? LETTER_FOCUS_FRAME : undefined} />} // 요정은 편지를 넘겨서만 바뀌어요(눌러도 그대로)
       >
         {reading && (
           <LetterPopup
