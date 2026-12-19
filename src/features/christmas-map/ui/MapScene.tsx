@@ -31,12 +31,13 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  * - unreadMark: 안 읽은 편지 요정 머리 위 봉투(개봉 뒤 주인)
  * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요
  */
-export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,focusFrame}:{
+export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,mineIndex=null,unreadMark=false,decorating=false,onDecoratingChange,envelope=null,shake=0,onFlatChange,onReady,focusFrame}:{
   data:MileMap;tools?:boolean;focusPin?:number|null;onFocusChange?:(pinIndex:number|null)=>void;mineIndex?:number|null;unreadMark?:boolean;
   decorating?:boolean;onDecoratingChange?:(open:boolean)=>void;
   envelope?:"sealed"|"open"|null; // 포커스 중 화면 아래 3D 봉투(편지 쓰기 「전달할까요?」와 같은 봉투 · 크기). open 이면 금빛이 숨 쉬어요
   shake?:number; // 바뀔 때마다 봉투가 부들부들 떨어요
   onFlatChange?:(flat:boolean)=>void; // 3D 를 못 그려 2D 섬으로 바뀌었는지 (ElfFocus 가 CSS 봉투를 그려요)
+  onReady?:()=>void; // 섬이 처음 화면에 그려졌을 때(3D 를 못 그리면 2D 섬으로 바뀔 때). 로딩 화면을 이때 걷어요
   focusFrame?:{lift:number;zoom:number}; // 다가간 요정을 화면 가운데보다 위로(lift: 화면 높이 비율) · 확대 배율. 12/25 편지 읽기는 가운데 편지 위에 요정 얼굴이 보여요(#134)
 }){
   // 3D 섬은 출발 지역이 있어야 그릴 수 있어요. 봉인된 편지는 항상 있지만 타입이 null 을 허용해서 주인 지역으로 대신해요(순서는 그대로)
@@ -72,7 +73,9 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
   const [glAttempt,setGlAttempt]=useState(0);
   const flatChange=useRef(onFlatChange);
   useEffect(()=>{flatChange.current=onFlatChange;});
-  useEffect(()=>{flatChange.current?.(glFailed);},[glFailed]);
+  const ready=useRef(onReady);
+  useEffect(()=>{ready.current=onReady;});
+  useEffect(()=>{flatChange.current?.(glFailed);if(glFailed)ready.current?.();},[glFailed]);
   useEffect(()=>{
     const canvas=canvasRef.current;
     if(!canvas)return;
@@ -304,7 +307,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
     let onScreen=true;
     const visibility=new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;});
     visibility.observe(canvas);
-    let lastTime=0;
+    let lastTime=0,drawn=false;
     renderer.setAnimationLoop(time=>{
       if(!onScreen)return;
       const dt=Math.min(.1,(time-lastTime)/1000);lastTime=time;
@@ -338,6 +341,7 @@ export function MapScene({data:mapData,tools=false,focusPin=null,onFocusChange,m
       setIslandView(zoomNow(),previewing?null:focused,focused===null?null:Math.atan2(offsetNow.x,offsetNow.z));
       renderer.clear();
       renderer.render(scene,camera);
+      if(!drawn){drawn=true;ready.current?.();}
       // 시 · 도 이름표: 다가가 있거나 장식을 놓을 땐 숨겨요. 겹치면 아래쪽(앞) 이름표가 위에
       const shownTags=regionTagsAt.update(camera,cw,ch,dt,!previewing && focused===null && zoomNow()<NAME_ZOOM,calm,tagWidth);
       for(const t of shownTags){

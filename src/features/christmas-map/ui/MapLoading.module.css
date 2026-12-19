@@ -1,0 +1,10 @@
+.cover { position: fixed; inset: 0; z-index: 40; background: var(--sky-gradient); transition: opacity 520ms ease; }
+.cover[data-done] { opacity: 0; pointer-events: none; }
+/* 0.3초 안에 끝나면 글자는 안 나와요. 갈무리는 12px 배수라야 픽셀이 또렷해요 */
+.center { position: absolute; inset: 42% 0 auto; display: flex; flex-direction: column; align-items: center; gap: 14px; animation: show 400ms ease-out 300ms backwards; }
+.text { margin-right: -4px; font-size: 24px; font-weight: 700; line-height: 1; letter-spacing: 4px; color: var(--gold); text-shadow: var(--gold-glow), 0 2px 0 rgba(8, 24, 40, 0.9); }
+/* 꼬마전구: 왼쪽부터 차례로 켜졌다 함께 꺼져요. 모션 줄이기면 모두 켜진 채 */
+.bulbs { overflow: visible; }
+.bulb { filter: drop-shadow(0 0 5px currentColor); animation: light 2.2s steps(1) infinite backwards; }
+@keyframes show { from { opacity: 0; } }
+@keyframes light { 0% { opacity: 1; } 45%, 100% { opacity: 0.25; } }

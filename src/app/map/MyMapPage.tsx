@@ -14,6 +14,7 @@ import { openCountOf } from "@/entities/christmas-map/milestones";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
+import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { LETTER_FOCUS_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
@@ -38,7 +39,9 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
-const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").then((m) => m.MapScene), { ssr: false });
+const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
+const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
+const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(헤더 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
 
 /**
  * /map = 내 마일섬(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
@@ -53,6 +56,7 @@ const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").th
  * - 유저 아이콘 → 메뉴(A6-m): 공유 링크 복사 · 관리 링크 새로 받기 → 확인(A7) → 새 링크는 A5 카드(renewed)로
  * - 요정을 누르면 다가가서(ElfFocus) 지역 · 남은 시간을 보여요. 개봉 뒤(OPENED · CLOSED)엔 봉투를 눌러 그 편지를 섬 위 팝업으로 봐요
  * - 마일스톤을 누르면 마일스톤 장식(랜드마크 배치)
+ * - 섬이 그려질 때까지 로딩 화면(MapLoading)으로 덮어요. 안내 · 도착 팝업 · 토스트는 걷힌 뒤에 떠요. /map/open 으로 갈 때는 로딩 화면 없이 넘어가요
  * - 세션 · 마일섬이 없거나 isOwner=false(쿠키를 잃은 주인)면 C09 붙여넣기 화면. 열면 /map?recovered=1 → C10 토스트 「내 마일섬을 찾았어요」
  */
 export function MyMapPage() {
@@ -91,8 +95,19 @@ export function MyMapPage() {
     status === "READY_TO_OPEN" ? (map.data!.letterCount > 0 || !hasSeen(seenKeys.emptyArrival(milemapId)))
       : status === "OPENED" ? !hasSeen(seenKeys.allRead(milemapId)) : false
   );
+  // 섬이 그려질 때까지 로딩 화면으로 덮었다가 한 번에 보여요. 3D 코드는 마일섬 정보를 기다리지 않고 같이 받아요
+  const [mapReady, setMapReady] = useState(false);
+  const [late, setLate] = useState(false);
+  const hasIsland = Boolean(map.data?.isOwner) && !toOpen;
+  const shown = hasIsland && (mapReady || late); // 로딩 화면이 걷혔어요
+  useEffect(() => { void loadMapScene().catch(() => {}); }, []); // 실패하면 MapScene 이 그려질 때 다시 받아요
+  useEffect(() => {
+    if (!hasIsland) return;
+    const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [hasIsland]);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에). 로딩 · 되찾기 · /map/open 으로 가는 중에는 틀지 않아요
-  const bgm = useBgm(CHRISTMAS_BGM_SRC, Boolean(map.data?.isOwner) && !toOpen);
+  const bgm = useBgm(CHRISTMAS_BGM_SRC, shown);
   const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
 
   const lostOriginal = useRef(false);
@@ -106,16 +121,16 @@ export function MyMapPage() {
     }
   }, [isNew, manageUrl, router]);
   useEffect(() => {
-    if (!lostOriginal.current || !map.data?.isOwner) return;
+    if (!lostOriginal.current || !shown) return;
     lostOriginal.current = false;
     show("관리 링크를 새로 받아 두세요. 메뉴에서 받을 수 있어요");
-  }, [map.data, show]);
+  }, [shown, show]);
   useEffect(() => { // C10: 관리 링크로 열고 넘어왔어요. 지도가 뜬 뒤 한 번만 알려요
-    if (!recovered || !map.data || toOpen || recoveredShown.current) return; // toOpen 이면 /map/open 이 대신 알려요
+    if (!recovered || !shown || recoveredShown.current) return; // toOpen 이면 /map/open 이 대신 알려요
     recoveredShown.current = true;
     show("내 마일섬을 찾았어요", { done: true });
     router.replace("/map");
-  }, [recovered, map.data, toOpen, show, router]);
+  }, [recovered, shown, show, router]);
   useEffect(() => {
     if (!toOpen) return;
     // 0시에 창(메뉴 · 편지 알림 등)이 열려 있으면 그 창의 history 칸을 걷는 뒤로 가기가 이동을 덮어서 빈 화면에 멈춰요. 다 걷은 뒤에 이동해요
@@ -170,7 +185,7 @@ export function MyMapPage() {
       />
     );
   }
-  if (!map.data || toOpen) return <ScreenLayout theme="map" />;
+  if (!map.data || toOpen) return <><ScreenLayout theme="map" /><MapLoading key="loading" done={toOpen} /></>; // 불러오는 중 · /map/open 으로 가는 중
 
   const { name, letterCount, pins, shareUrl } = map.data;
   const copyShare = async () => {
@@ -215,7 +230,7 @@ export function MyMapPage() {
       show("관리용 링크를 복사했어요", { done: true });
     }
   };
-  const seasonEndOpen = status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
+  const seasonEndOpen = shown && status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
   const closeSeasonEnd = () => {
     markSeen(seenKeys.seasonEnd(milemapId));
     setSeasonEndClosed(true);
@@ -238,8 +253,9 @@ export function MyMapPage() {
     setShareOpen(true);
   };
   const creating = isNew && manageUrl !== null;
+  const touring = creating && shown;
   // A8: 다른 카드 · 시트 · 토스트를 띄울 일이 없을 때만. 팝업 하나만 보여 줘요
-  const arrival = status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
+  const arrival = shown && status === "COLLECTING" && !arrivalClosed && !creating && !renewedUrl && !shareOpen && !menuOpen && !renewOpen
     ? findArrival(milemapId, pins) : null;
   const closeArrival = () => {
     markArrivalSeen(milemapId, pins);
@@ -247,7 +263,10 @@ export function MyMapPage() {
   };
 
   return (
+    <>
     <MyMapScreen
+      loading={!shown}
+      mapReady={mapReady}
       sound={sound}
       name={name}
       letterCount={letterCount}
@@ -267,6 +286,7 @@ export function MyMapPage() {
           envelope={focused && rereadStart === null ? (opened ? "open" : "sealed") : null}
           shake={shake}
           onFlatChange={setFlat}
+          onReady={() => setMapReady(true)}
         />
       }
       focus={focused && (
@@ -291,7 +311,7 @@ export function MyMapPage() {
       onMilestone={() => { setFocusPin(null); setDecorating(true); }}
     >
       {creating && kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
-      {creating && (
+      {touring && (
         <MiloTour
           name={name}
           manageUrl={manageUrl}
@@ -329,5 +349,7 @@ export function MyMapPage() {
       )}
       {toast}
     </MyMapScreen>
+    <MapLoading key="loading" done={shown} />
+    </>
   );
 }
