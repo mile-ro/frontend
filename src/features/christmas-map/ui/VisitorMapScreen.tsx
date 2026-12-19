@@ -43,7 +43,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
     <ScreenLayout
       theme="map"
       fit
-      background={<><div className={styles.map} data-wait={!mapReady || undefined} data-leaving={leaving || undefined} onPointerDownCapture={fold} onWheelCapture={fold}>{map}</div>{focus}{leaving && <div className={styles.snow}><Snowfall /></div>}</>}
+      background={<><div className={styles.map} data-closed={closed || undefined} data-wait={!mapReady || undefined} data-leaving={leaving || undefined} onPointerDownCapture={fold} onWheelCapture={fold}>{map}</div>{focus}{leaving && <div className={styles.snow}><Snowfall /></div>}</>}
       top={focus ? undefined : <div className={styles.top} data-wait={loading || undefined} data-leaving={leaving || undefined}><MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} sound={sound} /></div>}
     >
       {!focus && (
