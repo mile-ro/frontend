@@ -24,6 +24,7 @@ import { stepElf } from "@/entities/christmas-map/island-shape";
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
 const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
+const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 시간(VisitorMapScreen.module.css data-leaving 과 같아요)
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
@@ -64,6 +65,18 @@ export function VisitorMapPage() {
     return () => clearTimeout(timer);
   }, [hasMap]);
 
+  // 섬을 보는 동안 편지 쓰기 화면과 3D 무대를 미리 받아 둬요. 눌렀을 때 빈 무대를 기다리지 않게요
+  const writePath = `/c/${encodeURIComponent(mapId)}/write`;
+  const canWrite = map.data?.status === "COLLECTING" && !map.data.isOwner;
+  useEffect(() => {
+    if (!canWrite || !shown) return;
+    router.prefetch(writePath);
+    void import("@/features/map-letter/lib/milo-stage").catch(() => {}); // 실패하면 편지 쓰기 화면이 다시 받아요
+  }, [canWrite, shown, router, writePath]);
+  const [leaving, setLeaving] = useState(false);
+  // 뒤로 돌아오면 섬을 다시 보여요. Next 는 떠난 화면을 지우지 않고 숨겨 두는데(Activity), 숨길 때 effect 정리가 불려서 여기서 되돌려요
+  useEffect(() => () => setLeaving(false), []);
+
   const isOwner = Boolean(map.data?.isOwner);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에)
   const bgm = useBgm(CHRISTMAS_BGM_SRC, shown && !isOwner);
@@ -99,10 +112,15 @@ export function VisitorMapPage() {
     if (busy.current) return;
     busy.current = true;
     setWriting(true);
+    setLeaving(true);
     try {
-      if (!me.data) await start.mutateAsync(); // 세션이 없거나 아직 모름. 이미 있으면 서버가 200 으로 그대로 둬요
-      router.push(`/c/${encodeURIComponent(mapId)}/write`);
+      await Promise.all([
+        me.data ? null : start.mutateAsync(), // 세션이 없거나 아직 모름. 이미 있으면 서버가 200 으로 그대로 둬요
+        new Promise((done) => setTimeout(done, LEAVE_MS)),
+      ]);
+      router.push(writePath);
     } catch {
+      setLeaving(false);
       show("편지를 쓰러 가지 못했어요. 다시 눌러 주세요");
     } finally {
       // 뒤로 가기로 돌아오면 Next 가 이 화면 상태를 그대로 살려 둬요. 풀어 두지 않으면 다시 못 눌러요
@@ -118,6 +136,7 @@ export function VisitorMapPage() {
     <>
     <VisitorMapScreen
       loading={loading}
+      leaving={leaving}
       mapReady={mapReady}
       sound={sound}
       name={name}
