@@ -249,7 +249,8 @@ test.describe("19. reduced-motion", () => {
     const total = await openLetters(page);
     const reduced = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
     const popup = page.getByRole("dialog", { name: "받은 편지" });
-    const seconds = await popup.evaluate((el) => parseFloat(getComputedStyle(el).animationDuration));
+    // 효과가 바깥 상자에 있든 안쪽 편지지에 있든 찾아요(#167 에서 편지지로 옮겨요)
+    const seconds = await popup.evaluate((el) => Math.max(...[el, ...el.querySelectorAll('[class*="scroll"]')].map((n) => parseFloat(getComputedStyle(n).animationDuration))));
     expect(seconds < 0.1).toBe(reduced); // 260ms 로 떠오르는 연출
 
     await page.keyboard.press("Escape");
