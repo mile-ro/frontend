@@ -9,6 +9,7 @@
 /* 사진 16:9 (모서리 12). 위치 · 확대는 쓸 때 정한 그대로 */
 .photo { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: var(--surface-2); }
 .photo img { display: block; }
+.photoFailed { display: grid; place-items: center; height: 100%; font-size: 14px; line-height: 21px; color: var(--letter-sub); }
 
 /* 여는 중 · 못 열었을 때 (편지지 안) */
 /* 글자는 letterText.letter(갈무리). 본문 자리(112)만큼 높이를 둬서 열린 뒤에 편지지가 덜 출렁여요 */

@@ -28,7 +28,8 @@
 .title { font-size: 20px; font-weight: 400; line-height: 28px; letter-spacing: -0.01em; color: var(--on-dark); }
 .desc { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
 /* 로딩 화면이 걷히면 섬이 떠오르고 → 헤더 → 판 순서로 이어져요 */
-.map { position: absolute; inset: 0; animation: island 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+/* --gl-retry-offset: 「3D 로 다시 보기」를 펼친 판 위에 둬요. 누르는 순간 판이 접혀서, 접힘을 따라가면 손가락 밑에서 버튼이 달아나요 */
+.map { position: absolute; inset: 0; --gl-retry-offset: 258px; animation: island 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 .top { animation: drop 520ms ease-out 160ms backwards; }
 .panel { animation-delay: 240ms; }
 .map[data-wait], .top[data-wait], .panel[data-wait] { animation-play-state: paused; }

@@ -19,6 +19,9 @@
 .ok { width: 100%; }
 @keyframes up { from { transform: translate(-50%, 100%); } }
 
+/* 「3D 로 다시 보기」도 판 위에 둬요 */
+.map { position: absolute; inset: 0; --gl-retry-offset: 260px; }
+.map[data-low] { --gl-retry-offset: 150px; }
 /* 토스트 · 팝업: 토스트는 판 위에 떠요 (판 높이만큼 올림) */
 .overlays { display: contents; --toast-offset: 250px; }
 .overlays[data-low] { --toast-offset: 140px; }

@@ -30,7 +30,7 @@ export function SentStep({ mapName, map, onClose, onMakeMine, onOneOnOne, childr
     <ScreenLayout
       theme="map"
       fit
-      background={<>{map}<Fireworks /></>}
+      background={<><div className={styles.map} data-low={browsing || undefined}>{map}</div><Fireworks /></>}
       top={<TopBar right={<button type="button" className={styles.close} onClick={onClose}>닫기</button>} />}
     >
       <section className={styles.panel} data-browsing={browsing || undefined} aria-label="편지 전송 완료">
