@@ -61,7 +61,7 @@ export function useFoldPanel(foldable: boolean) {
       style: { "--open": shown, "--open-rows": `${shown}fr` } as CSSProperties,
       onPointerDown,
       onClickCapture: (e: MouseEvent) => {
-        if (!dragged.current) return;
+        if (!dragged.current || e.detail === 0) return; // detail 0 은 키보드 · 화면 읽기로 누른 거예요. 끌기와 상관없어서 막지 않아요
         dragged.current = false;
         e.preventDefault();
         e.stopPropagation();

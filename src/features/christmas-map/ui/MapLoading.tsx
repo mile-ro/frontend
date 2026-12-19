@@ -13,7 +13,7 @@ const WIRE = "M0 0h2v1h-2zM2 1h5v1h-5zM7 2h4v1h-4zM11 3h7v1h-7zM18 4h9v1h-9zM27 
  * done 이 되면 서서히 걷히고 DOM 에서 빠져요. 금방 끝나면 글자가 나오기 전에 걷혀서 깜빡이지 않아요
  */
 export function MapLoading({ done }: { done: boolean }) {
-  const [gone, setGone] = useState(false);
+  const [gone, setGone] = useState(done); // 처음부터 done 이면 걷힐 것도 없어서 아예 그리지 않아요
   if (gone) return null;
   return (
     <div
