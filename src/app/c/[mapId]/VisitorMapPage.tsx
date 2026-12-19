@@ -23,8 +23,8 @@ import { stepElf } from "@/entities/christmas-map/island-shape";
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
+const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
 const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 시간(VisitorMapScreen.module.css data-leaving 과 같아요)
-const MAX_WAIT_MS = 3000; // 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
@@ -56,24 +56,30 @@ export function VisitorMapPage() {
   const [late, setLate] = useState(false);
   useEffect(() => {
     void loadMapScene().catch(() => {}); // 실패하면 MapScene 이 그려질 때 다시 받아요
+  }, []);
+  const hasMap = Boolean(map.data);
+  const shown = hasMap && (mapReady || late); // 로딩 화면이 걷혔어요
+  useEffect(() => {
+    if (!hasMap) return;
     const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
     return () => clearTimeout(timer);
-  }, []);
+  }, [hasMap]);
 
   // 섬을 보는 동안 편지 쓰기 화면과 3D 무대를 미리 받아 둬요. 눌렀을 때 빈 무대를 기다리지 않게요
   const writePath = `/c/${encodeURIComponent(mapId)}/write`;
   const canWrite = map.data?.status === "COLLECTING" && !map.data.isOwner;
   useEffect(() => {
-    if (!canWrite || !(mapReady || late)) return;
+    if (!canWrite || !shown) return;
     router.prefetch(writePath);
     void import("@/features/map-letter/lib/milo-stage").catch(() => {}); // 실패하면 편지 쓰기 화면이 다시 받아요
-  }, [canWrite, mapReady, late, router, writePath]);
+  }, [canWrite, shown, router, writePath]);
   const [leaving, setLeaving] = useState(false);
-  useEffect(() => () => setLeaving(false), []); // 뒤로 돌아오면(숨겨졌던 화면이 다시 보이면) 섬을 다시 보여요
+  // 뒤로 돌아오면 섬을 다시 보여요. Next 는 떠난 화면을 지우지 않고 숨겨 두는데(Activity), 숨길 때 effect 정리가 불려서 여기서 되돌려요
+  useEffect(() => () => setLeaving(false), []);
 
   const isOwner = Boolean(map.data?.isOwner);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에)
-  const bgm = useBgm(CHRISTMAS_BGM_SRC, Boolean(map.data) && !isOwner);
+  const bgm = useBgm(CHRISTMAS_BGM_SRC, shown && !isOwner);
   const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
   useEffect(() => {
     if (isOwner) router.replace("/map");
@@ -125,7 +131,7 @@ export function VisitorMapPage() {
 
   const { pins, name, ownerSigunguCode } = map.data;
   const focused = focusPin === null ? null : pins[focusPin];
-  const loading = !mapReady && !late;
+  const loading = !shown;
   return (
     <>
     <VisitorMapScreen
