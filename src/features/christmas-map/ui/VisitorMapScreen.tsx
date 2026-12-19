@@ -1,8 +1,9 @@
 "use client";
 
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { Button, ScreenLayout, SheetActions } from "@/shared/ui";
 import { type HeaderSound, MapHeader } from "./MapHeader";
+import { useFoldPanel } from "./use-fold-panel";
 import styles from "./VisitorMapScreen.module.css";
 
 /**
@@ -10,10 +11,11 @@ import styles from "./VisitorMapScreen.module.css";
  * 화면만 그려요. 데이터 · 이동은 app/c/[mapId] 에서 조합해요.
  * - focus: 요정에게 다가가 있으면 헤더 · 아래 판 대신 이 화면(ElfFocus)
  * - closed: 12/25 0시가 지나 새 편지를 못 남길 때(MAILBOX_CLOSED). 「편지 쓰기」를 숨겨요
- * - 판 위쪽(손잡이 · 제목)을 누르면 아래로 접혀 「편지 쓰기」 버튼만 남고, 다시 누르면 펼쳐져요(섬을 넓게 보려고).
+ * - 섬을 만지거나(누르기 · 끌기 · 휠) 판을 끌어내리면 접혀 「편지 쓰기」 버튼만 남아요(섬을 넓게 보려고). 손잡이를 누르거나 끌어올리면 펼쳐져요.
  *   편지를 못 남기는 closed 때는 남길 버튼이 없어서 접지 않아요
+ * - loading: 로딩 화면이 덮고 있는 동안 헤더 · 판을 멈춰 뒀다가, 걷히면 헤더 → 판 순서로 나와요. mapReady 면 섬이 떠올라요
  */
-export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, sound, writing, onWrite, onMakeMine, onMine, toast }: {
+export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, sound, writing, onWrite, onMakeMine, onMine, toast, loading = false, mapReady = true }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -27,30 +29,33 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
   onMakeMine: () => void;
   onMine: () => void;
   toast: ReactNode;
+  loading?: boolean;
+  mapReady?: boolean;
 }) {
-  const [folded, setFolded] = useState(false);
   const foldable = !closed;
-  const isFolded = foldable && folded;
+  const { open, setOpen, panelProps } = useFoldPanel(foldable);
+  const isFolded = !open;
+  const fold = () => setOpen(false);
   return (
     <ScreenLayout
       theme="map"
       fit
-      background={<>{map}{focus}</>}
-      top={focus ? undefined : <MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} sound={sound} />}
+      background={<><div className={styles.map} data-wait={!mapReady || undefined} onPointerDownCapture={fold} onWheelCapture={fold}>{map}</div>{focus}</>}
+      top={focus ? undefined : <div className={styles.top} data-wait={loading || undefined}><MapHeader name={name} letterCount={letterCount} milestone={milestone} countdown={countdown} sound={sound} /></div>}
     >
       {!focus && (
-        <section className={styles.panel} aria-label={`${name}에게 편지 남기기`} data-folded={isFolded || undefined}>
+        <section className={styles.panel} aria-label={`${name}에게 편지 남기기`} data-folded={isFolded || undefined} data-wait={loading || undefined} {...panelProps}>
           {foldable && (
-            <button type="button" className={styles.grip} onClick={() => setFolded((f) => !f)} aria-expanded={!isFolded} aria-label={isFolded ? "안내 펼치기" : "안내 접기"} />
+            <button type="button" className={styles.grip} onClick={() => setOpen((o) => !o)} aria-expanded={!isFolded} aria-label={isFolded ? "안내 펼치기" : "안내 접기"} />
           )}
-          <div className={styles.fold} aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
-            <div className={styles.head} onClick={foldable ? () => setFolded(true) : undefined}>
+          <div className={styles.fold} data-fold aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
+            <div className={styles.head} onClick={foldable ? fold : undefined}>
               <h2 className={styles.title}>{closed ? "편지를 받는 시간이 끝났어요" : `${name}님에게\n크리스마스 편지를 남겨요`}</h2>
               <p className={styles.desc}>{closed ? "12월 25일 0시에 편지들이 열렸어요" : letterCount ? "요정을 누르면 누가 보냈는지 볼 수 있어요" : "편지를 보내면 내 요정이 이 섬에 찾아와요"}</p>
             </div>
           </div>
           {!closed && <Button onClick={onWrite} aria-busy={writing || undefined}>편지 쓰기</Button>}
-          <div className={styles.fold} aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
+          <div className={styles.fold} data-fold aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
             <SheetActions>
               <Button variant="text" onClick={onMakeMine}>나도 받아 보기</Button>
               <Button variant="text" onClick={onMine}>이미 있어요</Button>

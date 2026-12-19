@@ -12,6 +12,7 @@ import { openCountOf } from "@/entities/christmas-map/milestones";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
 import { ElfFocus } from "@/features/christmas-map/ui/ElfFocus";
+import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
@@ -20,7 +21,9 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
-const MapScene = dynamic(() => import("@/features/christmas-map/ui/MapScene").then((m) => m.MapScene), { ssr: false });
+const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
+const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
+const MAX_WAIT_MS = 3000; // 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
@@ -46,6 +49,15 @@ export function VisitorMapPage() {
   const [flat, setFlat] = useState(false); // 3D 를 못 그려 2D 섬일 때
   const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정
   useBackToClose(focusPin !== null, () => setFocusPin(null));
+
+  // 섬이 그려질 때까지 로딩 화면으로 덮었다가 한 번에 보여요. 3D 코드는 마일섬 정보를 기다리지 않고 같이 받아요
+  const [mapReady, setMapReady] = useState(false);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    void loadMapScene().catch(() => {}); // 실패하면 MapScene 이 그려질 때 다시 받아요
+    const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   const isOwner = Boolean(map.data?.isOwner);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에)
@@ -74,7 +86,7 @@ export function VisitorMapPage() {
       />
     );
   }
-  if (!map.data || isOwner) return <ScreenLayout theme="map" />; // 불러오는 중 · /map 으로 가는 중
+  if (!map.data || isOwner) return <><ScreenLayout theme="map" /><MapLoading key="loading" done={false} /></>; // 불러오는 중 · /map 으로 가는 중
 
   const closed = map.data.status !== "COLLECTING" || untilOpen === 0;
 
@@ -96,8 +108,12 @@ export function VisitorMapPage() {
 
   const { pins, name, ownerSigunguCode } = map.data;
   const focused = focusPin === null ? null : pins[focusPin];
+  const loading = !mapReady && !late;
   return (
+    <>
     <VisitorMapScreen
+      loading={loading}
+      mapReady={mapReady}
       sound={sound}
       name={name}
       letterCount={map.data.letterCount}
@@ -107,7 +123,7 @@ export function VisitorMapPage() {
       map={
         <MapScene
           data={map.data} tools={false} focusPin={focusPin} onFocusChange={setFocusPin}
-          envelope={focused ? "sealed" : null} shake={shake} onFlatChange={setFlat}
+          envelope={focused ? "sealed" : null} shake={shake} onFlatChange={setFlat} onReady={() => setMapReady(true)}
           // 친구는 열린 뒤에도 못 열어요: 봉해진 봉투를 누르면 부들부들 + 「편지는 ○○만 열어볼 수 있어요」
         />
       }
@@ -131,5 +147,7 @@ export function VisitorMapPage() {
       onMine={() => router.push("/map")}
       toast={toast}
     />
+    <MapLoading key="loading" done={!loading} />
+    </>
   );
 }

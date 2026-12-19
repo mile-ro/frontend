@@ -6,9 +6,11 @@
   box-shadow: var(--plate-shadow); animation: up 360ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
 }
 .panel > :last-child { margin-top: -6px; }
-/* 접기: 손잡이 · 제목을 누르면 제목과 글자 버튼이 아래로 접히고 「편지 쓰기」만 남아요 */
-.panel { transition: gap 280ms ease, padding-top 280ms ease; }
-.panel[data-folded] { gap: 0; padding-top: 22px; }
+/* 접기: 제목과 글자 버튼이 아래로 접히고 「편지 쓰기」만 남아요.
+   --open(1 펼침 ~ 0 접힘)을 따라가요. 끄는 동안은 손가락에 바로 붙고, 놓으면 부드럽게 가까운 쪽으로 가요 */
+.panel { gap: calc(18px * var(--open)); padding-top: calc(22px + 4px * var(--open)); transition: gap 280ms ease, padding-top 280ms ease; }
+.panel:has(.grip) { touch-action: none; }
+.panel[data-dragging], .panel[data-dragging] .fold { transition: none; }
 .grip {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 88px; height: 22px;
   border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent;
@@ -18,14 +20,20 @@
   border-radius: 2px; background: var(--on-dark-sub); opacity: 0.6;
 }
 .grip:focus-visible { outline: 2px solid var(--plate-line); outline-offset: -2px; border-radius: 8px; }
-.fold { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 280ms ease, opacity 200ms ease; }
+.fold { display: grid; grid-template-rows: var(--open-rows); opacity: var(--open); transition: grid-template-rows 280ms ease, opacity 200ms ease; }
 .fold > * { min-height: 0; overflow: hidden; }
-.panel[data-folded] .fold { grid-template-rows: 0fr; opacity: 0; }
 .panel:has(.grip):not([data-folded]) .head { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .panel, .fold { transition: none; } }
 .head { display: flex; flex-direction: column; gap: 6px; white-space: pre-line; }
 .title { font-size: 20px; font-weight: 400; line-height: 28px; letter-spacing: -0.01em; color: var(--on-dark); }
 .desc { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
+/* 로딩 화면이 걷히면 섬이 떠오르고 → 헤더 → 판 순서로 이어져요 */
+.map { position: absolute; inset: 0; animation: island 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.top { animation: drop 520ms ease-out 160ms backwards; }
+.panel { animation-delay: 240ms; }
+.map[data-wait], .top[data-wait], .panel[data-wait] { animation-play-state: paused; }
+@keyframes island { from { opacity: 0; transform: translateY(18px) scale(0.95); } }
+@keyframes drop { from { opacity: 0; transform: translateY(-10px); } }
 @keyframes up { from { transform: translate(-50%, 100%); } }
 /* 토스트는 판 위에 떠요 (판 높이만큼 올림). 포커스 중에는 판이 없어서 내려와요 */
 .toast { display: contents; --toast-offset: 248px; }
