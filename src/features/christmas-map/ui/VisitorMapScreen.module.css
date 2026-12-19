@@ -29,7 +29,9 @@
 .desc { font-size: 14px; line-height: 20px; color: var(--on-dark-sub); }
 /* 로딩 화면이 걷히면 섬이 떠오르고 → 헤더 → 판 순서로 이어져요 */
 /* --gl-retry-offset: 「3D 로 다시 보기」를 펼친 판 위에 둬요. 누르는 순간 판이 접혀서, 접힘을 따라가면 손가락 밑에서 버튼이 달아나요 */
-.map { position: absolute; inset: 0; --gl-retry-offset: 258px; animation: island 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+/* --recenter-offset: 「섬 전체 보기」를 접힌 판 위에 둬요(섬을 만지면 판이 접혀요). closed 면 판이 늘 펼쳐져 있어 그 위에 둬요 */
+.map { position: absolute; inset: 0; --gl-retry-offset: 258px; --recenter-offset: 100px; animation: island 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+.map[data-closed] { --recenter-offset: 164px; }
 .top { animation: drop 520ms ease-out 160ms backwards; }
 .panel { animation-delay: 240ms; }
 .map[data-wait], .top[data-wait], .panel[data-wait] { animation-play-state: paused; }
