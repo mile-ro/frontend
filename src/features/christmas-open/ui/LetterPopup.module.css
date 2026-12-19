@@ -17,11 +17,11 @@
 /*
  * 가운데 편지 (#134, 처음 읽기 · 다시 보기 · #167): 화면 전체가 세로 스크롤 판이에요(스크롤바 없음).
  * 편지지는 화면 가운데쯤에서 시작해 아래로 이어지고, 올리면 편지지 전체가 올라가요. 위쪽 빈 곳에 요정 얼굴(MapScene focusFrame), 올리면 가려져도 괜찮아요.
- * 편지지 폭은 편지 쓰기(B5)처럼 화면 폭 - 양옆 20. 「‹ ›」는 편지지를 가리지 않게 화면(앱 폭) 아래 양끝, 끝까지 올리면 편지지가 그 위로 와요
+ * 편지지 폭은 화면 폭 - 양옆 44(넓은 화면은 편지 쓰기와 같은 335). 「‹ ›」(32)는 편지지 양옆, 편지지와 화면(앱 폭) 끝 사이 가운데에 떠 있어요
  */
 .popup[data-center] {
   top: 0; right: 0; bottom: 0; left: 0; transform: none; display: block; width: auto; max-height: none;
-  padding: calc(50dvh - 70px) 20px calc(env(safe-area-inset-bottom) + 96px);
+  padding: calc(50dvh - 70px) 44px calc(env(safe-area-inset-bottom) + 32px);
   overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; animation: none;
 }
 .popup[data-center]::-webkit-scrollbar { display: none; }
@@ -30,11 +30,12 @@
 /* 다시 보기: 위 지역 이름 줄(ElfFocus)은 판이 덮지 않아요 */
 .popup[data-center][data-below-top] { top: calc(env(safe-area-inset-top) + 96px); padding-top: calc(50dvh - 166px - env(safe-area-inset-top)); }
 .side {
-  position: fixed; bottom: calc(env(safe-area-inset-bottom) + 20px); z-index: 42; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  --w: min(100vw, var(--app-max-width)); --gap: calc((var(--w) - min(335px, var(--w) - 88px)) / 2); /* 편지지 옆 빈 폭 */
+  position: fixed; top: calc(50dvh + 84px); z-index: 42; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
   border-radius: 50%; background: var(--night-glass); border: 1px solid var(--night-line); box-shadow: var(--shadow-night-glass); color: var(--on-dark);
 }
-.side[data-side="prev"] { left: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
-.side[data-side="next"] { right: max(6px, calc(50vw - var(--app-max-width) / 2 + 6px)); }
+.side[data-side="prev"] { left: calc((100vw - var(--w)) / 2 + var(--gap) / 2 - 16px); }
+.side[data-side="next"] { right: calc((100vw - var(--w)) / 2 + var(--gap) / 2 - 16px); }
 .side[data-next] { background: var(--gold); border-color: var(--gold); color: var(--night-ground); box-shadow: var(--gold-glow); }
 .side:disabled { opacity: 0.4; }
 @keyframes pop-center { from { opacity: 0; transform: translateY(12px); } }

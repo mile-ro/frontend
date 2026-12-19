@@ -1,5 +1,6 @@
 /* C03-s 친구들에게 편지 받기 (#128). 지도 위에 화면 가득, 눈 내리는 밤하늘(sky) */
-.layer { position: fixed; inset: 0; z-index: 45; overflow-y: auto; overscroll-behavior: contain; --toast-offset: 196px; } /* 아래 버튼이 세 줄이라 토스트를 그 위로 */
+.layer { position: fixed; inset: 0; z-index: 45; overflow-y: auto; overscroll-behavior: contain; --toast-offset: 178px; } /* 토스트는 아래 버튼 바로 위 12px: 세 줄(54 · 54 · 글자 44) */
+.layer[data-rows="2"] { --toast-offset: 130px; } /* 두 줄(54 · 54) */
 .layer > main { max-width: var(--app-max-width); margin: 0 auto; }
 
 .top { display: flex; align-items: center; gap: 12px; padding: 8px var(--gutter) 0; color: var(--text); }

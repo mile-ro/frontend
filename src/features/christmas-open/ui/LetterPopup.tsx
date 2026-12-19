@@ -17,10 +17,12 @@ import styles from "./LetterPopup.module.css";
  *   첫 편지는 「›」만, 그 뒤로 「‹ ›」. 오른쪽 위 「3/10」은 「›」로 넘어간 만큼(읽은 편지 수)만 늘어요.
  *   편지가 열리기 전에는 「›」를 막아요(서버가 하나씩 읽음으로 바꿔서, 건너뛰면 다 읽지 못해요). 마지막에서 「›」 → onFinish
  * - 가운데 편지(#167): 화면 전체가 스크롤 판이에요. 편지지는 화면 가운데쯤에서 시작해 아래로 이어지고, 손가락으로 올리면 편지지 전체가 올라가요(스크롤바 없음).
- *   편지지 폭은 편지 쓰기와 같게 두고, 「‹ ›」는 편지지를 가리지 않게 화면 아래 양끝에 둬요
+ *   「‹ ›」는 편지지 양옆, 편지지와 화면 끝 사이 가운데에 둬요
  */
 /** 편지를 가운데에 띄울 때 MapScene focusFrame: 요정을 편지 위쪽 빈 곳에, 얼굴이 다 보이게 조금 덜 다가가요 (#134) */
 export const LETTER_FOCUS_FRAME = { lift: 0.3, zoom: 3 };
+/** 지도에서 다시 보기: 위 지역 이름 줄이 덮지 않게 요정을 조금 더 아래로 내려, 머리 위 닉네임까지 이름 줄과 편지지 사이 가운데에 와요 */
+export const LETTER_REVIEW_FRAME = { lift: 0.2, zoom: 3 };
 
 export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, onFinish, center = false }: {
   letters: (LetterPreview & { letterId: number })[];

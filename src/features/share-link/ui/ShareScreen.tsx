@@ -136,7 +136,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
   const insta = mode === "insta";
 
   return (
-    <div className={styles.layer}>
+    <div className={styles.layer} data-rows={insta && !canShare ? 2 : 3}>
       {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
       <ScreenLayout
         theme="sky"
