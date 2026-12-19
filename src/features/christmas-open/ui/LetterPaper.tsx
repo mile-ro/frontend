@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+"use client";
+
+import { type ReactNode, useState } from "react";
 import { photoStyle } from "@/entities/letter/lib/photo-layout";
 import type { MapPin } from "@/entities/christmas-map/model";
 import type { OpenedLetter } from "@/entities/letter/model";
@@ -22,10 +24,12 @@ export function PaperFrame({ paper = "MILO_ELF", region, children }: { paper?: s
 /**
  * 받은 편지 한 통 (C2 편지 보기 · 지도에서 다시 보기가 같이 써요). 쓴 사람이 고른 오브제의 편지지(편지지-v2)로 보여요.
  * 출발 지역 → To. → 본문 → 사진(있을 때만) → From. 모두 갈무리
- * onPhotoExpired: 사진 · 스티커 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요
+ * onPhotoExpired: 사진 · 스티커 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요.
+ * 새 주소가 오기 전이나 계속 실패하면 깨진 그림 대신 안내 글자를 보여요
  */
 export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; onPhotoExpired?: () => void }) {
   const region = letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) : null;
+  const [broken, setBroken] = useState<string | null>(null); // 못 불러온 사진 주소. 새 주소가 오면 다시 불러 봐요
   return (
     <PaperFrame
       paper={letterPaper(letter.envelopeDesign)}
@@ -35,7 +39,11 @@ export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; 
       <p className={`${letterText.letter} ${letterText.body} ${styles.body}`}>{letter.content}</p>
       {letter.photo?.url && (
         <div className={styles.photo}>
-          <RemoteImage src={letter.photo.url} alt="편지에 붙인 사진" draggable={false} style={photoStyle(letter.photo.layout)} onExpired={onPhotoExpired} />
+          {broken === letter.photo.url ? (
+            <p className={`${letterText.letter} ${styles.photoFailed}`}>사진을 불러오지 못했어요</p>
+          ) : (
+            <RemoteImage src={letter.photo.url} alt="편지에 붙인 사진" draggable={false} style={photoStyle(letter.photo.layout)} onError={() => setBroken(letter.photo?.url ?? null)} onExpired={onPhotoExpired} />
+          )}
         </div>
       )}
       <p className={`${letterText.letter} ${letterText.from}`}>From. {letter.senderNickname}</p>
