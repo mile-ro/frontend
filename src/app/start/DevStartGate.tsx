@@ -15,6 +15,8 @@ function isTester(): boolean {
     return false; // 저장소가 막힌 브라우저는 주소에 tester=1 이 있을 때만 테스터로 봐요
   }
 }
+/** 운영을 실수로 dev 설정으로 빌드해도(Dockerfile 기본값이 dev) 자기 자신으로 계속 보내지 않게 해요 */
+const isProdHost = () => window.location.hostname === new URL(PROD_START).hostname;
 const subscribe = () => () => {};
 
 /**
@@ -24,9 +26,10 @@ const subscribe = () => () => {};
 export function DevStartGate({ children }: { children: ReactNode }) {
   const me = useMe();
   const tester = useSyncExternalStore(subscribe, isTester, () => false);
+  const prodHost = useSyncExternalStore(subscribe, isProdHost, () => false);
   // 응답을 못 받으면 마일섬이 있는지 알 수 없어서 보내지 않아요. isError 로 보면 StartFlow 가 다시 부르는 동안 풀려서 화면이 사라졌다 뜨기를 반복해요
   const unknown = me.data === undefined && me.errorUpdateCount > 0;
-  const stay = tester || unknown || Boolean(me.data?.milemapId); // dev 에 마일섬이 있으면 StartFlow 가 /map 으로 보내요
+  const stay = prodHost || tester || unknown || Boolean(me.data?.milemapId); // dev 에 마일섬이 있으면 StartFlow 가 /map 으로 보내요
   const leave = !stay && me.data !== undefined;
 
   useEffect(() => {
