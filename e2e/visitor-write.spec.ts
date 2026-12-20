@@ -245,3 +245,22 @@ test("모션 줄이기 · 3D 없음에서도 끝까지 보내져요", async ({ b
   await expect(page.getByText(/내 요정이 떴어요/)).toBeVisible();
   await context.close();
 });
+
+test("내 마일섬이 있는 브라우저: 「편지 쓰기」 전에 이동 여부를 묻고, 예는 /map · 아니요는 쓰기 화면으로 가요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await expect(page.getByRole("alertdialog", { name: /혜지님의 마일섬이 있어요/ })).toBeVisible();
+  await page.getByRole("button", { name: "예" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.getByRole("button", { name: "아니요" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`));
+});
+
+test("내 마일섬이 있는 브라우저: 「나도 받아 보기」는 새로 만들지 않고 내 마일섬으로 가요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "나도 받아 보기" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+});

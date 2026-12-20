@@ -234,6 +234,7 @@ test("22. GA 비활성: gtag 요청 0건 · 콘솔 에러 0 · gtag 없음", asy
   await page.goto("/map");
   await page.goto(`/c/${FRIEND_MAP_ID}`);
   await page.getByRole("button", { name: "편지 쓰기" }).click(); // track() 이 불리는 동작
+  await page.getByRole("button", { name: "아니요" }).click(); // 내 마일섬이 있어서 먼저 묻는 모달
   await expect(page).toHaveURL(/\/write$/);
   await page.waitForTimeout(1_000);
   expect(external).toEqual([]);

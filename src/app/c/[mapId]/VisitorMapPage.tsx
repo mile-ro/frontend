@@ -172,19 +172,21 @@ export function VisitorMapPage() {
       onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
       onMine={() => router.push("/map")}
       toast={toast}
+      dialog={
+        <Dialog
+          open={hasMineOpen}
+          onClose={() => setHasMineOpen(false)}
+          title={`현재 브라우저에 ${me.data?.milemapName ?? "내"}님의 마일섬이 있어요!`}
+          description="편지 쓰기를 마일섬으로 이동하시겠어요?"
+        >
+          <SheetActions>
+            <Button variant="neutral" onClick={() => void onWrite()}>아니요</Button>
+            <Button onClick={() => router.push("/map")}>예</Button>
+          </SheetActions>
+        </Dialog>
+      }
     />
     <MapLoading key="loading" done={!loading} />
-    <Dialog
-      open={hasMineOpen}
-      onClose={() => setHasMineOpen(false)}
-      title={`현재 브라우저에 ${me.data?.milemapName ?? "내"}님의 마일섬이 있어요!`}
-      description="편지 쓰기를 마일섬으로 이동하시겠어요?"
-    >
-      <SheetActions>
-        <Button variant="neutral" onClick={() => void onWrite()}>아니요</Button>
-        <Button onClick={() => router.push("/map")}>예</Button>
-      </SheetActions>
-    </Dialog>
     </>
   );
 }

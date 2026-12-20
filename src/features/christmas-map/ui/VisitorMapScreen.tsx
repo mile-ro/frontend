@@ -17,7 +17,7 @@ import styles from "./VisitorMapScreen.module.css";
  * - loading: 로딩 화면이 덮고 있는 동안 헤더 · 판을 멈춰 뒀다가, 걷히면 헤더 → 판 순서로 나와요. mapReady 면 섬이 떠올라요
  * - leaving: 「편지 쓰기」로 넘어가는 중. 섬 · 헤더 · 판이 사라지고 다음 화면과 같은 눈 내리는 밤하늘만 남아요
  */
-export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, sound, writing, onWrite, onMakeMine, onMine, toast, loading = false, mapReady = true, leaving = false }: {
+export function VisitorMapScreen({ name, letterCount, milestone, countdown, closed, map, focus, sound, writing, onWrite, onMakeMine, onMine, toast, dialog, loading = false, mapReady = true, leaving = false }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -31,6 +31,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
   onMakeMine: () => void;
   onMine: () => void;
   toast: ReactNode;
+  dialog?: ReactNode; // 화면 안에 그려야 해요(body 바로 아래에 두면 body > * 의 min-height 로 늘어나요)
   loading?: boolean;
   mapReady?: boolean;
   leaving?: boolean;
@@ -67,6 +68,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
         </section>
       )}
       <div className={styles.toast} data-low={focus ? true : undefined} data-folded={isFolded || undefined}>{toast}</div>
+      {dialog}
     </ScreenLayout>
   );
 }

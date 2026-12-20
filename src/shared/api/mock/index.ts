@@ -73,7 +73,7 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     if (!store.hasSession) return noSession();
     const own = store.maps.get(OWNER_MAP_ID);
     const draft = [...store.letters.values()].find((l) => l.mine && l.status === "DRAFT");
-    return ok({ milemapId: own ? OWNER_MAP_ID : null, hasMailbox: !!own, draftLetterId: draft?.letterId ?? null, emailVerified: false });
+    return ok({ milemapId: own ? OWNER_MAP_ID : null, milemapName: own?.name ?? null, hasMailbox: !!own, draftLetterId: draft?.letterId ?? null, emailVerified: false });
   }],
 
   // ── 2. 마일섬 ──
