@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect } from "./fixtures";
+import { expect, test } from "./fixtures";
 import { FRIEND_MAP_ID } from "./servers";
 
 /** 친구(커비) 마일섬에서 「편지 쓰기」 → 첫 단계(B2 마일로 고르기, 기본 마일로)까지 */
@@ -77,8 +77,13 @@ export async function openLetters(page: Page) {
   return Number((await readCount(page).innerText()).split("/")[1]);
 }
 
-/** 마지막 편지까지 「›」로 넘겨요. 편지가 열리기 전에는 「›」가 막혀 있어서 하나씩 기다려요 */
+/**
+ * 마지막 편지까지 「›」로 넘겨요. 편지가 열리기 전에는 「›」가 막혀 있어서 하나씩 기다려요.
+ * 헤드리스 3D 는 소프트웨어로 그려 한 장면에 0.2초 넘게 걸려요. 10통을 넘기는 데만 40초 남짓이라,
+ * 여러 워커가 함께 돌면 기본 60초를 넘겨서 이 흐름을 쓰는 테스트는 시간을 3배로 둬요
+ */
 export async function readToLast(page: Page, total: number) {
+  test.slow();
   for (let read = 2; read <= total; read++) {
     await page.getByRole("button", { name: "다음 편지" }).click();
     await expectRead(page, total, read);
