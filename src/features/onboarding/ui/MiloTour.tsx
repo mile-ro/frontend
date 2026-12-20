@@ -16,7 +16,8 @@ import styles from "./MiloTour.module.css";
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
  * - 카톡 나에게 보내기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
- *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「보냈어요」를 직접 눌러야 저장한 걸로 봐요. 그동안 「링크 복사」도 그대로 둬요
+ *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「다음」을 직접 눌러야 저장한 걸로 보고 넘어가요. 「카카오톡 다시 열기」는 글자 버튼으로 둬요 (#174)
+ * - 복사는 링크 칸(LinkBox)의 복사 버튼 하나로만 해요. 아래에 「링크 복사」를 따로 두지 않아요(같은 일이 두 번 보여서)
  * - 레이어는 body 바로 아래라 앱 폭(480px) 칸이에요. 넓은 화면에서도 구멍이 제자리에 오게, 비출 곳은 레이어 기준 좌표로 재요
  * - 뒤로 가기는 한 단계 앞으로(1 에선 그대로), 「편지 받기부터 시작」은 onDone
  */
@@ -197,19 +198,18 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
           <LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} />
           {saved && <p className={styles.ok} role="status"><span aria-hidden>✓</span>{saved === "copy" ? "복사했어요" : "카톡으로 보냈어요"}</p>}
           {copyFailed && !saved && <p className={styles.alert} role="alert">복사가 안 되는 브라우저예요. 위 링크를 길게 눌러 복사해 주세요</p>}
-          {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 아래 버튼을 눌러 주세요</p>}
+          {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 「다음」을 눌러 주세요</p>}
           <div className={styles.actions}>
             {canGo ? (
               <Button onClick={() => setAt(at + 1)}>다음</Button>
             ) : kakaoOpened ? (
               <>
-                <Button onClick={kakaoSent}>카톡으로 보냈어요</Button>
-                <Button variant="secondary" className={styles.ghost} onClick={kakao}>카카오톡 다시 열기</Button>
+                <Button onClick={() => { kakaoSent(); setAt(at + 1); }}>다음</Button>
+                <Button variant="text" onClick={kakao}>카카오톡 다시 열기</Button>
               </>
             ) : (
               <Button onClick={kakao}>카카오톡 나에게 보내기</Button>
             )}
-            {saved !== "copy" && <Button variant="text" onClick={() => void copy()}>링크 복사</Button>}
           </div>
         </div>
       )}

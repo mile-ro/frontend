@@ -115,6 +115,8 @@
   --shadow-primary-pressed: 0 2px 0 var(--cream-button-edge), 0 6px 14px rgba(2, 10, 22, 0.45);
 }
 [data-season="christmas"] [data-theme="sky"] { background: var(--sky-gradient); --fill: var(--night-glass); } /* 비활성 버튼 바탕은 편지 쓰기(stage)와 같은 밤 유리 */
+/* 기준 위치(A3)에서 키보드가 올라와 화면이 줄었을 때: 그 아래로 비치는 페이지 바탕도 밤하늘 끝 색으로 (#173) */
+[data-season="christmas"][data-keyboard-fit], [data-season="christmas"][data-keyboard-fit] body, [data-season="christmas"][data-keyboard-fit] body > * { background: #05111b; }
 [data-season="christmas"] [data-theme="light"] {
   /* 밤 화면 위에 뜬 시트 · 팝업은 라이트 버튼으로 되돌려요 */
   --primary: var(--navy-button);

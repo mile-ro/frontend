@@ -81,7 +81,7 @@ test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
     }
     await expect(tour).toHaveAttribute("data-step", "key");
     await expect(next(tour)).toHaveCount(0);
-    await tour.getByRole("button", { name: "링크 복사", exact: true }).click();
+    await tour.getByRole("button", { name: "관리 링크 복사" }).click(); // 링크 칸의 복사 버튼 (아래 「링크 복사」는 없앴어요)
     await expect(tour.getByRole("status")).toContainText("복사했어요");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
     await next(tour).click();
