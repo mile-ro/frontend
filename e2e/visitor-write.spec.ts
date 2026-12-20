@@ -266,3 +266,13 @@ test("내 마일섬이 있는 브라우저: 「나도 받아 보기」는 새로
   await page.getByRole("button", { name: "나도 받아 보기" }).click();
   await expect(page).toHaveURL(/\/map$/);
 });
+
+test("내 마일섬이 있는 브라우저: 「내 마일섬 보기」로 /map 에 간 뒤 뒤로 가기 한 번이면 친구 마일섬으로 돌아와요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "내 마일섬 보기" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.goBack(); // 모달이 쌓아 둔 기록 칸이 남아 있으면 /map 에 그대로 머물러요
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+  await expect(page.getByRole("alertdialog")).toBeHidden(); // 모달 없는 빈 칸이 아니라 섬이 보여요
+});

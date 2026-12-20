@@ -16,7 +16,7 @@ import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
-import { useBackToClose } from "@/shared/lib/back-to-close";
+import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
 
@@ -181,7 +181,7 @@ export function VisitorMapPage() {
         >
           <SheetActions stack>
             <Button onClick={() => void onWrite()}>편지 쓰기</Button>
-            <Button variant="text" onClick={() => router.push("/map")}>내 마일섬 보기</Button>
+            <Button variant="text" onClick={() => { setHasMineOpen(false); afterOverlayClose(() => router.push("/map")); }}>내 마일섬 보기</Button>
           </SheetActions>
         </Dialog>
       }
