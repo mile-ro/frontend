@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "@/shared/lib/back-to-close";
+import { KAKAO_TO_ME, MANAGE_LINK_WARNING, manageKakaoText } from "@/shared/lib/kakao";
 import { copyText } from "@/shared/lib/copy-text";
 import { Button, LinkBox, PixelIcon } from "@/shared/ui";
 import { MiloFace } from "@/seasons/ui/MiloFace";
@@ -15,7 +16,7 @@ import styles from "./MiloTour.module.css";
  * - 1~4 는 막을 누르면 넘어가고 「건너뛰기」는 5 로 가요. 5 는 건너뛸 수 없어요. 저장(복사 · 카톡 열기)해야 6 으로 가요
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
- * - 카톡 나에게 보내기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
+ * - 「나와의 채팅」으로 보내기(KAKAO_TO_ME)는 버튼 위 경고 · 카톡 글 첫 줄로 친구에게 보내지 않게 알려요 (#178). 카톡 열기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
  *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「다음」을 직접 눌러야 저장한 걸로 보고 넘어가요. 「카카오톡 다시 열기」는 글자 버튼으로 둬요 (#174)
  * - 복사는 링크 칸(LinkBox)의 복사 버튼 하나로만 해요. 아래에 「링크 복사」를 따로 두지 않아요(같은 일이 두 번 보여서)
  * - 레이어는 body 바로 아래라 앱 폭(480px) 칸이에요. 넓은 화면에서도 구멍이 제자리에 오게, 비출 곳은 레이어 기준 좌표로 재요
@@ -128,7 +129,7 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
     } else setCopyFailed(true); // 길게 눌러 복사하는 길만 남아요. 그걸로 저장한 걸로 봐요
   };
   const kakao = () => {
-    if (sendToKakao(manageUrl, `${name}님의 마일섬 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.`)) setKakaoOpened(true);
+    if (sendToKakao(manageUrl, manageKakaoText(name, "12월 25일에 이 링크로 들어와 편지를 열어요."))) setKakaoOpened(true);
     else void copy();
   };
   const kakaoSent = () => { // 카톡에서 보내고 돌아와 직접 눌러요
@@ -198,6 +199,7 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
           <LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} />
           {saved && <p className={styles.ok} role="status"><span aria-hidden>✓</span>{saved === "copy" ? "복사했어요" : "카톡으로 보냈어요"}</p>}
           {copyFailed && !saved && <p className={styles.alert} role="alert">복사가 안 되는 브라우저예요. 위 링크를 길게 눌러 복사해 주세요</p>}
+          {!saved && !kakaoOpened && <p className={styles.warn}><PixelIcon name="key" size={16} /><span><b>나만 가지는 열쇠예요.</b> {MANAGE_LINK_WARNING}</span></p>}
           {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 「다음」을 눌러 주세요</p>}
           <div className={styles.actions}>
             {canGo ? (
@@ -208,7 +210,7 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
                 <Button variant="text" onClick={kakao}>카카오톡 다시 열기</Button>
               </>
             ) : (
-              <Button onClick={kakao}>카카오톡 나에게 보내기</Button>
+              <Button onClick={kakao}>{KAKAO_TO_ME}</Button>
             )}
           </div>
         </div>

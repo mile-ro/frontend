@@ -59,6 +59,14 @@
 .facts b { font-weight: 400; color: var(--on-dark); }
 .ok { display: flex; justify-content: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--glow-green); }
 .alert { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--gold); text-align: center; word-break: keep-all; }
+/* 「나만」 경고 (#178): 버튼 바로 위. 붉은 유리 줄 */
+.warn {
+  display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: rgb(207 67 62 / 0.16); border: 1px solid rgb(207 67 62 / 0.5);
+  font-size: 13px; line-height: 19px; color: var(--on-dark-sub); word-break: keep-all;
+}
+.warn > :first-child { flex: none; margin-top: 1px; }
+.warn b { font-weight: 400; color: #ff9b95; }
 .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
 

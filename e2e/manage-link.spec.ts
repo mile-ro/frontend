@@ -103,7 +103,7 @@ test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
   test("카톡을 못 열면 링크를 복사하고 카드는 그대로 둬요 @inapp", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const tour = await toKeyCard(page);
-    await tour.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
+    await tour.getByRole("button", { name: "카톡 「나와의 채팅」에 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
     await expect(tour.getByRole("status")).toContainText("복사했어요");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
     await expect(next(tour)).toBeVisible(); // 이제 넘어갈 수 있어요
