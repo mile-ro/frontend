@@ -14,6 +14,8 @@ import { expect, test, type Page, type Request, type TestInfo } from "@playwrigh
 
 const TARGET = process.env.DEV_SMOKE_URL ?? "";
 const OUT = "e2e-smoke-results";
+/** 섬에 세우는 요정 수 상한. src/entities/christmas-map/island-shape.ts 의 MAX_ELVES 와 같아야 해요(바뀌면 여기도) */
+const MAX_ELVES = 48;
 const CYCLES = Number(process.env.DEV_SMOKE_CYCLES ?? 4);
 const HEAP_GROWTH_LIMIT = Number(process.env.DEV_SMOKE_HEAP_GROWTH ?? 0.5); // 첫 입장 대비 마지막 입장 힙 증가 허용치(휴리스틱)
 
@@ -54,7 +56,8 @@ function watch(page: Page, origin: string) {
   const logs: LogEntry[] = [];
   const pageErrors: string[] = [];
   const blocked: string[] = [];
-  const faceUrls = new Set<string>();
+  const faceUrls = new Set<string>(); // 실제로 요정이 서는 pin(최근 MAX_ELVES 명)의 얼굴만. 앱은 이 요정들 것만 불러와요
+  const stats = { pins: 0, faceAll: 0 }; // 응답 pin 수 · 오래돼서 안 서는 pin 까지 합친 얼굴 수(설명용)
   const byReq = new Map<Request, NetEntry>();
 
   void page.route("**/*", (route) => {
@@ -81,7 +84,11 @@ function watch(page: Page, origin: string) {
     void r.json().then((j: unknown) => {
       const root = j as { pins?: unknown; data?: { pins?: unknown } } | null;
       const pins = Array.isArray(root?.pins) ? root.pins : Array.isArray(root?.data?.pins) ? root.data.pins : [];
-      for (const p of pins as { characterFaceUrl?: string | null }[]) if (p?.characterFaceUrl) faceUrls.add(p.characterFaceUrl);
+      const list = pins as { characterFaceUrl?: string | null }[];
+      stats.pins = list.length;
+      stats.faceAll = list.filter((p) => p?.characterFaceUrl).length;
+      // 방문자 화면은 최근 MAX_ELVES 명만 세워요(elfPins). 오래된 pin 의 얼굴은 요청되지 않는 게 정상이에요
+      list.slice(Math.max(0, list.length - MAX_ELVES)).forEach((p) => { if (p?.characterFaceUrl) faceUrls.add(p.characterFaceUrl); });
     }, () => {});
   });
   page.on("console", (m) => logs.push({ at: Date.now() - t0, type: m.type(), text: m.text(), url: m.location().url }));
@@ -95,7 +102,7 @@ function watch(page: Page, origin: string) {
     const paths = new Set([...faceUrls].map(facePath));
     return net.filter((n) => n.method === "GET" && !n.url.includes("/api/") && paths.has(facePath(n.url)));
   };
-  return { net, logs, pageErrors, blocked, faceUrls, faceRequests, origin };
+  return { net, logs, pageErrors, blocked, faceUrls, stats, faceRequests, origin };
 }
 type Watch = ReturnType<typeof watch>;
 
@@ -207,10 +214,13 @@ test("1 최초 진입: 얼굴 렌더링 · 콘솔 · 네트워크 · 얼굴 요�
   const stillPending = reqs.filter(pending).length;
   const g = await gl(page);
   if (faces === 0) {
-    record("얼굴 텍스처 렌더링", "NOT TESTED", "섬 응답에 characterFaceUrl 이 하나도 없어요(얼굴이 있는 마일섬 주소로 다시 돌려야 해요)");
-    record("얼굴 이미지 요청", "NOT TESTED", "얼굴 주소 없음");
+    const why = w.stats.faceAll === 0
+      ? "섬 응답에 characterFaceUrl 이 하나도 없어요"
+      : `얼굴이 있는 편지 ${w.stats.faceAll}통이 모두 오래돼서(전체 ${w.stats.pins}통 중 최근 ${MAX_ELVES}명만 섬에 서요) 요청 대상이 아니에요`;
+    record("얼굴 텍스처 렌더링", "NOT TESTED", `${why}(얼굴이 있는 요정이 서는 마일섬 주소로 다시 돌려야 해요)`);
+    record("얼굴 이미지 요청", "NOT TESTED", why);
   } else {
-    record("얼굴 이미지 요청 성공", reqs.length > 0 && bad.length === 0 ? "PASS" : "FAIL", `응답의 얼굴 ${faces}개 · 요청 ${reqs.length}번 · 실패 ${bad.length}번 (그중 응답 없음 ${stillPending}번)`);
+    record("얼굴 이미지 요청 성공", reqs.length > 0 && bad.length === 0 ? "PASS" : "FAIL", `섬에 서는 요정의 얼굴 ${faces}개(응답 전체 ${w.stats.faceAll}개) · 요청 ${reqs.length}번 · 실패 ${bad.length}번 (그중 응답 없음 ${stillPending}번)`);
     record("얼굴 텍스처 렌더링(간접)", g.canvasUploads > 0 ? "PASS" : "FAIL", `WebGL 캔버스 업로드 ${g.canvasUploads}회 / 전체 업로드 ${g.uploads}회 (요정 몸 텍스처도 섞여요)`);
     const byUrl = new Map<string, number>();
     for (const n of reqs) byUrl.set(n.url, (byUrl.get(n.url) ?? 0) + 1);
