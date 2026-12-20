@@ -21,10 +21,17 @@ type Status = "PASS" | "FAIL" | "NOT TESTED" | "INFO";
 type Row = { item: string; status: Status; detail: string };
 // 항목은 메모리가 아니라 파일에 바로 이어 써요. 테스트가 실패하면 Playwright 가 워커를 새로 띄워서 메모리에 모은 결과가 사라지기 때문이에요
 const ROWS_FILE = `${OUT}/rows.jsonl`;
-const record = (item: string, status: Status, detail = "") => {
+let failsInTest = 0; // 이 테스트에서 record 로 남긴 FAIL 수. 0 인데 테스트가 실패했으면 예외로 죽은 거라 afterEach 에서 FAIL 행을 따로 남겨요
+const add = (item: string, status: Status, detail = "") => {
   mkdirSync(OUT, { recursive: true });
   appendFileSync(ROWS_FILE, JSON.stringify({ item, status, detail }) + "\n");
-  if (status === "FAIL") expect.soft(false, `${item}: ${detail}`).toBe(true);
+};
+const record = (item: string, status: Status, detail = "") => {
+  add(item, status, detail);
+  if (status === "FAIL") {
+    failsInTest++;
+    expect.soft(false, `${item}: ${detail}`).toBe(true);
+  }
 };
 
 /** 이 스모크가 확인하지 못하는 것. 항상 리포트에 남겨요 */
@@ -123,15 +130,18 @@ const gl = (page: Page) => page.evaluate(() => (window as unknown as { __gl: GlS
 const reached = (loc: ReturnType<Page["locator"]>, state: "visible" | "hidden", ms = 10_000) =>
   loc.waitFor({ state, timeout: ms }).then(() => true, () => false);
 
-/** 지도 진입 + 얼굴 요청이 잦아들 때까지 기다려요(요청 수가 3초 동안 안 변하면 끝) */
+/** 응답도 실패도 아직 없는 요청(진행 중) */
+const pending = (n: NetEntry) => n.status === undefined && !n.failure;
+
+/** 지도 진입 + 얼굴 요청이 끝날 때까지 기다려요(요청 수가 3초 동안 안 변하고, 진행 중인 얼굴 요청이 없으면 끝. 최대 30초) */
 async function openMap(page: Page, w: Watch) {
   await page.goto(TARGET, { waitUntil: "domcontentloaded" });
   await page.locator("canvas:visible").first().waitFor({ state: "visible", timeout: 30_000 });
   let last = -1, stable = 0;
-  for (let i = 0; i < 40 && stable < 6; i++) {
+  for (let i = 0; i < 60 && stable < 6; i++) {
     await page.waitForTimeout(500);
     const n = w.faceRequests().length + w.net.length;
-    stable = n === last ? stable + 1 : 0;
+    stable = n === last && !w.faceRequests().some(pending) ? stable + 1 : 0;
     last = n;
   }
 }
@@ -159,11 +169,16 @@ test.beforeAll(() => {
 });
 
 let current: { w: Watch; page: Page } | undefined;
+test.beforeEach(() => { failsInTest = 0; });
 test.afterEach(async ({}, testInfo) => {
-  if (testInfo.status !== testInfo.expectedStatus && current) {
-    const dir = dump(testInfo, current.w);
-    await current.page.screenshot({ path: `${dir}/screenshot.png` }).catch(() => {});
-    record(`증거 저장 (${testInfo.title})`, "INFO", dir);
+  if (testInfo.status !== testInfo.expectedStatus) {
+    // 이동 · 캔버스 대기 · 클릭 · CDP 같은 곳에서 예외로 죽으면 record(FAIL) 이 없어요. 리포트에 실패가 빠지지 않게 여기서 남겨요
+    if (failsInTest === 0) add(`테스트 실패: ${testInfo.title}`, "FAIL", (testInfo.error?.message ?? testInfo.status ?? "").split("\n")[0].slice(0, 300));
+    if (current) {
+      const dir = dump(testInfo, current.w);
+      await current.page.screenshot({ path: `${dir}/screenshot.png` }).catch(() => {});
+      add(`증거 저장 (${testInfo.title})`, "INFO", dir);
+    }
   }
   current = undefined;
 });
@@ -188,13 +203,14 @@ test("1 최초 진입: 얼굴 렌더링 · 콘솔 · 네트워크 · 얼굴 요�
 
   const faces = w.faceUrls.size;
   const reqs = w.faceRequests();
-  const bad = reqs.filter((n) => n.failure || (n.status ?? 0) >= 400);
+  const bad = reqs.filter((n) => n.failure || pending(n) || (n.status ?? 0) >= 400); // 응답이 아직 없는 요청도 성공으로 세지 않아요
+  const stillPending = reqs.filter(pending).length;
   const g = await gl(page);
   if (faces === 0) {
     record("얼굴 텍스처 렌더링", "NOT TESTED", "섬 응답에 characterFaceUrl 이 하나도 없어요(얼굴이 있는 마일섬 주소로 다시 돌려야 해요)");
     record("얼굴 이미지 요청", "NOT TESTED", "얼굴 주소 없음");
   } else {
-    record("얼굴 이미지 요청 성공", reqs.length > 0 && bad.length === 0 ? "PASS" : "FAIL", `응답의 얼굴 ${faces}개 · 요청 ${reqs.length}번 · 실패 ${bad.length}번`);
+    record("얼굴 이미지 요청 성공", reqs.length > 0 && bad.length === 0 ? "PASS" : "FAIL", `응답의 얼굴 ${faces}개 · 요청 ${reqs.length}번 · 실패 ${bad.length}번 (그중 응답 없음 ${stillPending}번)`);
     record("얼굴 텍스처 렌더링(간접)", g.canvasUploads > 0 ? "PASS" : "FAIL", `WebGL 캔버스 업로드 ${g.canvasUploads}회 / 전체 업로드 ${g.uploads}회 (요정 몸 텍스처도 섞여요)`);
     const byUrl = new Map<string, number>();
     for (const n of reqs) byUrl.set(n.url, (byUrl.get(n.url) ?? 0) + 1);
