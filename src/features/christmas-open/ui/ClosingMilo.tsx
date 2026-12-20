@@ -25,16 +25,30 @@ const subscribeReduced = (fn: () => void) => {
   return () => q.removeEventListener("change", fn);
 };
 
-/** 한 글자씩. calm 이면 바로 다 */
+const CHAR_MS = 38;
+
+/**
+ * 한 글자씩. calm 이면 바로 다.
+ * 타이머 한 번에 한 글자씩 늘리면 3D 섬이 무거운 폰에서는 타이머가 밀려 글자가 한참 늦게 나와요.
+ * 그래서 시작한 뒤 흐른 시간으로 몇 글자까지 보일지 정해요(밀려도 따라잡아요)
+ */
 function useTyped(text: string, calm: boolean) {
   const [shown, setShown] = useState({ text, n: calm ? text.length : 0 });
   if (shown.text !== text) setShown({ text, n: calm ? text.length : 0 });
   const n = shown.text === text ? shown.n : 0;
+  const full = n >= text.length;
   useEffect(() => {
-    if (n >= text.length) return;
-    const t = setTimeout(() => setShown((s) => (s.text === text ? { text, n: s.n + 1 } : s)), 38);
+    if (full) return;
+    const from = performance.now();
+    let t: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const due = Math.min(text.length, Math.floor((performance.now() - from) / CHAR_MS));
+      setShown((s) => (s.text === text && s.n < due ? { text, n: due } : s));
+      if (due < text.length) t = setTimeout(tick, CHAR_MS);
+    };
+    t = setTimeout(tick, CHAR_MS);
     return () => clearTimeout(t);
-  }, [n, text]);
+  }, [full, text]);
   return { typed: text.slice(0, n), done: n >= text.length, finish: () => setShown({ text, n: text.length }) };
 }
 
