@@ -17,7 +17,7 @@ import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
 import { useBackToClose } from "@/shared/lib/back-to-close";
-import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
+import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
@@ -29,8 +29,8 @@ const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 �
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
  * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
- * - 「편지 쓰기」: 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
- * - 「나도 받아 보기」: 이미 마일섬이 있으면 토스트, 없으면 /start (A02)
+ * - 「편지 쓰기」: 내 마일섬이 이미 있으면 먼저 이동할지 묻고(예 /map · 아니요 계속), 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
+ * - 「나도 받아 보기」: 이미 마일섬이 있으면 /map, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
  * - 요정을 누르면 다가가서 지역 · 남은 시간을 보여요(ElfFocus). 편지는 주인만 열어요
  * - 없는 마일섬(404) → not-found
@@ -46,6 +46,7 @@ export function VisitorMapPage() {
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
   const [writing, setWriting] = useState(false);
+  const [hasMineOpen, setHasMineOpen] = useState(false); // 이 브라우저에 이미 내 마일섬이 있을 때 편지 쓰기 전에 묻는 모달
   const [focusPin, setFocusPin] = useState<number | null>(null);
   const [flat, setFlat] = useState(false); // 3D 를 못 그려 2D 섬일 때
   const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정
@@ -110,6 +111,7 @@ export function VisitorMapPage() {
 
   const onWrite = async () => {
     if (busy.current) return;
+    setHasMineOpen(false);
     busy.current = true;
     setWriting(true);
     setLeaving(true);
@@ -166,12 +168,23 @@ export function VisitorMapPage() {
         />
       )}
       writing={writing}
-      onWrite={onWrite}
-      onMakeMine={() => (me.data?.milemapId ? show("이미 마일섬이 있어요") : router.push("/start"))}
+      onWrite={() => (me.data?.milemapId ? setHasMineOpen(true) : void onWrite())}
+      onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
       onMine={() => router.push("/map")}
       toast={toast}
     />
     <MapLoading key="loading" done={!loading} />
+    <Dialog
+      open={hasMineOpen}
+      onClose={() => setHasMineOpen(false)}
+      title={`현재 브라우저에 ${me.data?.milemapName ?? "내"}님의 마일섬이 있어요!`}
+      description="편지 쓰기를 마일섬으로 이동하시겠어요?"
+    >
+      <SheetActions>
+        <Button variant="neutral" onClick={() => void onWrite()}>아니요</Button>
+        <Button onClick={() => router.push("/map")}>예</Button>
+      </SheetActions>
+    </Dialog>
     </>
   );
 }
