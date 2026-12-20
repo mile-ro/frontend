@@ -245,3 +245,62 @@ test("모션 줄이기 · 3D 없음에서도 끝까지 보내져요", async ({ b
   await expect(page.getByText(/내 요정이 떴어요/)).toBeVisible();
   await context.close();
 });
+
+test("내 마일섬이 있는 브라우저: 「편지 쓰기」 전에 묻고, 「내 마일섬 보기」는 /map · 「편지 쓰기」는 쓰기 화면으로 가요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "혜지님, 이미 마일섬이 있어요!" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("커비님에게 편지를 쓸까요");
+  await dialog.getByRole("button", { name: "내 마일섬 보기" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "편지 쓰기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`));
+});
+
+test("내 마일섬이 있는 브라우저: 「나도 받아 보기」는 새로 만들지 않고 내 마일섬으로 가요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "나도 받아 보기" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+});
+
+test("내 마일섬이 있는 브라우저: 「내 마일섬 보기」로 /map 에 간 뒤 뒤로 가기 한 번이면 친구 마일섬으로 돌아와요", async ({ page }) => {
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "내 마일섬 보기" }).click();
+  await expect(page).toHaveURL(/\/map$/);
+  await page.goBack(); // 모달이 쌓아 둔 기록 칸이 남아 있으면 /map 에 그대로 머물러요
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+  await expect(page.getByRole("alertdialog")).toBeHidden(); // 모달 없는 빈 칸이 아니라 섬이 보여요
+});
+
+/** /api/me 응답을 테스트가 풀어 줄 때까지 잡아 둬요 (시간으로 맞추면 느린 환경에서 어긋나요) */
+const holdMe = (page: import("@playwright/test").Page) =>
+  page.addInitScript(() => {
+    const g = globalThis as { __mockMeGate?: Promise<void>; __releaseMe?: () => void };
+    g.__mockMeGate = new Promise<void>((done) => { g.__releaseMe = done; });
+  });
+const releaseMe = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => (globalThis as { __releaseMe?: () => void }).__releaseMe?.());
+
+test("내 마일섬이 있는 브라우저: 내 상태(/api/me)가 아직 안 왔을 때 눌러도 기다렸다가 모달을 띄워요", async ({ page }) => {
+  await holdMe(page);
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click(); // 섬은 떴지만 me 는 아직
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`)); // 기다리는 중에는 넘어가지 않아요
+  await releaseMe(page);
+  await expect(page.getByRole("alertdialog", { name: "혜지님, 이미 마일섬이 있어요!" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+});
+
+test("내 마일섬이 있는 브라우저: 내 상태가 끝까지 안 와도 멈추지 않고 모달 없이 쓰기 화면으로 가요", async ({ page }) => {
+  await holdMe(page); // 끝까지 풀지 않아요: 기다리기(2초) 뒤 세션 시작 → me 다시 받기(2초 상한)를 지나서도 이동해야 해요
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`), { timeout: 20_000 });
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+});

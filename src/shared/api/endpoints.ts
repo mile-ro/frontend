@@ -20,6 +20,6 @@ export const endpoints = {
   letterOpen: (letterId: number) => `/api/letters/${id(letterId)}/open`, // POST 받은 편지 열기 (12/25 이후, 주인)
   // 세션
   sessions: "/api/sessions", // POST 본문 없음 → 201 새 세션(Set-Cookie) · 200 이미 있음
-  me: "/api/me", //             GET → { milemapId, draftLetterId } · 401 NO_SESSION = 처음 온 사람
+  me: "/api/me", //             GET → { milemapId, milemapName, draftLetterId } · 401 NO_SESSION = 처음 온 사람
   milemaps: "/api/milemaps", // POST { name, sigunguCode } → 201 { milemapId, shareUrl, manageUrl(이때 한 번뿐) }
 } as const;

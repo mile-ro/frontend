@@ -16,21 +16,22 @@ import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { VisitorMapScreen } from "@/features/christmas-map/ui/VisitorMapScreen";
 import { useStartSession } from "@/features/onboarding/api/use-start-session";
 import { isApiError } from "@/shared/api/http";
-import { useBackToClose } from "@/shared/lib/back-to-close";
-import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
+import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
+import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
 
 // three.js · 시군구 다각형(약 1.8MB)이 첫 청크에 안 들어가게 3D 지도는 나눠서 불러온다 (서버에서는 그리지 않음)
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
 const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
+const WAIT_ME_MS = 2000; // 「편지 쓰기」를 눌렀는데 내 상태(/api/me)가 아직 안 왔을 때 기다리는 최대 시간. 넘으면 모달 없이 진행해요
 const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 시간(VisitorMapScreen.module.css data-leaving 과 같아요)
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
  * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
- * - 「편지 쓰기」: 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
- * - 「나도 받아 보기」: 이미 마일섬이 있으면 토스트, 없으면 /start (A02)
+ * - 「편지 쓰기」: 내 마일섬이 이미 있으면 먼저 묻고(「편지 쓰기」 계속 · 「내 마일섬 보기」 /map), 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
+ * - 「나도 받아 보기」: 이미 마일섬이 있으면 /map, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
  * - 요정을 누르면 다가가서 지역 · 남은 시간을 보여요(ElfFocus). 편지는 주인만 열어요
  * - 없는 마일섬(404) → not-found
@@ -46,6 +47,7 @@ export function VisitorMapPage() {
   const { toast, show } = useToast();
   const busy = useRef(false); // isPending 처럼 다음 렌더에야 바뀌면 빠른 두 번 누름을 못 막아서 ref 로
   const [writing, setWriting] = useState(false);
+  const [hasMineOpen, setHasMineOpen] = useState(false); // 이 브라우저에 이미 내 마일섬이 있을 때 편지 쓰기 전에 묻는 모달
   const [focusPin, setFocusPin] = useState<number | null>(null);
   const [flat, setFlat] = useState(false); // 3D 를 못 그려 2D 섬일 때
   const [shake, setShake] = useState(0); // 봉투를 누를 때마다 3D 봉투가 부들부들 // 다가가 있는 요정
@@ -110,6 +112,7 @@ export function VisitorMapPage() {
 
   const onWrite = async () => {
     if (busy.current) return;
+    setHasMineOpen(false);
     busy.current = true;
     setWriting(true);
     setLeaving(true);
@@ -127,6 +130,28 @@ export function VisitorMapPage() {
       busy.current = false;
       setWriting(false);
     }
+  };
+
+  // 내 마일섬이 있는지 모르는 채(me 로딩 중)로 누르면 모달을 건너뛰지 않게 잠깐 기다려요. 실패 · 시간 초과면 모른 채로 기존대로 진행해요
+  const onWriteTap = async () => {
+    if (busy.current) return;
+    let mine = Boolean(me.data?.milemapId);
+    if (me.isPending) {
+      busy.current = true;
+      setWriting(true);
+      try {
+        const waited = await Promise.race([
+          me.refetch({ cancelRefetch: false }), // 이미 가는 요청을 그대로 기다려요(끊고 다시 보내면 더 늦어져요)
+          new Promise<null>((done) => setTimeout(() => done(null), WAIT_ME_MS)),
+        ]);
+        mine = Boolean(waited?.data?.milemapId);
+      } finally {
+        busy.current = false;
+        setWriting(false);
+      }
+    }
+    if (mine) setHasMineOpen(true);
+    else await onWrite();
   };
 
   const { pins, name, ownerSigunguCode } = map.data;
@@ -166,10 +191,23 @@ export function VisitorMapPage() {
         />
       )}
       writing={writing}
-      onWrite={onWrite}
-      onMakeMine={() => (me.data?.milemapId ? show("이미 마일섬이 있어요") : router.push("/start"))}
+      onWrite={() => void onWriteTap()}
+      onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
       onMine={() => router.push("/map")}
       toast={toast}
+      dialog={
+        <Dialog
+          open={hasMineOpen}
+          onClose={() => setHasMineOpen(false)}
+          title={me.data?.milemapName ? `${me.data.milemapName}님, 이미 마일섬이 있어요!` : "이미 마일섬이 있어요!"}
+          description={`${name}님에게 편지를 쓸까요,\n내 마일섬으로 갈까요?`}
+        >
+          <SheetActions stack>
+            <Button onClick={() => void onWrite()}>편지 쓰기</Button>
+            <Button variant="text" onClick={() => { setHasMineOpen(false); afterOverlayClose(() => router.push("/map")); }}>내 마일섬 보기</Button>
+          </SheetActions>
+        </Dialog>
+      }
     />
     <MapLoading key="loading" done={!loading} />
     </>

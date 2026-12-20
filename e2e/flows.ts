@@ -6,6 +6,7 @@ import { FRIEND_MAP_ID } from "./servers";
 export async function openWrite(page: Page) {
   await page.goto(`/c/${FRIEND_MAP_ID}`);
   await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "편지 쓰기" }).click(); // 목업 사용자는 내 마일섬이 있어서 먼저 물어요
   await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`));
   await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible();
 }
