@@ -297,12 +297,10 @@ test("내 마일섬이 있는 브라우저: 내 상태(/api/me)가 아직 안 �
   await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
 });
 
-test("내 마일섬이 있는 브라우저: 내 상태가 2초 넘게 안 오면 기다리기를 멈추고 모달 없이 쓰기 화면으로 가요", async ({ page }) => {
-  await holdMe(page);
+test("내 마일섬이 있는 브라우저: 내 상태가 끝까지 안 와도 멈추지 않고 모달 없이 쓰기 화면으로 가요", async ({ page }) => {
+  await holdMe(page); // 끝까지 풀지 않아요: 기다리기(2초) 뒤 세션 시작 → me 다시 받기(2초 상한)를 지나서도 이동해야 해요
   await page.goto(`/c/${FRIEND_MAP_ID}`);
   await page.getByRole("button", { name: "편지 쓰기" }).click();
-  await page.waitForTimeout(2_500); // 기다리는 한도(2초)를 넘겨요
-  await releaseMe(page); // 세션 시작 뒤 me 를 다시 받는 단계가 끝나도록 풀어 줘요 (이 응답은 이미 늦었어요)
   await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`), { timeout: 20_000 });
   await expect(page.getByRole("alertdialog")).toBeHidden();
 });
