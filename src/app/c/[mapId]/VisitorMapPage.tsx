@@ -29,7 +29,7 @@ const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 �
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
  * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
- * - 「편지 쓰기」: 내 마일섬이 이미 있으면 먼저 이동할지 묻고(예 /map · 아니요 계속), 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
+ * - 「편지 쓰기」: 내 마일섬이 이미 있으면 먼저 묻고(「편지 쓰기」 계속 · 「내 마일섬 보기」 /map), 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
  * - 「나도 받아 보기」: 이미 마일섬이 있으면 /map, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
  * - 요정을 누르면 다가가서 지역 · 남은 시간을 보여요(ElfFocus). 편지는 주인만 열어요
@@ -176,12 +176,12 @@ export function VisitorMapPage() {
         <Dialog
           open={hasMineOpen}
           onClose={() => setHasMineOpen(false)}
-          title={`현재 브라우저에 ${me.data?.milemapName ?? "내"}님의 마일섬이 있어요!`}
-          description="편지 쓰기를 마일섬으로 이동하시겠어요?"
+          title={me.data?.milemapName ? `${me.data.milemapName}님, 이미 마일섬이 있어요!` : "이미 마일섬이 있어요!"}
+          description={`${name}님에게 편지를 쓸까요,\n내 마일섬으로 갈까요?`}
         >
-          <SheetActions>
-            <Button variant="neutral" onClick={() => void onWrite()}>아니요</Button>
-            <Button onClick={() => router.push("/map")}>예</Button>
+          <SheetActions stack>
+            <Button onClick={() => void onWrite()}>편지 쓰기</Button>
+            <Button variant="text" onClick={() => router.push("/map")}>내 마일섬 보기</Button>
           </SheetActions>
         </Dialog>
       }

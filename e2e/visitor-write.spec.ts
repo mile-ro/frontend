@@ -246,16 +246,18 @@ test("모션 줄이기 · 3D 없음에서도 끝까지 보내져요", async ({ b
   await context.close();
 });
 
-test("내 마일섬이 있는 브라우저: 「편지 쓰기」 전에 이동 여부를 묻고, 예는 /map · 아니요는 쓰기 화면으로 가요", async ({ page }) => {
+test("내 마일섬이 있는 브라우저: 「편지 쓰기」 전에 묻고, 「내 마일섬 보기」는 /map · 「편지 쓰기」는 쓰기 화면으로 가요", async ({ page }) => {
   await page.goto(`/c/${FRIEND_MAP_ID}`);
   await page.getByRole("button", { name: "편지 쓰기" }).click();
-  await expect(page.getByRole("alertdialog", { name: /혜지님의 마일섬이 있어요/ })).toBeVisible();
-  await page.getByRole("button", { name: "예" }).click();
+  const dialog = page.getByRole("alertdialog", { name: "혜지님, 이미 마일섬이 있어요!" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("커비님에게 편지를 쓸까요");
+  await dialog.getByRole("button", { name: "내 마일섬 보기" }).click();
   await expect(page).toHaveURL(/\/map$/);
 
   await page.goto(`/c/${FRIEND_MAP_ID}`);
   await page.getByRole("button", { name: "편지 쓰기" }).click();
-  await page.getByRole("button", { name: "아니요" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "편지 쓰기" }).click();
   await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`));
 });
 
