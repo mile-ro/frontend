@@ -133,6 +133,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         worn.set(pin,w);
         w[layer]=model;
         ok=true;
+        if(typeof face==="string")faceTried.delete(face.split("?")[0]); // 불러왔으면 다시 정상이에요. 정상 만료가 쌓여 상한에 걸리지 않게 지워요
         dress(pin);
         restore=()=>{
           if(w[layer]===model)delete w[layer];
