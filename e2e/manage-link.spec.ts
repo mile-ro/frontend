@@ -70,7 +70,7 @@ test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
   /** 저장한 뒤에만 나오는 아래 버튼. 같은 이름의 어두운 막은 카드에서 못 눌러요 */
   const next = (tour: Locator) => tour.getByRole("button", { name: "다음", exact: true, disabled: false });
 
-  test("차례로 눌러 안내를 보고, 링크를 복사해야 「다음」이 나오고, 끝나면 편지 받기 화면이 열려요", async ({ page, context }) => {
+  test("차례로 눌러 안내를 보고, 링크를 저장해야 「다음」이 나오고, 끝나면 편지 받기 화면이 열려요", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     await createMap(page);
     const tour = page.getByRole("dialog", { name: "마일섬 안내" });
@@ -81,8 +81,9 @@ test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
     }
     await expect(tour).toHaveAttribute("data-step", "key");
     await expect(next(tour)).toHaveCount(0);
-    await tour.getByRole("button", { name: "링크 복사", exact: true }).click();
-    await expect(tour.getByRole("status")).toContainText("복사했어요");
+    await expect(tour.getByRole("button", { name: "관리 링크 복사" })).toHaveCount(0); // 링크 칸은 숨기고 카톡으로만 보내요
+    await tour.getByRole("button", { name: "카톡 「나와의 채팅」에 보내기" }).click(); // 카카오 키가 없는 환경 = 복사로 대신해요
+    await expect(tour.getByRole("status")).toContainText("링크를 복사했어요");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
     await next(tour).click();
     await tour.getByRole("button", { name: "편지 받기" }).click();
@@ -103,7 +104,7 @@ test.describe("9. 마일로 안내(온보딩) → 관리 링크 카드", () => {
   test("카톡을 못 열면 링크를 복사하고 카드는 그대로 둬요 @inapp", async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     const tour = await toKeyCard(page);
-    await tour.getByRole("button", { name: "카카오톡 나에게 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
+    await tour.getByRole("button", { name: "카톡 「나와의 채팅」에 보내기" }).click(); // 카카오 키가 없는 환경 = 열 수 없음
     await expect(tour.getByRole("status")).toContainText("복사했어요");
     expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/\/m\/mock-manage-token$/);
     await expect(next(tour)).toBeVisible(); // 이제 넘어갈 수 있어요

@@ -9,7 +9,7 @@ export const publicEnv = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "",
   /** GA4 측정 ID(G-XXXX). 비우면 GA가 완전히 꺼져요 */
   gaId: process.env.NEXT_PUBLIC_GA_ID ?? "",
-  /** 카카오 JS SDK 키 (카카오톡 나에게 보내기). 없으면 링크 복사로 대신해요 */
+  /** 카카오 JS SDK 키 (관리 링크를 카톡 「나와의 채팅」에 보내기). 없으면 링크 복사로 대신해요 */
   kakaoJsKey: process.env.NEXT_PUBLIC_KAKAO_JS_KEY ?? "",
   /** 지도 벡터 타일(TileJSON, OpenMapTiles 스키마). 기본은 OpenFreeMap(키 없음 · SLA 없음). 운영은 우리 서버로 바꿀 예정 */
   mapTilesUrl: process.env.NEXT_PUBLIC_MAP_TILES_URL || "https://tiles.openfreemap.org/planet",

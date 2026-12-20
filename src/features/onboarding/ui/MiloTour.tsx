@@ -3,8 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "@/shared/lib/back-to-close";
+import { KAKAO_TO_ME, manageKakaoText } from "@/shared/lib/kakao";
 import { copyText } from "@/shared/lib/copy-text";
-import { Button, LinkBox, PixelIcon } from "@/shared/ui";
+import { Button, LinkBox, PixelIcon, SendToMeHowTo } from "@/shared/ui";
 import { MiloFace } from "@/seasons/ui/MiloFace";
 import styles from "./MiloTour.module.css";
 
@@ -15,8 +16,9 @@ import styles from "./MiloTour.module.css";
  * - 1~4 는 막을 누르면 넘어가고 「건너뛰기」는 5 로 가요. 5 는 건너뛸 수 없어요. 저장(복사 · 카톡 열기)해야 6 으로 가요
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
- * - 카톡 나에게 보내기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
- *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「보냈어요」를 직접 눌러야 저장한 걸로 봐요. 그동안 「링크 복사」도 그대로 둬요
+ * - 「나와의 채팅」으로 보내기(KAKAO_TO_ME): 열쇠 자리에 보내는 법을 짧은 동작(SendToMeHowTo)으로 보여 주고, 카톡 글 첫 줄로 친구에게 보내지 않게 알려요 (#178). 카톡 열기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
+ *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「다음」을 직접 눌러야 저장한 걸로 보고 넘어가요. 「카카오톡 다시 열기」는 글자 버튼으로 둬요 (#174)
+ * - 링크 칸(LinkBox)은 보여 주지 않고 카톡 「나와의 채팅」으로만 보내요. 카톡을 못 열면 복사로 대신하고, 복사도 막히면 그때만 링크 칸을 꺼내 길게 눌러 복사하게 해요
  * - 레이어는 body 바로 아래라 앱 폭(480px) 칸이에요. 넓은 화면에서도 구멍이 제자리에 오게, 비출 곳은 레이어 기준 좌표로 재요
  * - 뒤로 가기는 한 단계 앞으로(1 에선 그대로), 「편지 받기부터 시작」은 onDone
  */
@@ -127,7 +129,7 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
     } else setCopyFailed(true); // 길게 눌러 복사하는 길만 남아요. 그걸로 저장한 걸로 봐요
   };
   const kakao = () => {
-    if (sendToKakao(manageUrl, `${name}님의 마일섬 관리 링크예요. 12월 25일에 이 링크로 편지를 열어요.`)) setKakaoOpened(true);
+    if (sendToKakao(manageUrl, manageKakaoText(name, "12월 25일에 이 링크로 들어와 편지를 열어요."))) setKakaoOpened(true);
     else void copy();
   };
   const kakaoSent = () => { // 카톡에서 보내고 돌아와 직접 눌러요
@@ -189,27 +191,27 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
             <p className={styles.cardLine} aria-live="polite" onClick={finish}>{typed}<span className={styles.caret} data-done={done ? "" : undefined} aria-hidden /></p>
           </div>
 
-          <div className={styles.keyArt} aria-hidden><PixelIcon name="key" size={56} /></div>
+          <div className={styles.howTo}><SendToMeHowTo /></div>
           <ul className={styles.facts}>
-            <li><PixelIcon name="mail" size={20} /><span><b>12월 25일</b>, 이 링크로 들어와 편지를 열어요</span></li>
-            <li><PixelIcon name="player" size={20} /><span>잃어버리면 <b>오른쪽 위 프로필</b>에서 새로 받을 수 있어요</span></li>
+            <li><PixelIcon name="mail" size={20} /><span><b>12월 25일</b>, 내게 온 편지를 모두 읽는 링크예요</span></li>
+            <li data-one-line=""><PixelIcon name="player" size={20} /><span>잃어버리면 <b>프로필</b>에서 다시 받아요</span></li>
           </ul>
-          <LinkBox kind="manage" url={manageUrl} onCopy={() => void copy()} />
-          {saved && <p className={styles.ok} role="status"><span aria-hidden>✓</span>{saved === "copy" ? "복사했어요" : "카톡으로 보냈어요"}</p>}
-          {copyFailed && !saved && <p className={styles.alert} role="alert">복사가 안 되는 브라우저예요. 위 링크를 길게 눌러 복사해 주세요</p>}
-          {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 아래 버튼을 눌러 주세요</p>}
+          {/* 링크는 보여 주지 않고 카톡 「나와의 채팅」으로만 보내요. 카톡도 복사도 막힌 브라우저에서만 길게 눌러 복사하게 링크를 꺼내요 */}
+          {copyFailed && !saved && <LinkBox kind="manage" url={manageUrl} />}
+          {saved && <p className={styles.ok} role="status"><span aria-hidden>✓</span>{saved === "copy" ? "카톡을 열 수 없어 링크를 복사했어요. 「나와의 채팅」에 붙여넣어 주세요" : "카톡으로 보냈어요"}</p>}
+          {copyFailed && !saved && <p className={styles.alert} role="alert">카톡을 열 수 없는 브라우저예요. 위 링크를 길게 눌러 복사해 「나와의 채팅」에 붙여넣어 주세요</p>}
+          {kakaoOpened && !saved && !copyFailed && <p className={styles.ask} role="status">카톡 「나와의 채팅」에 보냈다면 「다음」을 눌러 주세요</p>}
           <div className={styles.actions}>
             {canGo ? (
               <Button onClick={() => setAt(at + 1)}>다음</Button>
             ) : kakaoOpened ? (
               <>
-                <Button onClick={kakaoSent}>카톡으로 보냈어요</Button>
-                <Button variant="secondary" className={styles.ghost} onClick={kakao}>카카오톡 다시 열기</Button>
+                <Button onClick={() => { kakaoSent(); setAt(at + 1); }}>다음</Button>
+                <Button variant="text" onClick={kakao}>카카오톡 다시 열기</Button>
               </>
             ) : (
-              <Button onClick={kakao}>카카오톡 나에게 보내기</Button>
+              <Button onClick={kakao}>{KAKAO_TO_ME}</Button>
             )}
-            {saved !== "copy" && <Button variant="text" onClick={() => void copy()}>링크 복사</Button>}
           </div>
         </div>
       )}

@@ -10,4 +10,5 @@ export { Icon, type IconName } from "./Icon";
 export { PixelIcon, pixelIconUrl, type PixelIconName } from "./PixelIcon";
 export { RemoteImage } from "./RemoteImage";
 export { CaptureView } from "./CaptureView";
+export { SendToMeHowTo } from "./SendToMeHowTo";
 export { cx } from "./cx";

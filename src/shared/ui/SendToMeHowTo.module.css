@@ -1,0 +1,73 @@
+/* 카톡 「나와의 채팅」에 보내는 법 (6초 반복, StoryHowTo 와 같은 결). 위치는 휴대폰 안 % */
+.wrap { --t: 6s; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.phone {
+  position: relative; width: 132px; aspect-ratio: 3 / 4; overflow: hidden;
+  border-radius: 16px; border: 3px solid rgb(255 255 255 / 0.85); background: var(--night-ground, #0b1d2b); box-shadow: var(--shadow-night-glass);
+  font: 600 9px/1.2 -apple-system, sans-serif;
+}
+.head { margin: 0; padding: 9px 10px 6px; color: #8a8f99; font-size: 8px; }
+
+/* 1. 공유창 (흰 시트) */
+.picker { position: absolute; inset: 0; background: #fff; animation: picker var(--t) infinite; }
+.row { display: flex; align-items: center; gap: 6px; height: 19%; padding: 0 9px; }
+.row[data-me] { animation: pick var(--t) infinite; }
+.avatar { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 8px; background: #d9dde3; color: #fff; font-style: normal; font-size: 9px; }
+.row[data-me] .avatar { background: var(--gold, #f2c25c); color: #3a2a06; }
+.name { flex: 1; color: #1d2128; white-space: nowrap; }
+.bar { flex: 1; height: 6px; border-radius: 3px; background: #e6e9ee; }
+.bar[data-short] { flex: 0 0 40%; margin-right: auto; }
+.check { flex: none; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid #cdd2d9; }
+.row[data-me] .check { animation: check var(--t) infinite; }
+.send {
+  position: absolute; left: 9px; right: 9px; bottom: 8px; height: 20px; border-radius: 6px; display: grid; place-items: center;
+  background: #eceff3; color: #9aa0a8; animation: send var(--t) infinite;
+}
+
+/* 2. 나와의 채팅방 */
+.chat { position: absolute; inset: 0; background: #b9d1e3; opacity: 0; animation: chat var(--t) infinite; }
+.chat .head { color: #33475a; }
+.bubble {
+  position: absolute; right: 8px; top: 44%; display: flex; align-items: center; gap: 5px; padding: 7px 8px; border-radius: 10px 10px 3px 10px;
+  background: #fff8d6; color: #3a2a06; box-shadow: 0 2px 4px rgb(0 0 0 / 0.15); opacity: 0; animation: bubble var(--t) infinite;
+}
+.bubble span { font-size: 9px; line-height: 1.25; }
+
+/* 손가락 */
+.finger {
+  position: absolute; left: 60%; top: 40%; width: 18px; height: 18px; translate: -50% -50%; border-radius: 50%;
+  background: rgb(255 255 255 / 0.7); border: 2px solid #fff; box-shadow: 0 0 0 5px rgb(120 140 160 / 0.35); opacity: 0;
+  animation: finger var(--t) infinite;
+}
+
+@keyframes finger {
+  0%, 5% { opacity: 0; left: 62%; top: 50%; scale: 1; }
+  12% { opacity: 1; left: 50%; top: 27%; scale: 1; }
+  16% { scale: 0.75; } 20% { scale: 1; left: 50%; top: 27%; }
+  32% { left: 50%; top: 91%; scale: 1; } 36% { scale: 0.75; } 40% { scale: 1; left: 50%; top: 91%; opacity: 1; }
+  46%, 100% { opacity: 0; left: 50%; top: 91%; }
+}
+@keyframes pick { 0%, 16% { background: transparent; } 18%, 44% { background: #fff6d8; } 48%, 100% { background: transparent; } }
+@keyframes check { 0%, 16% { background: transparent; border-color: #cdd2d9; } 18%, 100% { background: var(--gold, #f2c25c); border-color: var(--gold, #f2c25c); } }
+@keyframes send { 0%, 17% { background: #eceff3; color: #9aa0a8; } 19%, 35% { background: var(--gold, #f2c25c); color: #3a2a06; scale: 1; } 37% { scale: 0.94; } 40%, 100% { background: var(--gold, #f2c25c); color: #3a2a06; scale: 1; } }
+@keyframes picker { 0%, 42% { transform: none; } 50%, 100% { transform: translateY(100%); } }
+@keyframes chat { 0%, 42% { opacity: 0; } 48%, 97% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes bubble { 0%, 50% { opacity: 0; translate: 0 10px; } 56%, 96% { opacity: 1; translate: 0 0; } 100% { opacity: 0; } }
+
+/* 설명: 동작에 맞춰 한 줄씩 */
+.captions { display: grid; margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 20px; color: var(--on-dark); text-align: center; }
+.captions li { grid-area: 1 / 1; opacity: 0; }
+.captions li:nth-child(1) { animation: cap1 var(--t) infinite; }
+.captions li:nth-child(2) { animation: cap2 var(--t) infinite; }
+.captions li:nth-child(3) { animation: cap3 var(--t) infinite; }
+@keyframes cap1 { 0%, 19% { opacity: 1; } 22%, 100% { opacity: 0; } }
+@keyframes cap2 { 0%, 20% { opacity: 0; } 23%, 42% { opacity: 1; } 45%, 100% { opacity: 0; } }
+@keyframes cap3 { 0%, 44% { opacity: 0; } 48%, 97% { opacity: 1; } 100% { opacity: 0; } }
+
+/* 동작 줄이기: 멈춘 채 마지막 모습(채팅방의 열쇠) + 마지막 한 줄 */
+@media (prefers-reduced-motion: reduce) {
+  .phone *, .captions li { animation: none !important; }
+  .picker { transform: translateY(100%); }
+  .chat, .bubble { opacity: 1; }
+  .captions li { display: none; }
+  .captions li:nth-child(3) { display: block; opacity: 1; }
+}
