@@ -60,6 +60,7 @@
 .ok { display: flex; justify-content: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--glow-green); }
 .alert { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--gold); text-align: center; word-break: keep-all; }
 .facts li[data-one-line] { white-space: nowrap; } /* 한 줄로. 왼쪽 요정 아이콘이 오른쪽 위 프로필 버튼과 같은 그림이라 「오른쪽 위」는 줄였어요 */
+@media (max-width: 359px) { .facts li[data-one-line] { white-space: normal; } } /* 360px 보다 좁으면 넘치지 않게 접어요 (리뷰 #175) */
 .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
 
