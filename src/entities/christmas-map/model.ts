@@ -26,7 +26,7 @@ export const mapPinSchema = z.object({
   departedAt: z.string().nullable(),
   arrivedAt: z.string().nullish(), // 도착 전·구버전 응답에서는 없을 수 있어요
   openedAt: z.string().nullish(), // 최초 개봉 시각
-  characterFaceUrl: z.string().nullish(), // 내가 보낸 편지의 얼굴(짧게 유효한 S3 주소). 남이 보낸 편지·기본 얼굴·구버전 응답은 없어요
+  characterFaceUrl: z.string().nullish(), // 편지를 보낸 요정의 얼굴(짧게 유효한 S3 주소, 요청마다 새 주소). 누구에게나 내려가고, 기본 얼굴·구버전 응답은 없어요
 });
 export type MapPin = z.infer<typeof mapPinSchema>;
 

@@ -19,6 +19,7 @@ import { Icon, PixelIcon } from "@/shared/ui";
 import styles from "./MapScene.module.css";
 
 const FACE_RETRY_GAP=60_000; // 새 주소는 5분 유효해요. 1분 안에 또 못 불러오면 만료가 아니라 파일 문제라 다시 받지 않아요
+const FACE_PARALLEL=3; // 전체 보기에서 얼굴 사진을 동시에 받는 장 수
 const faceTried=new Map<string,number>(); // 얼굴 파일(주소에서 ? 앞) → 마지막으로 섬을 다시 받은 시각
 
 const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
@@ -55,6 +56,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
   const showFace=useRef<(pin:number,face:string|FaceTexture)=>()=>void>(()=>()=>{});
+  const showFaces=useRef<(faces:(string|null|undefined)[])=>()=>void>(()=>()=>{});
   const refreshMaps=useRefreshMileMaps();
   const faceExpired=useRef(refreshMaps);
   useEffect(()=>{faceExpired.current=refreshMaps;});
@@ -107,11 +109,18 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
     renderer.shadowMap.type=THREE.PCFShadowMap;
     const scene=new THREE.Scene();
     const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
-    let clearFace=()=>{};
-    showFace.current=(pin,face)=>{
+    // 요정마다 얼굴 층: 다가간 요정에게 입힌 얼굴(focus) > 섬 응답의 얼굴(all) > 기본 얼굴. 두 층이 서로 덮어쓰지 않게 몸을 갈아 끼우는 곳을 한 군데로 둬요
+    const plain=new Map<number,THREE.Object3D[]>(elves.map(e=>[e.pinIndex,[...e.body.children]]));
+    const worn=new Map<number,{focus?:THREE.Group;all?:THREE.Group}>();
+    const dress=(pin:number)=>{
       const elf=elves.find(e=>e.pinIndex===pin);
-      if(!elf)return ()=>{};
-      let active=true;
+      if(!elf)return;
+      const w=worn.get(pin),model=w?.focus??w?.all;
+      elf.body.remove(...elf.body.children).add(...(model?[model]:plain.get(pin)??[]));
+    };
+    const wear=(layer:"focus"|"all",pin:number,face:string|FaceTexture,settled?:(ok:boolean)=>void)=>{
+      if(!elves.some(e=>e.pinIndex===pin)){settled?.(false);return ()=>{};}
+      let active=true,ok=false;
       let restore=()=>{};
       void Promise.resolve(typeof face==="string"?loadFaceTexture(face):face).then(({canvas,skin})=>{
         if(!active)return;
@@ -119,10 +128,14 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         map.colorSpace=THREE.SRGBColorSpace;
         const model=buildMilo(outfitOf(data.pins[pin].envelopeDesign),{map,skin});
         model.traverse(o=>{o.userData.elf=pin;});
-        const original=[...elf.body.children];
-        elf.body.remove(...original).add(model);
+        const w=worn.get(pin)??{};
+        worn.set(pin,w);
+        w[layer]=model;
+        ok=true;
+        dress(pin);
         restore=()=>{
-          elf.body.remove(model).add(...original);
+          if(w[layer]===model)delete w[layer];
+          dress(pin);
           disposeMilo(model);
           map.dispose();
         };
@@ -133,13 +146,44 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         if(now-(faceTried.get(file)??0)<FACE_RETRY_GAP)return;
         faceTried.set(file,now);
         faceExpired.current();
-      });
-      clearFace=()=>{
+      }).finally(()=>settled?.(ok));
+      return ()=>{
         active=false;
         restore();
         restore=()=>{};
       };
+    };
+    let clearFace=()=>{};
+    showFace.current=(pin,face)=>{
+      clearFace=wear("focus",pin,face);
       return clearFace;
+    };
+    // 전체 보기: 섬 응답에 얼굴이 있는 요정 모두에게 입혀요. 얼굴 사진을 한꺼번에 받지 않게 FACE_PARALLEL 장씩 이어서 불러요
+    // 섬을 다시 받으면 주소의 ? 뒤만 새로 와요. 파일(? 앞)이 같은 얼굴은 그대로 두고, 실패했거나 처음 보는 얼굴만 받아요
+    const fileOf=(url:string)=>url.split("?")[0];
+    const allWorn=new Map<number,{file:string;off:()=>void}>();
+    let stopQueue=()=>{};
+    const clearFaces=()=>{stopQueue();allWorn.forEach(w=>w.off());allWorn.clear();};
+    showFaces.current=(faces)=>{
+      stopQueue();
+      allWorn.forEach((w,pin)=>{if(!faces[pin]){w.off();allWorn.delete(pin);}});
+      const todo=elves.flatMap(e=>{const f=faces[e.pinIndex];return f&&allWorn.get(e.pinIndex)?.file!==fileOf(f)?[[e.pinIndex,f] as const]:[];});
+      const pending=new Set<()=>void>();
+      let stopped=false;
+      const next=()=>{
+        const job=todo.shift();
+        if(stopped||!job)return;
+        const [pin,f]=job;
+        const off=wear("all",pin,f,ok=>{
+          pending.delete(off);
+          if(ok&&!stopped){allWorn.get(pin)?.off();allWorn.set(pin,{file:fileOf(f),off});}
+          next();
+        });
+        pending.add(off);
+      };
+      for(let i=0;i<FACE_PARALLEL;i++)next();
+      stopQueue=()=>{stopped=true;pending.forEach(off=>off());pending.clear();};
+      return stopQueue;
     };
     const regionTagsAt=createRegionTags(elves,mineIndex);
 
@@ -446,7 +490,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         occupied.push({x,y});
       }
     });
-    return ()=>{clearFace();showFace.current=()=>()=>{};canvas.removeEventListener("webglcontextlost",glLost);
+    return ()=>{clearFace();clearFaces();showFace.current=()=>()=>{};showFaces.current=()=>()=>{};canvas.removeEventListener("webglcontextlost",glLost);
       container.replaceChildren();controls.dispose();canvas.removeEventListener("pointerdown",down);
       canvas.removeEventListener("pointermove",moveP);canvas.removeEventListener("pointerup",up);
       canvas.removeEventListener("pointercancel",cancel);observer.disconnect();visibility.disconnect();renderer.setAnimationLoop(null);scene.traverse(o=>{
@@ -454,6 +498,10 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
     });envScene.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();(o.material as THREE.Material).dispose();}});moon.shadow.dispose();renderer.dispose();};
   // eslint-disable-next-line react-hooks/exhaustive-deps -- sceneKey 가 data 에서 3D 에 쓰는 값을 대신한다 (스티커 주소 등 안 쓰는 값이 바뀔 때는 다시 만들지 않는다)
   },[sceneKey,glAttempt,tools]);
+  // 전체 보기의 얼굴: 섬 응답의 characterFaceUrl 이 바뀌면(만료로 새 주소가 오면) 다시 입혀요. 장면은 다시 만들지 않아요
+  const faceKey=JSON.stringify(data.pins.map(p=>p.characterFaceUrl??null));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- faceKey 가 data.pins 의 얼굴 주소를 대신한다
+  useEffect(()=>showFaces.current(data.pins.map(p=>p.characterFaceUrl)),[sceneKey,glAttempt,tools,faceKey]);
   useEffect(()=>{
     if(focusPin!==null && focusFace)return showFace.current(focusPin,focusFace);
   },[sceneKey,glAttempt,tools,focusPin,focusFace]);
