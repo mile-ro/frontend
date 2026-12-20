@@ -118,9 +118,9 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
       const w=worn.get(pin),model=w?.focus??w?.all;
       elf.body.remove(...elf.body.children).add(...(model?[model]:plain.get(pin)??[]));
     };
-    const wear=(layer:"focus"|"all",pin:number,face:string|FaceTexture,settled?:()=>void)=>{
-      if(!elves.some(e=>e.pinIndex===pin)){settled?.();return ()=>{};}
-      let active=true;
+    const wear=(layer:"focus"|"all",pin:number,face:string|FaceTexture,settled?:(ok:boolean)=>void)=>{
+      if(!elves.some(e=>e.pinIndex===pin)){settled?.(false);return ()=>{};}
+      let active=true,ok=false;
       let restore=()=>{};
       void Promise.resolve(typeof face==="string"?loadFaceTexture(face):face).then(({canvas,skin})=>{
         if(!active)return;
@@ -131,6 +131,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         const w=worn.get(pin)??{};
         worn.set(pin,w);
         w[layer]=model;
+        ok=true;
         dress(pin);
         restore=()=>{
           if(w[layer]===model)delete w[layer];
@@ -145,7 +146,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         if(now-(faceTried.get(file)??0)<FACE_RETRY_GAP)return;
         faceTried.set(file,now);
         faceExpired.current();
-      }).finally(()=>settled?.());
+      }).finally(()=>settled?.(ok));
       return ()=>{
         active=false;
         restore();
@@ -158,19 +159,31 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
       return clearFace;
     };
     // 전체 보기: 섬 응답에 얼굴이 있는 요정 모두에게 입혀요. 얼굴 사진을 한꺼번에 받지 않게 FACE_PARALLEL 장씩 이어서 불러요
-    let clearFaces=()=>{};
+    // 섬을 다시 받으면 주소의 ? 뒤만 새로 와요. 파일(? 앞)이 같은 얼굴은 그대로 두고, 실패했거나 처음 보는 얼굴만 받아요
+    const fileOf=(url:string)=>url.split("?")[0];
+    const allWorn=new Map<number,{file:string;off:()=>void}>();
+    let stopQueue=()=>{};
+    const clearFaces=()=>{stopQueue();allWorn.forEach(w=>w.off());allWorn.clear();};
     showFaces.current=(faces)=>{
-      const offs:(()=>void)[]=[];
-      const todo=faces.flatMap((f,i)=>f?[[i,f] as const]:[]);
+      stopQueue();
+      allWorn.forEach((w,pin)=>{if(!faces[pin]){w.off();allWorn.delete(pin);}});
+      const todo=elves.flatMap(e=>{const f=faces[e.pinIndex];return f&&allWorn.get(e.pinIndex)?.file!==fileOf(f)?[[e.pinIndex,f] as const]:[];});
+      const pending=new Set<()=>void>();
       let stopped=false;
       const next=()=>{
         const job=todo.shift();
         if(stopped||!job)return;
-        offs.push(wear("all",job[0],job[1],next));
+        const [pin,f]=job;
+        const off=wear("all",pin,f,ok=>{
+          pending.delete(off);
+          if(ok&&!stopped){allWorn.get(pin)?.off();allWorn.set(pin,{file:fileOf(f),off});}
+          next();
+        });
+        pending.add(off);
       };
       for(let i=0;i<FACE_PARALLEL;i++)next();
-      clearFaces=()=>{stopped=true;offs.splice(0).forEach(off=>off());};
-      return clearFaces;
+      stopQueue=()=>{stopped=true;pending.forEach(off=>off());pending.clear();};
+      return stopQueue;
     };
     const regionTagsAt=createRegionTags(elves,mineIndex);
 
