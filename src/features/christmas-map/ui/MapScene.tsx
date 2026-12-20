@@ -5,6 +5,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { MILESTONES, type DecorId, isOpen, needShort, needText, openCount, progressOf, progressText } from "@/entities/christmas-map/milestones";
 import { decorIcon } from "@/entities/christmas-map/decor";
+import { useRefreshMileMaps } from "@/entities/christmas-map/api";
 import type { MileMap } from "@/entities/christmas-map/model";
 import { ELF_HEIGHT, createIsland } from "@/entities/christmas-map/island";
 import { createRegionTags, type RegionTag } from "@/entities/christmas-map/region-tags";
@@ -16,6 +17,9 @@ import { loadFaceTexture, type FaceTexture } from "@/seasons/christmas/face-text
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { Icon, PixelIcon } from "@/shared/ui";
 import styles from "./MapScene.module.css";
+
+const FACE_RETRY_GAP=60_000; // 새 주소는 5분 유효해요. 1분 안에 또 못 불러오면 만료가 아니라 파일 문제라 다시 받지 않아요
+const faceTried=new Map<string,number>(); // 얼굴 파일(주소에서 ? 앞) → 마지막으로 섬을 다시 받은 시각
 
 const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
 const ENVELOPE_Y=-.4; // 포커스 봉투 높이(NDC). 화면 높이 70% — ElfFocus .bottom 과 맞춰요
@@ -51,6 +55,9 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
   // 장면(WebGL)을 다시 만들지 정하는 키. 3D 에 쓰는 값만 담아서, 스티커 주소(presigned URL)처럼 3D 에 안 쓰는 값이 바뀌어도 장면을 새로 만들지 않는다.
   const sceneKey=useMemo(()=>JSON.stringify([data.ownerSigunguCode,unreadMark,mineIndex,data.pins.map(p=>[p.envelopeDesign,p.departureSigunguCode,p.departedAt,p.arrivedAt,p.openedAt,p.senderNickname])]),[data,unreadMark,mineIndex]);
   const showFace=useRef<(pin:number,face:string|FaceTexture)=>()=>void>(()=>()=>{});
+  const refreshMaps=useRefreshMileMaps();
+  const faceExpired=useRef(refreshMaps);
+  useEffect(()=>{faceExpired.current=refreshMaps;});
   const frameRef=useRef(focusFrame);
   useEffect(()=>{frameRef.current=focusFrame;});
   const focusChange=useRef(onFocusChange);
@@ -119,7 +126,14 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
           disposeMilo(model);
           map.dispose();
         };
-      },()=>{});
+      },()=>{
+        // 얼굴 주소(5분 유효)가 만료돼 못 불러오면 섬을 다시 받아요. 새 주소가 오면 이 효과가 다시 돌며 얼굴을 입혀요
+        if(!active||typeof face!=="string"||!/^https?:/.test(face))return;
+        const file=face.split("?")[0],now=Date.now();
+        if(now-(faceTried.get(file)??0)<FACE_RETRY_GAP)return;
+        faceTried.set(file,now);
+        faceExpired.current();
+      });
       clearFace=()=>{
         active=false;
         restore();
