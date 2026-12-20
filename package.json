@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "sync:sigungu": "node scripts/sync-sigungu.mjs",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "e2e:dev-smoke": "playwright test -c playwright.dev-smoke.config.ts"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.4",

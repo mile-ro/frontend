@@ -45,3 +45,5 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
+/e2e-smoke-results/
+/e2e-smoke-report/
