@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useBackToClose } from "@/shared/lib/back-to-close";
-import { KAKAO_TO_ME, MANAGE_LINK_WARNING, manageKakaoText } from "@/shared/lib/kakao";
+import { KAKAO_TO_ME, manageKakaoText } from "@/shared/lib/kakao";
 import { copyText } from "@/shared/lib/copy-text";
-import { Button, LinkBox, PixelIcon } from "@/shared/ui";
+import { Button, LinkBox, PixelIcon, SendToMeHowTo } from "@/shared/ui";
 import { MiloFace } from "@/seasons/ui/MiloFace";
 import styles from "./MiloTour.module.css";
 
@@ -16,7 +16,7 @@ import styles from "./MiloTour.module.css";
  * - 1~4 는 막을 누르면 넘어가고 「건너뛰기」는 5 로 가요. 5 는 건너뛸 수 없어요. 저장(복사 · 카톡 열기)해야 6 으로 가요
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
- * - 「나와의 채팅」으로 보내기(KAKAO_TO_ME)는 버튼 위 경고 · 카톡 글 첫 줄로 친구에게 보내지 않게 알려요 (#178). 카톡 열기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
+ * - 「나와의 채팅」으로 보내기(KAKAO_TO_ME): 열쇠 자리에 보내는 법을 짧은 동작(SendToMeHowTo)으로 보여 주고, 카톡 글 첫 줄로 친구에게 보내지 않게 알려요 (#178). 카톡 열기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
  *   카톡 창을 연 것만으로는 보냈는지 알 수 없어서(닫고 돌아와도 true), 돌아오면 「다음」을 직접 눌러야 저장한 걸로 보고 넘어가요. 「카카오톡 다시 열기」는 글자 버튼으로 둬요 (#174)
  * - 링크 칸(LinkBox)은 보여 주지 않고 카톡 「나와의 채팅」으로만 보내요. 카톡을 못 열면 복사로 대신하고, 복사도 막히면 그때만 링크 칸을 꺼내 길게 눌러 복사하게 해요
  * - 레이어는 body 바로 아래라 앱 폭(480px) 칸이에요. 넓은 화면에서도 구멍이 제자리에 오게, 비출 곳은 레이어 기준 좌표로 재요
@@ -191,11 +191,10 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
             <p className={styles.cardLine} aria-live="polite" onClick={finish}>{typed}<span className={styles.caret} data-done={done ? "" : undefined} aria-hidden /></p>
           </div>
 
-          <div className={styles.keyArt} aria-hidden><PixelIcon name="key" size={56} /></div>
+          <div className={styles.howTo}><SendToMeHowTo /></div>
           <ul className={styles.facts}>
             <li><PixelIcon name="mail" size={20} /><span><b>12월 25일</b>, 내게 온 편지를 모두 읽는 링크예요</span></li>
             <li data-one-line=""><PixelIcon name="player" size={20} /><span>잃어버리면 <b>프로필</b>에서 다시 받아요</span></li>
-            <li className={styles.warn}><PixelIcon name="key" size={20} /><span><b>나만 가지는 열쇠예요.</b> {MANAGE_LINK_WARNING}</span></li>
           </ul>
           {/* 링크는 보여 주지 않고 카톡 「나와의 채팅」으로만 보내요. 카톡도 복사도 막힌 브라우저에서만 길게 눌러 복사하게 링크를 꺼내요 */}
           {copyFailed && !saved && <LinkBox kind="manage" url={manageUrl} />}

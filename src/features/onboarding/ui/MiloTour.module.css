@@ -52,16 +52,13 @@
   flex: 1; min-height: 64px; padding: 12px 14px; border-radius: 16px 16px 16px 6px; background: rgba(255, 255, 255, 0.07);
   font-size: 15px; line-height: 21px; white-space: pre-line; word-break: keep-all;
 }
-.keyArt { display: grid; place-items: center; margin: 16px 0 0; filter: drop-shadow(0 0 18px var(--gold-haze)); animation: key-turn 2.8s ease-in-out infinite; }
+.howTo { display: grid; place-items: center; margin: 14px 0 0; } /* 열쇠 자리: 「나와의 채팅」에 보내는 법 (#178) */
 .facts { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 16px; padding: 0; list-style: none; }
 .facts li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-size: 14px; line-height: 20px; color: var(--on-dark-sub); word-break: keep-all; }
 .facts li > :first-child { flex: none; margin-top: 0; }
 .facts b { font-weight: 400; color: var(--on-dark); }
 .ok { display: flex; justify-content: center; gap: 6px; margin-top: 10px; font-size: 14px; line-height: 20px; color: var(--glow-green); }
 .alert { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--gold); text-align: center; word-break: keep-all; }
-/* 「나만」 경고 (#178): 사실 줄 맨 아래. 붉은 유리 줄 */
-.facts li.warn { background: rgb(207 67 62 / 0.16); box-shadow: inset 0 0 0 1px rgb(207 67 62 / 0.5); }
-.facts li.warn b { color: #ff9b95; }
 .facts li[data-one-line] { white-space: nowrap; } /* 한 줄로. 왼쪽 요정 아이콘이 오른쪽 위 프로필 버튼과 같은 그림이라 「오른쪽 위」는 줄였어요 */
 .actions { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; }
 .ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
@@ -79,8 +76,7 @@
 @keyframes milo-bob { 50% { transform: translateY(-4px); } }
 @keyframes blink { 50% { opacity: 0; } }
 @keyframes nudge { 50% { transform: translateX(3px); } }
-@keyframes key-turn { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-12deg); } 90% { transform: rotate(8deg); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .hole, .talk, .card, .milo, .keyArt, .more[data-show], .caret, .point::after { animation: none; transition: none; }
+  .hole, .talk, .card, .milo, .more[data-show], .caret, .point::after { animation: none; transition: none; }
 }

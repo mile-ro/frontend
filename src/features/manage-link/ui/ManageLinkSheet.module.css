@@ -1,6 +1,2 @@
 .link { width: 100%; text-align: left; }
-/* 「나만」 경고 (#178) */
-.warn { display: flex; align-items: flex-start; gap: 8px; width: 100%; margin-top: -8px; padding: 10px 12px; border-radius: 12px; background: rgb(207 67 62 / 0.16); border: 1px solid rgb(207 67 62 / 0.5); text-align: left; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); word-break: keep-all; }
-.warn > :first-child { flex: none; margin-top: 1px; }
-.warn b { font-weight: 400; color: #ff9b95; } /* 열쇠 카드(MiloTour .warn)와 같은 밤 바탕 경고색 */
 .alert { margin-top: -8px; font-size: 14px; line-height: 21px; color: var(--text-sub); }
