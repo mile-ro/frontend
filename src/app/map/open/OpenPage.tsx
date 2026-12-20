@@ -80,7 +80,9 @@ export function OpenPage() {
   }, [recovered, map.data, show, router]);
 
   const island = readMap ?? map.data;
-  const focusFace = useOpenedFace(focusPin === null ? null : island?.pins[focusPin]?.letterId);
+  const focusedPin = focusPin === null ? null : island?.pins[focusPin];
+  const openedFace = useOpenedFace(focusedPin?.letterId);
+  const focusFace = openedFace ?? focusedPin?.characterFaceUrl ?? null; // 열어 본 편지의 얼굴이 먼저, 아니면 섬 응답의 얼굴
   // 편지 팝업에서 넘기면 섬도 그 요정에게 다가가요
   const focusLetter = useCallback((letterId: number) => {
     const at = island?.pins.findIndex((p) => p.letterId === letterId) ?? -1;
