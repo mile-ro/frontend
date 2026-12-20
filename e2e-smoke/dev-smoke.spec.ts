@@ -102,7 +102,7 @@ function watch(page: Page, origin: string) {
     const paths = new Set([...faceUrls].map(facePath));
     return net.filter((n) => n.method === "GET" && !n.url.includes("/api/") && paths.has(facePath(n.url)));
   };
-  return { net, logs, pageErrors, blocked, faceUrls, stats, faceRequests, origin };
+  return { net, logs, pageErrors, blocked, faceUrls, stats, faceRequests, facePath, origin };
 }
 type Watch = ReturnType<typeof watch>;
 
@@ -212,6 +212,9 @@ test("1 최초 진입: 얼굴 렌더링 · 콘솔 · 네트워크 · 얼굴 요�
   const reqs = w.faceRequests();
   const bad = reqs.filter((n) => n.failure || pending(n) || (n.status ?? 0) >= 400); // 응답이 아직 없는 요청도 성공으로 세지 않아요
   const stillPending = reqs.filter(pending).length;
+  // 섬에 서는 요정의 얼굴 파일마다 성공(2xx~3xx)한 요청이 하나는 있어야 해요. 일부만 불러오고 멈추는 회귀를 잡아요
+  const okPaths = new Set(reqs.filter((n) => !n.failure && n.status !== undefined && n.status < 400).map((n) => w.facePath(n.url)));
+  const missing = [...new Set([...w.faceUrls].map(w.facePath))].filter((u) => !okPaths.has(u));
   const g = await gl(page);
   if (faces === 0) {
     const why = w.stats.faceAll === 0
@@ -220,7 +223,7 @@ test("1 최초 진입: 얼굴 렌더링 · 콘솔 · 네트워크 · 얼굴 요�
     record("얼굴 텍스처 렌더링", "NOT TESTED", `${why}(얼굴이 있는 요정이 서는 마일섬 주소로 다시 돌려야 해요)`);
     record("얼굴 이미지 요청", "NOT TESTED", why);
   } else {
-    record("얼굴 이미지 요청 성공", reqs.length > 0 && bad.length === 0 ? "PASS" : "FAIL", `섬에 서는 요정의 얼굴 ${faces}개(응답 전체 ${w.stats.faceAll}개) · 요청 ${reqs.length}번 · 실패 ${bad.length}번 (그중 응답 없음 ${stillPending}번)`);
+    record("얼굴 이미지 요청 성공", missing.length === 0 && bad.length === 0 ? "PASS" : "FAIL", `섬에 서는 요정의 얼굴 ${new Set([...w.faceUrls].map(w.facePath)).size}개(응답 전체 ${w.stats.faceAll}개) · 요청 ${reqs.length}번 · 실패 ${bad.length}번 (그중 응답 없음 ${stillPending}번) · 못 받은 얼굴 ${missing.length}개${missing.length ? ": " + missing.slice(0, 3).map((u) => new URL(u).pathname).join(", ") : ""}`);
     record("얼굴 텍스처 렌더링(간접)", g.canvasUploads > 0 ? "PASS" : "FAIL", `WebGL 캔버스 업로드 ${g.canvasUploads}회 / 전체 업로드 ${g.uploads}회 (요정 몸 텍스처도 섞여요)`);
     const byUrl = new Map<string, number>();
     for (const n of reqs) byUrl.set(n.url, (byUrl.get(n.url) ?? 0) + 1);
