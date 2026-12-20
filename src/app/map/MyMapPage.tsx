@@ -86,7 +86,9 @@ export function MyMapPage() {
   const open = useOpenWithToken();
   const renew = useRenewManageLink(me.data?.milemapId ?? "");
   const map = useMileMap(me.data?.milemapId ?? null);
-  const focusFace = useOpenedFace(focusPin === null ? null : map.data?.pins[focusPin]?.letterId);
+  const focusedPin = focusPin === null ? null : map.data?.pins[focusPin];
+  const openedFace = useOpenedFace(focusedPin?.letterId);
+  const focusFace = openedFace ?? focusedPin?.characterFaceUrl ?? null; // 열어 본 편지의 얼굴이 먼저, 아니면 섬 응답의 얼굴
   const untilOpen = useUntilOpen();
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
