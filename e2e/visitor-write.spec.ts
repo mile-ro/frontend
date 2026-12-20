@@ -276,3 +276,33 @@ test("내 마일섬이 있는 브라우저: 「내 마일섬 보기」로 /map �
   await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
   await expect(page.getByRole("alertdialog")).toBeHidden(); // 모달 없는 빈 칸이 아니라 섬이 보여요
 });
+
+/** /api/me 응답을 테스트가 풀어 줄 때까지 잡아 둬요 (시간으로 맞추면 느린 환경에서 어긋나요) */
+const holdMe = (page: import("@playwright/test").Page) =>
+  page.addInitScript(() => {
+    const g = globalThis as { __mockMeGate?: Promise<void>; __releaseMe?: () => void };
+    g.__mockMeGate = new Promise<void>((done) => { g.__releaseMe = done; });
+  });
+const releaseMe = (page: import("@playwright/test").Page) =>
+  page.evaluate(() => (globalThis as { __releaseMe?: () => void }).__releaseMe?.());
+
+test("내 마일섬이 있는 브라우저: 내 상태(/api/me)가 아직 안 왔을 때 눌러도 기다렸다가 모달을 띄워요", async ({ page }) => {
+  await holdMe(page);
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click(); // 섬은 떴지만 me 는 아직
+  await page.waitForTimeout(500);
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`)); // 기다리는 중에는 넘어가지 않아요
+  await releaseMe(page);
+  await expect(page.getByRole("alertdialog", { name: "혜지님, 이미 마일섬이 있어요!" })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+});
+
+test("내 마일섬이 있는 브라우저: 내 상태가 2초 넘게 안 오면 기다리기를 멈추고 모달 없이 쓰기 화면으로 가요", async ({ page }) => {
+  await holdMe(page);
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  await page.getByRole("button", { name: "편지 쓰기" }).click();
+  await page.waitForTimeout(2_500); // 기다리는 한도(2초)를 넘겨요
+  await releaseMe(page); // 세션 시작 뒤 me 를 다시 받는 단계가 끝나도록 풀어 줘요 (이 응답은 이미 늦었어요)
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`), { timeout: 20_000 });
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+});

@@ -24,6 +24,7 @@ import { stepElf } from "@/entities/christmas-map/island-shape";
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
 const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(글 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
+const WAIT_ME_MS = 2000; // 「편지 쓰기」를 눌렀는데 내 상태(/api/me)가 아직 안 왔을 때 기다리는 최대 시간. 넘으면 모달 없이 진행해요
 const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 시간(VisitorMapScreen.module.css data-leaving 과 같아요)
 
 /**
@@ -131,6 +132,28 @@ export function VisitorMapPage() {
     }
   };
 
+  // 내 마일섬이 있는지 모르는 채(me 로딩 중)로 누르면 모달을 건너뛰지 않게 잠깐 기다려요. 실패 · 시간 초과면 모른 채로 기존대로 진행해요
+  const onWriteTap = async () => {
+    if (busy.current) return;
+    let mine = Boolean(me.data?.milemapId);
+    if (me.isPending) {
+      busy.current = true;
+      setWriting(true);
+      try {
+        const waited = await Promise.race([
+          me.refetch({ cancelRefetch: false }), // 이미 가는 요청을 그대로 기다려요(끊고 다시 보내면 더 늦어져요)
+          new Promise<null>((done) => setTimeout(() => done(null), WAIT_ME_MS)),
+        ]);
+        mine = Boolean(waited?.data?.milemapId);
+      } finally {
+        busy.current = false;
+        setWriting(false);
+      }
+    }
+    if (mine) setHasMineOpen(true);
+    else await onWrite();
+  };
+
   const { pins, name, ownerSigunguCode } = map.data;
   const focused = focusPin === null ? null : pins[focusPin];
   const loading = !shown;
@@ -168,7 +191,7 @@ export function VisitorMapPage() {
         />
       )}
       writing={writing}
-      onWrite={() => (me.data?.milemapId ? setHasMineOpen(true) : void onWrite())}
+      onWrite={() => void onWriteTap()}
       onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
       onMine={() => router.push("/map")}
       toast={toast}
