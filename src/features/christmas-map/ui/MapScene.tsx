@@ -20,7 +20,8 @@ import styles from "./MapScene.module.css";
 
 const FACE_RETRY_GAP=60_000; // 새 주소는 5분 유효해요. 1분 안에 또 못 불러오면 만료가 아니라 파일 문제라 다시 받지 않아요
 const FACE_PARALLEL=3; // 전체 보기에서 얼굴 사진을 동시에 받는 장 수
-const faceTried=new Map<string,number>(); // 얼굴 파일(주소에서 ? 앞) → 마지막으로 섬을 다시 받은 시각
+const FACE_RETRY_MAX=3; // 같은 파일로 섬을 다시 받는 최대 횟수. 파일이 정말 없으면 1분마다 끝없이 받지 않고 기본 얼굴로 둬요
+const faceTried=new Map<string,{at:number;n:number}>(); // 얼굴 파일(주소에서 ? 앞) → 마지막으로 섬을 다시 받은 시각 · 횟수
 
 const FOCUS_ZOOM=4.6; // 요정을 눌렀을 때 확대(섬 전체 거리 ÷ 4.6). 요정 얼굴이 보이고 둘레 섬도 조금 보여요
 const ENVELOPE_Y=-.4; // 포커스 봉투 높이(NDC). 화면 높이 70% — ElfFocus .bottom 과 맞춰요
@@ -132,6 +133,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
         worn.set(pin,w);
         w[layer]=model;
         ok=true;
+        if(typeof face==="string")faceTried.delete(face.split("?")[0]); // 불러왔으면 다시 정상이에요. 정상 만료가 쌓여 상한에 걸리지 않게 지워요
         dress(pin);
         restore=()=>{
           if(w[layer]===model)delete w[layer];
@@ -142,9 +144,9 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
       },()=>{
         // 얼굴 주소(5분 유효)가 만료돼 못 불러오면 섬을 다시 받아요. 새 주소가 오면 이 효과가 다시 돌며 얼굴을 입혀요
         if(!active||typeof face!=="string"||!/^https?:/.test(face))return;
-        const file=face.split("?")[0],now=Date.now();
-        if(now-(faceTried.get(file)??0)<FACE_RETRY_GAP)return;
-        faceTried.set(file,now);
+        const file=face.split("?")[0],now=Date.now(),t=faceTried.get(file);
+        if(t&&(now-t.at<FACE_RETRY_GAP||t.n>=FACE_RETRY_MAX))return;
+        faceTried.set(file,{at:now,n:(t?.n??0)+1});
         faceExpired.current();
       }).finally(()=>settled?.(ok));
       return ()=>{
