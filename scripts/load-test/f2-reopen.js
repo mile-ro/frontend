@@ -1,0 +1,61 @@
+// F2: 12/25 0시 직후, 기다리던 화면들이 마일섬을 다시 부르는 부하. dev 전용(운영 주소는 막혀 있어요).
+//   k6 run -e BASE=https://dev.hanmadi.link -e MAP=<public id> -e USERS=300 [-e HOST_IP=<dev 사설 IP> -e ALLOWED_HOST_IP=<같은 값>] scripts/load-test/f2-reopen.js
+// 화면 코드(entities/christmas-map/lib/countdown.ts useRefetchAtOpen)와 같게:
+//  - 첫 요청은 0~2초 사이에 흩어져요(JITTER_MS)
+//  - 이후 1.5초마다 최대 40번 다시 불러요(RETRY_MS, MAX_RETRY). 앞 요청이 안 끝났으면 취소하고 새로 보내요 → 요청 시간 제한 1.5초
+// dev 는 12/25 전이라 응답이 늘 COLLECTING 이에요. 그래서 "열리는 순간"이 아니라 재조회 부하만 재현해요(40번을 다 채우는 쪽 = 최악 가정).
+// /api/me 는 이 재조회에 안 들어 있어서(invalidateQueries 가 마일섬 키만 건드려요) 보내지 않아요.
+import http from "k6/http";
+import { check, sleep } from "k6";
+import { Counter, Rate, Trend } from "k6/metrics";
+
+const BASE = __ENV.BASE || "";
+const MAP = __ENV.MAP || "";
+const USERS = Number(__ENV.USERS || 300);
+const HOST_IP = __ENV.HOST_IP || "";
+const OK_BASE = ["https://dev.hanmadi.link", "http://localhost:3000"];
+if (!OK_BASE.includes(BASE) || !MAP) throw new Error("BASE 는 dev 주소만, MAP 은 필수예요: " + BASE);
+const ALLOWED_HOST_IP = (__ENV.ALLOWED_HOST_IP || "").split(",").filter(Boolean); // dev 사설 IP 는 레포에 적지 않고 실행할 때 따로 넘겨요
+if (HOST_IP && !ALLOWED_HOST_IP.includes(HOST_IP)) throw new Error("허용되지 않은 HOST_IP: " + HOST_IP);
+
+const RETRY_MS = 1500, MAX_RETRY = 40, JITTER_MS = 2000;
+
+const timedOut = new Rate("f2_timed_out"); // 1.5초 안에 답이 없어 끊은 요청
+const serverErr = new Rate("f2_5xx");
+const okMs = new Trend("f2_ok_ms", true); // 1.5초 안에 끝난 요청의 시간
+const firstOk = new Trend("f2_first_ok_ms", true); // 시작부터 첫 정상 응답까지(다시 부르기 포함)
+const reqs = new Counter("f2_requests");
+
+export const options = {
+  scenarios: { f2: { executor: "per-vu-iterations", vus: USERS, iterations: 1, maxDuration: "120s", gracefulStop: "10s" } },
+  hosts: HOST_IP ? { "dev.hanmadi.link": HOST_IP } : {},
+  discardResponseBodies: false,
+  noConnectionReuse: false,
+  thresholds: {
+    f2_5xx: [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "10s" }],
+    f2_timed_out: ["rate<0.05"],
+    f2_ok_ms: ["p(95)<1000"],
+    f2_first_ok_ms: ["p(99)<10000"],
+  },
+};
+
+export default function reopen() {
+  const t0 = Date.now();
+  sleep(Math.random() * (JITTER_MS / 1000));
+  let got = false;
+  for (let i = 0; i <= MAX_RETRY; i++) {
+    const tick = Date.now();
+    const res = http.get(`${BASE}/api/milemaps/${MAP}`, { timeout: `${RETRY_MS}ms`, redirects: 0, responseCallback: http.expectedStatuses(200) });
+    reqs.add(1);
+    const to = res.status === 0;
+    timedOut.add(to);
+    serverErr.add(res.status >= 500);
+    if (!to && res.status === 200) {
+      okMs.add(res.timings.duration);
+      if (!got) { got = true; firstOk.add(Date.now() - t0); }
+      check(res, { "내용에 id": (r) => String(r.body).includes(MAP) });
+    }
+    const wait = RETRY_MS - (Date.now() - tick);
+    if (i < MAX_RETRY && wait > 0) sleep(wait / 1000);
+  }
+}

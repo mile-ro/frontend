@@ -47,3 +47,7 @@ next-env.d.ts
 /playwright-report/
 /e2e-smoke-results/
 /e2e-smoke-report/
+
+# 부하 시험 산출물 (scripts/load-test)
+/scripts/load-test/assets.json
+/scripts/load-test/results/
