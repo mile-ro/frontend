@@ -8,7 +8,7 @@ set -uo pipefail
 BASE=${1:?BASE}; MAP=${2:?mapId}; RATE=${3:?rate}; MUSIC=${4:-0}; STEP_S=${5:-180}; HOST_IP=${6:-}
 DIR=$(cd "$(dirname "$0")" && pwd); OUT="$DIR/results/$(date +%Y%m%d-%H%M%S)-r$RATE-music$MUSIC"; mkdir -p "$OUT"
 echo "=== rate=$RATE/s music=$MUSIC step=${STEP_S}s start=$(date +%T)"
-k6 run -q ${HOST_IP:+-e HOST_IP=$HOST_IP -e ALLOWED_HOST_IP=${ALLOWED_HOST_IP:?HOST_IP 를 쓰려면 ALLOWED_HOST_IP 도 같은 값으로 환경변수에 넣어요}} -e BASE="$BASE" -e MAP="$MAP" -e RATES="$RATE" -e MUSIC="$MUSIC" -e STEP_S="$STEP_S" ${ENC:+-e ENC=$ENC} \
+k6 run -q ${HOST_IP:+-e HOST_IP=$HOST_IP -e ALLOWED_HOST_IP=${ALLOWED_HOST_IP:?HOST_IP 를 쓰려면 ALLOWED_HOST_IP 도 같은 값으로 환경변수에 넣어요}} ${ALLOWED_BASE:+-e ALLOWED_BASE=$ALLOWED_BASE} -e BASE="$BASE" -e MAP="$MAP" -e RATES="$RATE" -e MUSIC="$MUSIC" -e STEP_S="$STEP_S" ${ENC:+-e ENC=$ENC} \
   --summary-export "$OUT/summary.json" "$DIR/f1-first-visit.js" > "$OUT/k6.txt" 2>&1
 rc=$?
 egrep "visit_ms\.|http_req_failed\.|dropped|data_received|✗|✓|level=error" "$OUT/k6.txt" || true

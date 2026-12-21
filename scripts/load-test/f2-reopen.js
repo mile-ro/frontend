@@ -13,7 +13,7 @@ const BASE = __ENV.BASE || "";
 const MAP = __ENV.MAP || "";
 const USERS = Number(__ENV.USERS || 300);
 const HOST_IP = __ENV.HOST_IP || "";
-const OK_BASE = ["https://dev.hanmadi.link", "http://localhost:3000"];
+const OK_BASE = ["https://dev.hanmadi.link", "http://localhost:3000", ...(__ENV.ALLOWED_BASE || "").split(",").filter(Boolean)]; // 임시 시험 서버 이름은 실행할 때 따로 넘겨요
 if (!OK_BASE.includes(BASE) || !MAP) throw new Error("BASE 는 dev 주소만, MAP 은 필수예요: " + BASE);
 const ALLOWED_HOST_IP = (__ENV.ALLOWED_HOST_IP || "").split(",").filter(Boolean); // dev 사설 IP 는 레포에 적지 않고 실행할 때 따로 넘겨요
 if (HOST_IP && !ALLOWED_HOST_IP.includes(HOST_IP)) throw new Error("허용되지 않은 HOST_IP: " + HOST_IP);
