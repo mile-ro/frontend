@@ -10,11 +10,15 @@ const origin = new URL(base).origin;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices["Pixel 7"], locale: "ko-KR", timezoneId: "Asia/Seoul", ignoreHTTPSErrors: true });
 await ctx.addCookies([{ name: "session", value: session, domain: "lt.internal", path: "/", secure: true, httpOnly: true, sameSite: "Lax" }]);
+// 프론트는 오픈 시각을 코드의 12/25 0시로 보고, 시각은 응답 Date 헤더(serverNow)로 맞춘다.
+// 그래서 응답 Date 를 "DB 의 opens_at 이 12/25 0시가 되도록" 옮겨 준다. 백엔드 판정은 DB opens_at 과 실제 시각을 쓴다.
+const SHIFT = Date.parse("2026-12-25T00:00:00+09:00") - Number(opensAtMs);
 // 다른 origin 으로는 나가지 않는다(이미지 서명 URL 등은 건너뛰고 기록만)
 const skipped = new Set();
-await ctx.route("**/*", (r) => {
+await ctx.route("**/*", async (r) => {
   if (new URL(r.request().url()).origin !== origin) { skipped.add(new URL(r.request().url()).origin); return r.abort(); }
-  return r.continue();
+  const res = await r.fetch({ maxRedirects: 0 });
+  return r.fulfill({ response: res, headers: { ...res.headers(), date: new Date(Date.now() + SHIFT).toUTCString() } });
 });
 const page = await ctx.newPage();
 const log = [];
@@ -30,7 +34,11 @@ page.on("response", (res) => pending.push((async () => {
 await page.goto(`${base}/map`, { waitUntil: "networkidle" });
 const loadedAt = Date.now();
 // 0시 지나 /map/open 으로 넘어갈 때까지 (최대 2분)
-await page.waitForURL(/\/map\/open/, { timeout: 120_000 });
+await page.waitForURL(/\/map\/open/, { timeout: 120_000 }).catch(async (e) => {
+  await page.screenshot({ path: "transition-fail.png" });
+  console.error(JSON.stringify(log.slice(-20)));
+  throw e;
+});
 const switchedAt = Date.now();
 await page.waitForLoadState("networkidle");
 await page.waitForTimeout(8000);
