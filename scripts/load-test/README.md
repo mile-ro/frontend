@@ -1,6 +1,6 @@
 # 부하 시험 (dev 전용, 이슈 #162)
 
-운영(milero.kr)에는 쏘지 않아요. 스크립트가 `https://dev.hanmadi.link`(와 localhost)만 허용해요. 결과 해석은 이슈 #162 코멘트를 보세요.
+운영에는 쏘지 않아요. 스크립트가 `https://dev.hanmadi.link`(와 localhost)만 허용해요. 임시 시험 서버는 실행할 때 `ALLOWED_BASE=<주소>` 환경변수로 넘겨요. 시험 내용과 결과는 [docs/load-test-2026-12-22.md](../../docs/load-test-2026-12-22.md), 이슈 #162를 보세요.
 
 ## 준비
 - [k6](https://k6.io) 와 Playwright(`npm ci` 후 `npx playwright install chromium`).
@@ -19,4 +19,9 @@ ENC=identity scripts/load-test/run-f1.sh ...   # 압축 없는 응답(원인 확
 ```bash
 k6 run -e BASE=https://dev.hanmadi.link -e MAP=<mapId> -e USERS=300 scripts/load-test/f2-reopen.js
 ```
-dev 는 12/25 전이라 응답이 늘 COLLECTING 이에요. 열리는 순간이 아니라 화면 코드의 재조회 부하(첫 요청 0~2초 분산, 1.5초마다 최대 40번, 1.5초 안에 답이 없으면 끊고 다시)만 재현해요.
+dev 는 12/25 전이라 응답이 늘 COLLECTING 이에요. 열리는 순간이 아니라 화면 코드의 재조회 부하(첫 요청 0~3초 분산, 3초마다 최대 20번, 3초 안에 답이 없으면 끊고 다시)만 재현해요. 값은 화면 코드(`countdown.ts`)와 같아요. 바꾸기 전 값은 `-e RETRY_MS=1500 -e MAX_RETRY=40 -e JITTER_MS=2000` 으로 재현해요.
+
+## 임시 서버로 운영과 같은 구성을 시험할 때
+- 운영과 같은 구성(frontend 2 + backend 2)을 임시 EC2에 띄우고 같은 VPC의 다른 EC2에서 쏴요. 끝나면 둘 다 지워요.
+- 사설 이름은 발생기의 `/etc/hosts` 에 넣고 `K6_INSECURE_SKIP_TLS_VERIFY=true ALLOWED_BASE=https://<이름>` 을 함께 넘겨요.
+- 시험 전후로 서버가 막 시작했는지(차가운지)를 기록해요. 같은 부하도 결과가 크게 달라져요(보고서 6-5).
