@@ -163,7 +163,7 @@ async function createStory(card: InviteCard, themeEl: Element) {
     }
     ctx.font = `33px ${font}`;
     ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
-    ctx.fillText("링크", W / 2, 900);
+    ctx.fillText("링크", W / 2, 945); // 「요정 N명」 줄과 트리 별 끝(약 1114) 사이 가운데
 
     // 섬
     island.render(t);
