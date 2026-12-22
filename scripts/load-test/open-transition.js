@@ -40,7 +40,8 @@ export const options = {
 
 const took = new Trend("transition_ms", true);
 const dropped = new Rate("transition_dropped");
-const H = { "Accept-Encoding": "gzip, deflate, br", "User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) k6-open" };
+// ENC=identity 로 압축 없이 받아 병목이 Next 의 실시간 압축인지 가른다(원인 확인용)
+const H = { "Accept-Encoding": __ENV.ENC || "gzip, deflate, br", "User-Agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) k6-open" };
 
 export default function () {
   const [, sess, mapId] = owners[OFFSET + __VU - 1];
