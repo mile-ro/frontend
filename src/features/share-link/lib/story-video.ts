@@ -17,7 +17,7 @@ export const STORY_SECONDS = 8;
 const FPS = 30;
 const STILL_AT = 2.2; // 그림 카드는 첫 말풍선이 떠 있는 때
 // 섬: 1080×860 으로 그려 0.8 배로 얹어요. 위아래 · 양옆을 비워 스토리 화면 가장자리(글자 · 버튼)에 가리지 않게
-const ISLAND_W = 1080, ISLAND_H = 860, ISLAND_K = 0.8, ISLAND_X = (W - ISLAND_W * ISLAND_K) / 2, ISLAND_Y = 1000;
+const ISLAND_W = 1080, ISLAND_H = 860, ISLAND_K = 0.8, ISLAND_X = (W - ISLAND_W * ISLAND_K) / 2, ISLAND_Y = 1090;
 const BUBBLES = [
   { elf: 1, from: 0.7, to: 3.7 }, // 왼쪽 앞 (산타)
   { elf: 2, from: 4.1, to: 7.3 }, // 오른쪽 앞 (루돌프)
@@ -130,7 +130,7 @@ async function createStory(card: InviteCard, themeEl: Element) {
     // 밤하늘 + 섬 뒤 따뜻한 불빛
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(W / 2, 1400, 30, W / 2, 1400, 520);
+    const glow = ctx.createRadialGradient(W / 2, 1490, 30, W / 2, 1490, 520);
     glow.addColorStop(0, lamp);
     glow.addColorStop(1, "transparent");
     ctx.globalAlpha = 0.16;
