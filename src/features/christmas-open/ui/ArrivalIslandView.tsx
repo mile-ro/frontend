@@ -2,7 +2,7 @@
 
 import { type RefObject, useEffect, useRef } from "react";
 import type { MiloOutfit } from "@/seasons/christmas/milo-3d";
-import type { ArrivalIsland } from "../lib/arrival-island";
+import type { ArrivalIsland } from "@/seasons/christmas/arrival-island";
 import styles from "./OpenScreens.module.css";
 
 /**
@@ -20,7 +20,7 @@ export function ArrivalIslandView({ outfits, snapshot, paused = false }: { outfi
   const key = outfits.join(",");
   useEffect(() => {
     let gone = false;
-    import("../lib/arrival-island").then(({ createArrivalIsland }) => {
+    import("@/seasons/christmas/arrival-island").then(({ createArrivalIsland }) => {
       if (gone || !canvas.current) return;
       const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       island.current = createArrivalIsland(canvas.current, { outfits: key ? (key.split(",") as MiloOutfit[]) : [], reducedMotion });

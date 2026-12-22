@@ -21,5 +21,6 @@ export const endpoints = {
   // 세션
   sessions: "/api/sessions", // POST 본문 없음 → 201 새 세션(Set-Cookie) · 200 이미 있음
   me: "/api/me", //             GET → { milemapId, milemapName, draftLetterId } · 401 NO_SESSION = 처음 온 사람
+  writerCount: "/api/stats/writers", // GET → { count } 편지를 봉인한 사람 수(세션 없이, 서버 1분 캐시). 스토리 카드 「요정 N명이 함께하는 중」
   milemaps: "/api/milemaps", // POST { name, sigunguCode } → 201 { milemapId, shareUrl, manageUrl(이때 한 번뿐) }
 } as const;

@@ -1,10 +1,12 @@
-/* 스토리에 링크 스티커 붙이는 법 (8초 반복). 위치는 휴대폰 안 % (카드 점선 칸: 가운데, 위에서 83%) */
+/* 스토리에 링크 스티커 붙이는 법 (8초 반복). 위치는 휴대폰 안 %. 스티커를 놓는 곳 --drop: 12/25 카드 점선 칸은 위에서 83%, 편지 받기 카드 「링크」 글자는 49%(945/1920) */
 .wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .phone {
   --t: 8s;
   position: relative; width: min(232px, calc((100dvh - 360px) * 9 / 16)); min-width: 150px; aspect-ratio: 9 / 16; overflow: hidden;
   border-radius: 18px; border: 3px solid rgb(255 255 255 / 0.85); background: var(--night-ground); box-shadow: var(--shadow-night-glass);
+  --drop: 83%;
 }
+.wrap[data-spot="link"] .phone { --drop: 49%; }
 .phone img { display: block; width: 100%; height: 100%; }
 
 /* 위 도구: Aa · 스티커 · 음악 */
@@ -55,8 +57,8 @@
   54% { scale: 1; left: 50%; top: 33%; } 56% { scale: 0.75; } 58% { scale: 1; left: 50%; top: 33%; opacity: 1; }
   62% { opacity: 0; left: 50%; top: 40%; }
   67% { opacity: 0; left: 50%; top: 45%; } 70% { opacity: 1; left: 50%; top: 45%; scale: 0.85; }
-  84% { opacity: 1; left: 50%; top: 83%; scale: 0.85; }
-  88%, 100% { opacity: 0; left: 50%; top: 83%; scale: 1; }
+  84% { opacity: 1; left: 50%; top: var(--drop); scale: 0.85; }
+  88%, 100% { opacity: 0; left: 50%; top: var(--drop); scale: 1; }
 }
 @keyframes tapIcon { 0%, 14% { background: rgb(0 0 0 / 0.45); } 15%, 19% { background: rgb(255 255 255 / 0.9); color: #111; } 21%, 100% { background: rgb(0 0 0 / 0.45); } }
 @keyframes tray { 0%, 18% { transform: translateY(100%); } 22%, 31% { transform: none; } 35%, 100% { transform: translateY(100%); } }
@@ -67,8 +69,8 @@
 @keyframes sticker {
   0%, 62% { opacity: 0; top: 45%; scale: 0.6; }
   66% { opacity: 1; top: 45%; scale: 1.08; } 69% { scale: 1; top: 45%; }
-  84%, 96% { opacity: 1; top: 83%; scale: 1; }
-  100% { opacity: 0; top: 83%; }
+  84%, 96% { opacity: 1; top: var(--drop); scale: 1; }
+  100% { opacity: 0; top: var(--drop); }
 }
 
 /* 설명: 동작에 맞춰 한 줄씩 */
@@ -85,7 +87,7 @@
 /* 동작 줄이기: 멈춘 채 마지막 모습 + 세 줄 */
 @media (prefers-reduced-motion: reduce) {
   .phone *, .captions li { animation: none !important; }
-  .sticker { opacity: 1; top: 83%; }
+  .sticker { opacity: 1; top: var(--drop); }
   .captions { gap: 2px; }
   .captions li { grid-area: auto; opacity: 1; }
 }

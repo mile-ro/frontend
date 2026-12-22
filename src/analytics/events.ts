@@ -11,7 +11,7 @@ export const sidoOf = (sigunguCode: string) => sigunguCode.slice(0, 2) as SidoCo
 
 // story_link: 인스타 단계 ① 링크 복사, story_card: 카드 공유창 · 내려받기, story_capture: 크게 보기로 캡처(공유가 안 되는 인앱)
 // share_sheet: 카카오 SDK 대신 기기 공유창으로 링크 보내기
-type Method = "kakao" | "copy" | "story_link" | "story_card" | "story_capture" | "share_sheet";
+type Method = "kakao" | "copy" | "story_link" | "story_card" | "story_video" | "story_capture" | "share_sheet";
 type Param = boolean | number | SidoCode | Method;
 
 export interface AnalyticsEvents {

@@ -9,4 +9,7 @@
 - **카톡 채팅방**: 카카오 공유(`shared/lib/kakao` `sendCardToKakao`, 미리보기와 같은 그림 카드) → 키가 없거나 막히면 기기 공유창 → 그것도 안 되면 링크 복사.
 - **규칙**: 복사가 막히면 `shared/ui/LinkBox`(share)를 보여 길게 눌러 복사하게 해요.
 - **유입 구분**: 나가는 링크에 누른 버튼마다 `utm_source`(`instagram` · `kakao` · `copy` · `share_sheet`)를 붙여요(`lib/with-source`). 관리 링크에는 붙이지 않아요.
+- **스토리 영상(#195)**: 편지 받기 카드는 픽셀 글씨 「Merry Christmas!」 · 「요정 N명이 함께하는 중」(편지를 봉인한 사람 수 `entities/stats`, `GET /api/stats/writers`, backend#96) · 「링크」 자리 · 동그란 눈섬(C05 와 같은 3D, `seasons/christmas/arrival-island` `createStoryIsland`)이에요.
+  같은 카드를 8초 MP4(1080×1920, H.264)로 브라우저에서 만들어요(`lib/story-video`, mediabunny · WebCodecs): 요정이 콩콩 뛰고 트리 불빛이 반짝이고, 앞 요정 둘이 차례로 말풍선을 띄워요.
+  영상 파일을 공유창으로 넘길 수 없거나 H.264 로 만들 수 없거나 WebGL 이 없으면 만들지 않고 그림 카드(PNG) 그대로예요. 사용자 수를 못 받으면 그 줄만 빼요
 - **폴더**: `ui/ShareScreen`. 카드 그리기(canvas)는 C06-s 카드와 같이 쓰므로 `shared/lib/story-card`. 누구에게나 같은 부분은 바탕 그림 한 장(`public/seasons/christmas/story-base.webp`, 1080×1920)이고 이름 줄만 그 위에 그려요

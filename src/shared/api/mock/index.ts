@@ -76,6 +76,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     return ok({ milemapId: own ? OWNER_MAP_ID : null, milemapName: own?.name ?? null, hasMailbox: !!own, draftLetterId: draft?.letterId ?? null, emailVerified: false });
   }],
 
+  ["GET", /^\/api\/stats\/writers$/, () => ok({ count: 755 })], // 스토리 카드 작성자 수 (#195)
+
   // ── 2. 마일섬 ──
   ["POST", /^\/api\/milemaps$/, (_, body) => {
     if (!store.hasSession) return noSession();

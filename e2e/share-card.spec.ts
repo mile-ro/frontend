@@ -8,6 +8,8 @@ test("「카드 저장하기」: 공유창이 끝나면, 저장했는지 알 수
   await page.addInitScript(() => {
     Object.defineProperty(navigator, "canShare", { value: () => true, configurable: true });
     Object.defineProperty(navigator, "share", { value: () => Promise.resolve(), configurable: true });
+    // 영상(#195)은 만들지 않는 브라우저로: 이 테스트는 그림 카드 저장을 봐요
+    Object.defineProperty(window, "VideoEncoder", { value: undefined, configurable: true });
   });
   await page.goto("/map");
   await page.getByRole("button", { name: "편지 받기" }).click();
