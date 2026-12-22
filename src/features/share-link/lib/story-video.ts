@@ -1,6 +1,6 @@
 /**
  * 편지 받기 스토리 카드 · 영상 (#195). 1080×1920, 위에서부터
- * 픽셀 글씨 「Merry Christmas!」 · 「✦ 요정 N명이 함께하는 중 ✦」 · 「링크」(링크 스티커 자리) · 동그란 눈섬(트리 + 요정 넷).
+ * 픽셀 글씨(보통 굵기) 「Merry Christmas!」 · 「✦ 요정 N명이 함께하는 중 ✦」 · 「링크」(링크 스티커 자리) · 동그란 눈섬(트리 + 요정 넷).
  * 영상(8초, MP4 H.264)에서는 요정이 콩콩 뛰고 트리 불빛이 반짝이고 눈이 내려요. 앞 요정 둘이 차례로 말풍선을 띄워요
  * (왼쪽 「○○님이 마일섬에 초대했어요」 → 오른쪽 「링크를 눌러 편지를 남겨요!」).
  * - 섬은 C05 와 같은 3D 눈섬(seasons/christmas/arrival-island)을 화면에 붙이지 않은 canvas 에 한 장면씩 그려 2D 카드에 얹어요
@@ -16,14 +16,14 @@ const H = 1920;
 export const STORY_SECONDS = 8;
 const FPS = 30;
 const STILL_AT = 2.2; // 그림 카드는 첫 말풍선이 떠 있는 때
-// 섬: 1080×860 으로 그려 카드 아래쪽에 얹어요
-const ISLAND_W = 1080, ISLAND_H = 860, ISLAND_K = 1, ISLAND_X = (W - ISLAND_W * ISLAND_K) / 2, ISLAND_Y = 1040;
+// 섬: 1080×860 으로 그려 0.8 배로 얹어요. 위아래 · 양옆을 비워 스토리 화면 가장자리(글자 · 버튼)에 가리지 않게
+const ISLAND_W = 1080, ISLAND_H = 860, ISLAND_K = 0.8, ISLAND_X = (W - ISLAND_W * ISLAND_K) / 2, ISLAND_Y = 1000;
 const BUBBLES = [
   { elf: 1, from: 0.7, to: 3.7 }, // 왼쪽 앞 (산타)
   { elf: 2, from: 4.1, to: 7.3 }, // 오른쪽 앞 (루돌프)
 ] as const;
 
-const BUBBLE_SIZE = 33, BUBBLE_MAX = 700; // 말풍선 글씨 크기(갈무리 3배) · 글줄 최대 폭
+const BUBBLE_SIZE = 30, BUBBLE_MAX = 620; // 말풍선 글씨 크기 · 글줄 최대 폭
 const ease = (k: number) => 1 + 2.4 * (k - 1) ** 3 + 1.4 * (k - 1) ** 2; // 살짝 넘쳤다 돌아오기
 const clamp01 = (k: number) => Math.min(1, Math.max(0, k));
 
@@ -42,7 +42,7 @@ async function createStory(card: InviteCard, themeEl: Element) {
   const gl = Object.assign(document.createElement("canvas"), { width: ISLAND_W, height: ISLAND_H });
   const island = createStoryIsland(gl, ISLAND_W, ISLAND_H);
   if (!island) return null;
-  await Promise.all([document.fonts?.load(`700 154px ${font}`), document.fonts?.load(`44px ${font}`)]).catch(() => {});
+  await Promise.all([document.fonts?.load(`121px ${font}`), document.fonts?.load(`33px ${font}`)]).catch(() => {});
 
   const canvas = Object.assign(document.createElement("canvas"), { width: W, height: H });
   const ctx = canvas.getContext("2d");
@@ -66,9 +66,9 @@ async function createStory(card: InviteCard, themeEl: Element) {
     }
     return size;
   };
-  const titleSize = fit11("Christmas!", "700", 900, 154);
+  const titleSize = fit11("Christmas!", "400", 720, 121); // 보통 굵기(굵게는 너무 두꺼워요)
   const countText = card.count === null ? null : `요정 ${card.count.toLocaleString("ko-KR")}명이 함께하는 중`;
-  const countSize = countText ? fit11(countText, "400", 760, 44) : 0;
+  const countSize = countText ? fit11(countText, "400", 640, 33) : 0;
 
   const sparkle = (x: number, y: number, r: number, alpha: number) => {
     ctx.save();
@@ -90,7 +90,7 @@ async function createStory(card: InviteCard, themeEl: Element) {
   const bubble = (text: string, head: { x: number; y: number }, k: number, alpha: number) => {
     const size = BUBBLE_SIZE;
     ctx.font = `${size}px ${font}`;
-    const bw = ctx.measureText(text).width + 56, bh = size + 40;
+    const bw = ctx.measureText(text).width + 48, bh = size + 32;
     const tipY = head.y - 14, by = tipY - 18 - bh;
     const bx = Math.min(W - 36 - bw, Math.max(36, head.x - bw / 2));
     ctx.save();
@@ -130,7 +130,7 @@ async function createStory(card: InviteCard, themeEl: Element) {
     // 밤하늘 + 섬 뒤 따뜻한 불빛
     ctx.fillStyle = ground;
     ctx.fillRect(0, 0, W, H);
-    const glow = ctx.createRadialGradient(W / 2, 1460, 30, W / 2, 1460, 620);
+    const glow = ctx.createRadialGradient(W / 2, 1400, 30, W / 2, 1400, 520);
     glow.addColorStop(0, lamp);
     glow.addColorStop(1, "transparent");
     ctx.globalAlpha = 0.16;
@@ -150,20 +150,20 @@ async function createStory(card: InviteCard, themeEl: Element) {
     ctx.textAlign = "center";
     ctx.textBaseline = "alphabetic";
     ctx.fillStyle = onDark;
-    ctx.font = `700 ${titleSize}px ${font}`;
-    ctx.fillText("Merry", W / 2, 480);
-    ctx.fillText("Christmas!", W / 2, 480 + titleSize * 1.05);
+    ctx.font = `${titleSize}px ${font}`;
+    ctx.fillText("Merry", W / 2, 520);
+    ctx.fillText("Christmas!", W / 2, 520 + titleSize * 1.1);
     ctx.textBaseline = "middle";
     if (countText) {
       ctx.font = `${countSize}px ${font}`;
       const half = ctx.measureText(countText).width / 2;
-      ctx.fillText(countText, W / 2, 750);
-      sparkle(W / 2 - half - 52, 748, 22, 0.65 + 0.35 * Math.sin(t * 3));
-      sparkle(W / 2 + half + 52, 748, 22, 0.65 + 0.35 * Math.sin(t * 3 + 1.7));
+      ctx.fillText(countText, W / 2, 760);
+      sparkle(W / 2 - half - 40, 758, 16, 0.65 + 0.35 * Math.sin(t * 3));
+      sparkle(W / 2 + half + 40, 758, 16, 0.65 + 0.35 * Math.sin(t * 3 + 1.7));
     }
-    ctx.font = `44px ${font}`;
+    ctx.font = `33px ${font}`;
     ctx.fillStyle = "rgba(255, 255, 255, 0.38)";
-    ctx.fillText("링크", W / 2, 960);
+    ctx.fillText("링크", W / 2, 900);
 
     // 섬
     island.render(t);
