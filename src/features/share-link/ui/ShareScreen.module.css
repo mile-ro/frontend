@@ -24,3 +24,5 @@
 
 .fallback { display: flex; flex-direction: column; gap: 8px; margin: 0 var(--gutter) 16px; }
 .fallback p { font-size: 13px; line-height: 19px; color: var(--on-dark-sub); }
+/* 인스타 안내 아래 영상 진행률. 첫 버튼은 그동안에도 「카드 저장하기」예요 */
+.making { margin: 10px var(--gutter) 0; text-align: center; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); }

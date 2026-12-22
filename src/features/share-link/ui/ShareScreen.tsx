@@ -31,15 +31,19 @@ import { StoryHowTo } from "./StoryHowTo";
  * - 나가는 링크에는 누른 버튼마다 utm_source 를 붙여요(lib/with-source). 친구가 어느 공유로 들어왔는지 GA 에서 나눠 봐요
  * - variant: 같은 흐름에 카드 · 글자만 바꿔 써요. 12/25 「스토리에 자랑하기」(C06-s, #134)는 app/map/open 이 넘겨 줘요
  * - 영상(#195, 편지 받기 카드만): 그림 카드를 그린 뒤 같은 카드를 8초 MP4 로 만들어요(lib/story-video). 다 되면 미리 보기가 영상으로 바뀌고
- *   인스타 첫 버튼이 「영상 저장하기」가 돼요. 만드는 동안은 「영상 만드는 중 N%」. 만들 수 없거나 영상 공유가 막히면 그림 카드 그대로예요
- * - 카드의 「요정 N명이 함께하는 중」은 편지를 봉인한 사람 수(entities/stats). 받을 때까지 기다렸다 그리고, 못 받으면 그 줄만 빼요
+ *   인스타 첫 버튼이 「영상 저장하기」가 돼요. 만드는 동안은 첫 버튼이 「카드 저장하기」 그대로이고 진행률은 안내 아래에 따로 보여요.
+ *   만들 수 없으면 그림 카드 그대로, 영상 공유가 막히면 첫 버튼을 「카드 저장하기」로 되돌려요(다시 누르게 하고, 저절로 다시 공유하지 않아요)
+ * - 카드의 「요정 N명이 함께하는 중」은 편지를 봉인한 사람 수(entities/stats). 최대 1.5초만 기다리고, 늦거나 못 받으면 그 줄만 빼고 그려요
  */
+const COUNT_WAIT_MS = 1500;
+
 export type ShareVariant = {
   title: string;
   sub: string;
   alt: string; // 카드 그림 설명
   kakao: { title: string; description: string; button: string };
   draw: (themeEl: Element) => Promise<Blob>; // 1080×1920 카드
+  spot?: "dashed" | "link"; // 링크 스티커를 놓을 자리(StoryHowTo). 기본은 카드 아래 점선 칸
   video?: (themeEl: Element, onProgress: (p: number) => void, signal: AbortSignal) => Promise<Blob | null>; // 같은 카드의 MP4. 못 만들면 null
   event: "share_link_share" | "story_share";
 };
@@ -58,6 +62,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
     },
     draw: (el) => drawInviteStill({ name, count }, el),
     video: (el, onProgress, signal) => makeInviteVideo({ name, count }, el, onProgress, signal),
+    spot: "link", // 카드 가운데 「링크」 글자
     event: "share_link_share",
   };
   const { draw, event } = v;
@@ -67,13 +72,21 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
   const [card, setCard] = useState<{ url: string; file: File } | null>(null);
   const [video, setVideo] = useState<{ url: string; file: File } | null>(null);
   const [making, setMaking] = useState<number | null>(null); // 영상 만드는 중 (0~1). null = 안 만들어요 · 다 됐어요 · 못 만들어요
+  const [videoBlocked, setVideoBlocked] = useState(false); // 영상 공유가 거부됐어요. 그 뒤로는 그림 카드를 저장해요
+  const [countLate, setCountLate] = useState(false); // 작성자 수를 1.5초 넘게 기다렸어요
   const [mode, setMode] = useState<"pick" | "insta">("pick");
   const [copyFailed, setCopyFailed] = useState<ShareSource | null>(null); // 복사가 막힌 버튼. 링크 박스도 같은 링크를 보여요
   const [full, setFull] = useState(false); // 캡처용 크게 보기
   useBackToClose(true, onClose);
   useBackToClose(mode === "insta", () => setMode("pick"));
 
-  const waiting = !variant && writers.isPending; // 편지 받기 카드는 작성자 수를 받은 뒤 그려요
+  // 편지 받기 카드는 작성자 수를 받은 뒤 그려요. 숫자 줄은 없어도 되는 정보라 1.5초만 기다려요(요청 제한 시간 15초를 다 기다리지 않아요)
+  const waiting = !variant && writers.isPending && !countLate;
+  useEffect(() => {
+    if (!waiting) return;
+    const t = window.setTimeout(() => setCountLate(true), COUNT_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [waiting]);
   useEffect(() => {
     const el = box.current;
     if (!el || waiting) return;
@@ -120,7 +133,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
     show("링크를 복사했어요", { done: true });
   };
   const canShare = !!card && canShareFile(card.file);
-  const canShareVideo = !!video && canShareFile(video.file);
+  const canShareVideo = !!video && !videoBlocked && canShareFile(video.file);
   const capture = () => {
     setFull(true);
     send("story_capture");
@@ -149,8 +162,10 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
         send("story_video");
         show("저장했다면 사진첩에서 확인해 주세요");
       })
-      .catch((e) => { // 닫은 건 그대로, 막힌 건 그림 카드 캡처로
-        if (!(e instanceof DOMException && e.name === "AbortError")) capture();
+      .catch((e) => { // 닫은 건 그대로. 막히면 첫 버튼을 「카드 저장하기」로 바꾸고 다시 누르게 해요(누른 직후가 아니면 공유창이 또 막혀요)
+        if (e instanceof DOMException && e.name === "AbortError") return;
+        setVideoBlocked(true);
+        show("영상은 저장할 수 없어요. 카드로 저장해 주세요");
       });
   };
   const kakao = async () => {
@@ -192,7 +207,6 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
         cta={insta ? (
           <>
             {canShareVideo ? <Button onClick={saveVideo}>영상 저장하기</Button>
-              : making !== null && canShare ? <Button disabled aria-live="polite">영상 만드는 중 {Math.round(making * 100)}%</Button>
               : <Button onClick={saveCard} disabled={!card}>{canShare || !card ? "카드 저장하기" : "카드 캡처하기"}</Button>}
             <Button variant="secondary" className={styles.ghost} onClick={() => void storyLink()}>링크 복사</Button>
             {canShare && <Button variant="text" onClick={capture}>저장이 안 되면 캡처하기</Button>}
@@ -211,7 +225,10 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
             // eslint-disable-next-line @next/next/no-img-element
             : card && <img src={card.url} alt={alt} />}
         </div>
-        {insta && <StoryHowTo card={card?.url ?? null} />}
+        {insta && <StoryHowTo card={card?.url ?? null} spot={v.spot} />}
+        {insta && making !== null && canShare && (
+          <p className={styles.making} aria-live="polite">영상 만드는 중 {Math.round(making * 100)}% · 다 되면 영상으로 저장할 수 있어요</p>
+        )}
         {copyFailed && (
           <div className={styles.fallback}>
             <LinkBox kind="share" url={withSource(shareUrl, copyFailed)} onCopy={() => void copyLink(copyFailed)} />
