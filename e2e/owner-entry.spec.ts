@@ -11,9 +11,12 @@ test.describe("세션 없음", () => {
     await expect(page.getByRole("button", { name: "열기" })).toBeVisible();
   });
 
-  test("6b. 쿠키를 잃은 주인이 자기 공유 링크로 와도 「이미 있어요」로 C09 에 가요 (isOwner=false)", async ({ page }) => {
+  test("6b. 쿠키를 잃은 주인이 자기 공유 링크로 와도 「나도 받아 보기」 → 「이미 마일섬이 있으신가요?」로 C09 에 가요 (isOwner=false)", async ({ page }) => {
     await page.goto(`/c/${OWNER_MAP_ID}`);
-    await page.getByRole("button", { name: "이미 있어요" }).click();
+    await expect(page.getByRole("button", { name: "이미 있어요" })).toHaveCount(0);
+    await page.getByRole("button", { name: "나도 받아 보기" }).click();
+    await expect(page).toHaveURL(/\/start$/);
+    await page.getByRole("link", { name: "이미 마일섬이 있으신가요?" }).click();
     await expect(page).toHaveURL(/\/map$/);
     await expect(page.getByRole("heading", { name: /이 기기엔\s*마일섬이 없어요/ })).toBeVisible();
   });

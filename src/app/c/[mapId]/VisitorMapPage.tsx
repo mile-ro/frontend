@@ -29,7 +29,7 @@ const LEAVE_MS = 300; // 「편지 쓰기」를 누르고 섬이 사라지는 �
 
 /**
  * /c/[mapId] = C01 친구 마일섬. 공유 링크(스토리)로 들어온 사람이 로그인 없이 봐요.
- * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「이미 있어요」로 /map(C09)에 가요
+ * - 주인(쿠키가 있는 주인, isOwner)이면 /map 으로. 쿠키를 잃은 주인은 친구처럼 보여서 「나도 받아 보기」 → /start 의 「이미 마일섬이 있으신가요?」로 /map(C09)에 가요
  * - 「편지 쓰기」: 내 마일섬이 이미 있으면 먼저 묻고(「편지 쓰기」 계속 · 「내 마일섬 보기」 /map), 세션이 없으면 POST /api/sessions 후 /c/[mapId]/write (C02)
  * - 「나도 받아 보기」: 이미 마일섬이 있으면 /map, 없으면 /start (A02)
  * - 12/25 0시가 지나면(status 가 COLLECTING 이 아님) 새 편지를 못 남겨요
@@ -182,6 +182,7 @@ export function VisitorMapPage() {
           regionCount={pins.filter((p) => p.departureSigunguCode === focused.departureSigunguCode).length}
           nickname={focused.senderNickname}
           owner={name}
+          visitor
           untilOpen={closed ? 0 : untilOpen}
           onBack={() => setFocusPin(null)}
           flat={flat}
@@ -193,7 +194,6 @@ export function VisitorMapPage() {
       writing={writing}
       onWrite={() => void onWriteTap()}
       onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
-      onMine={() => router.push("/map")}
       toast={toast}
       dialog={
         <Dialog

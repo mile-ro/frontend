@@ -534,21 +534,24 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
   // 마일스톤 장식: 처음엔 모두 숨겨 두고 setDecor 로 열린 것 · 미리 보는 것만 보여요
   const decorGroup=new T.Group();group.add(decorGroup);
   const decorItems=new Map<DecorId,{object:T.Object3D;update:(t:number)=>void;view:{target:T.Vector3;zoom:number}}>();
+  // 주인이 지도에서 눌러 장식 보관함을 여는 장식(트리 · 오두막 · 기차). 맞은 조각의 userData.decorId 로 어떤 장식인지 알아요
+  const decorTargets:T.Object3D[]=[];
+  const tag=(o:T.Object3D,id:DecorId)=>{o.traverse(c=>{c.userData.decorId=id;});decorTargets.push(o);};
   if(decor){
     if(treeSpot){
       // 내 동네 트리는 섬을 만들 때부터 별만 달고 서 있어요. 마일스톤 「트리 장식」(편지 1통)은 장식볼 · 전구만 붙여요
       const xmas=christmasTree();xmas.scale.setScalar(.4);xmas.position.copy(treeSpot);xmas.rotation.y=.4;
       const star=halo(.8,.85);star.position.set(treeSpot.x,treeSpot.y+.68,treeSpot.z);
-      decorGroup.add(xmas,star);
+      decorGroup.add(xmas,star);tag(xmas,"tree");
       decorItems.set("tree",{object:xmas.userData.ornaments as T.Group,update:t=>(xmas.userData.twinkle as (t:number)=>void)(t),view:{target:treeSpot.clone().add(new T.Vector3(0,.3,0)),zoom:2.3}});
     }
     if(cabinSpot){
-      const c=cabin();c.position.copy(cabinSpot);c.rotation.y=-.35+.7*(cabinSpot.x>.5?1:0);c.scale.setScalar(1.1);
+      const c=cabin();c.position.copy(cabinSpot);c.rotation.y=-.35+.7*(cabinSpot.x>.5?1:0);c.scale.setScalar(1.1);tag(c,"cabin");
       decorItems.set("cabin",{object:c,update:t=>(c.userData.update as (t:number)=>void)(t),view:{target:cabinSpot.clone().add(new T.Vector3(0,.25,0)),zoom:2.3}});
     }
     const bulbs=coastBulbs(coastlines,.1,16);
     decorItems.set("bulbs",{object:bulbs.points,update:bulbs.update,view:{target:new T.Vector3(.45,.55,.45),zoom:1}});
-    const sky=skyTrain(new T.Vector3(.6,2.1,-7.2),3.4,1);
+    const sky=skyTrain(new T.Vector3(.6,2.1,-7.2),3.4,1);tag(sky,"train");
     decorItems.set("train",{object:sky,update:t=>(sky.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.1,-2.5),zoom:.85}});
     const lights=aurora(new T.Vector3(.5,.6,-9.5),13);
     decorItems.set("aurora",{object:lights,update:t=>(lights.userData.update as (t:number)=>void)(t),view:{target:new T.Vector3(.5,1.3,-3),zoom:.8}});
@@ -575,6 +578,6 @@ export function createIsland(ownerCode:string, pins:IslandPin[], {unreadMark=fal
 
   /** 지역 기준점(땅 위). 첫 화면이 섬을 돌려 세울 때 써요 */
   const anchorOf=(code:string)=>{const p=point(code);return p?new T.Vector3(p.x,ground(p.x,p.z),p.z):null;};
-  return {group,animate,elves,hop,setView,anchorOf,coastlines,setDecor,decorView,
+  return {group,animate,elves,hop,setView,anchorOf,coastlines,setDecor,decorView,decorTargets,
     districtCodeAt:(x:number,z:number)=>centers[districtAt(x,z)].code};
 }
