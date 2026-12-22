@@ -13,7 +13,7 @@ import styles from "./MiloTour.module.css";
  * A4 · A5 마일로 온보딩 (#132). 마일섬을 처음 만든 직후, 섬 위에 어두운 막을 깔고 마일로가 말하듯 한 줄씩 알려 줘요.
  * 설명하는 곳(편지 수 · 카운트다운 · 마일스톤 · 「편지 받기」)만 밝게 비춰요. 그 자리는 화면 쪽에 붙은 data-tour 로 찾아요.
  * 1. 섬 → 2. 요정이 편지를 들고 와요(섬) → 3. 카운트다운 → 4. 마일스톤 → 5. 관리 링크(설명 + 저장) → 6. 「편지 받기」
- * - 1~4 는 막을 누르면 넘어가고 「건너뛰기」는 5 로 가요. 5 는 건너뛸 수 없어요. 저장(복사 · 카톡 열기)해야 6 으로 가요
+ * - 1~4 는 막을 누르면 넘어가고 「건너뛰기」(화면 왼쪽 위, 말풍선 밖)는 5 로 가요. 5 는 건너뛸 수 없어요. 저장(복사 · 카톡 열기)해야 6 으로 가요
  * - 잃어버려도 지도 오른쪽 위 프로필(메뉴)에서 새로 받을 수 있다고 알려요
  * - 관리 링크 원본은 부모(app/map)가 메모리에서 넘겨줘요. 이 화면도 저장소에 넣지 않아요
  * - 「나와의 채팅」으로 보내기(KAKAO_TO_ME): 열쇠 자리에 보내는 법을 짧은 동작(SendToMeHowTo)으로 보여 주고, 카톡 글 첫 줄로 친구에게 보내지 않게 알려요 (#178). 카톡 열기는 부모가 sendToKakao 로 넘겨줘요(shared/lib/kakao, 테스트하기 쉽게 화면이 넣어 줘요). 못 열면 false → 복사
@@ -161,6 +161,10 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
         <button type="button" className={styles.tapTarget} style={{ left: rect.x, top: rect.y, width: rect.w, height: rect.h }} onClick={onDone} aria-label="편지 받기" />
       )}
 
+      {/* 건너뛰기: 말풍선(눌러서 계속) 안에 있으면 넘기다 잘못 눌려 카운트다운 · 마일스톤을 건너뛰어서, 말풍선 밖 화면 왼쪽 위에 둬요 (#193) */}
+      {at < FIRST_LINK_STEP && (
+        <button type="button" className={styles.skip} onClick={() => setAt(FIRST_LINK_STEP)}>건너뛰기</button>
+      )}
       {!card && (
         <div className={styles.talk} data-below={bubbleBelow ? "" : undefined} onClick={next} key={id}>
           <MiloFace size={64} className={styles.milo} />
@@ -173,9 +177,6 @@ export function MiloTour({ name, manageUrl, countdown, sendToKakao, onSaved, onD
             ) : (
               <div className={styles.foot}>
                 {dots}
-                {at < FIRST_LINK_STEP && (
-                  <button type="button" className={styles.skip} onClick={(e) => { e.stopPropagation(); setAt(FIRST_LINK_STEP); }}>건너뛰기</button>
-                )}
                 <span className={styles.more} data-show={done ? "" : undefined} aria-hidden>눌러서 계속</span>
               </div>
             )}

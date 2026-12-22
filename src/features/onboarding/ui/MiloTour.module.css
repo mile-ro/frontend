@@ -65,7 +65,11 @@
 .ask { margin-top: 10px; font-size: 13px; line-height: 19px; color: var(--on-dark-sub); text-align: center; word-break: keep-all; }
 
 .foot { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
-.skip { margin: -6px 0; padding: 6px 4px; border: 0; background: none; color: var(--on-dark-faint); font-size: 12px; line-height: 16px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* 건너뛰기 (#193): 말풍선 밖 왼쪽 위(헤더 제목 자리, 1~4 단계엔 비추지 않는 곳). 넘기려고 누르는 말풍선과 떨어뜨려요 */
+.skip {
+  position: absolute; z-index: 2; left: var(--gutter); top: calc(env(safe-area-inset-top) + 10px); min-height: 32px; padding: 0 14px; border-radius: 16px;
+  border: 1px solid var(--night-line); background: var(--night-surface); box-shadow: 0 4px 12px rgb(0 0 0 / 0.35); color: var(--on-dark-sub); font-size: 13px; line-height: 30px; cursor: pointer;
+}
 .dots { display: flex; gap: 5px; margin: 0; padding: 0; list-style: none; pointer-events: none; }
 .card > .dots { justify-content: center; margin-bottom: 14px; }
 .dots li { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.22); transition: width 300ms, background 300ms; }
