@@ -31,13 +31,14 @@ export function useUntilOpen(target = OPENS_AT): number | null {
   return left;
 }
 
-const RETRY_MS = 1500;
-const MAX_RETRY = 40;
-const JITTER_MS = 2000;
+const RETRY_MS = 3000;
+const MAX_RETRY = 20;
+const JITTER_MS = 3000;
 
 /**
  * 카운트다운이 0 이 되면 마일섬을 다시 받아요. 서버가 상태를 요청 시점에 계산해서 재조회만 하면 바로 넘어가요.
- * 모두가 0시 정각에 몰리지 않게 첫 요청은 0~2초 흩뜨리고, 아직 COLLECTING 이거나 실패하면 1.5초 간격으로 약 1분까지 다시 받아요.
+ * 모두가 0시 정각에 몰리지 않게 첫 요청은 0~3초 흩뜨리고, 아직 COLLECTING 이거나 실패하면 3초 간격으로 약 1분까지 다시 받아요.
+ * 간격이 짧으면 접속자 수 ÷ 간격만큼 요청이 계속 쌓여서(2000명이 1.5초 간격이면 초당 약 1300건) 서버가 한꺼번에 무너져요. 근거는 이슈 #162.
  */
 export function useRefetchAtOpen(milemapId: string | null, status: string | undefined, untilOpen: number | null) {
   const qc = useQueryClient();
