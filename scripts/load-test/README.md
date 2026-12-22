@@ -35,3 +35,12 @@ node record-open-transition.mjs https://lt.internal <session> <opensAt ms> > tra
 k6 run -e BASE=https://lt.internal -e USERS=50 -e SPREAD=6 [-e ABORT=0] [-e ENC=identity] open-transition.js
 ```
 프론트는 오픈 시각을 코드의 12/25 0시로 봐요. 서버 시계는 옮기지 않고, 임시 DB 의 `opens_at` 과 기록 브라우저가 받는 응답 시각(Date)만 옮겨요.
+
+## 0시 편지 개봉 (#199, 임시 서버 전용)
+주인 N명이 `POST /api/letters/{id}/open` 을 동시에 보내요. `owners.txt` 는 위 #198 의 `owners-seed.js` 로 만들고, 열 편지의 `arrived_at` 이 지난 상태여야 해요. 결과는 [docs/load-test-199-letter-open.md](../../docs/load-test-199-letter-open.md).
+```bash
+k6 run -e BASE=https://lt.internal -e USERS=300 -e SPREAD=6 -e LETTER=0 open-letters.js      # 첫 편지 몰림
+k6 run -e BASE=https://lt.internal -e USERS=2000 -e MODE=seq -e READ_S=8 open-letters.js      # 차례로 읽기
+k6 run -e BASE=https://lt.internal -e USERS=2000 -e WARM=1 -e LETTER=1 open-letters.js        # 연결을 미리 열어 둔 상태
+```
+단계마다 아직 안 연 편지(`LETTER`)를 써요. 이미 연 편지를 다시 열면 처음 열 때의 DB 쓰기가 빠져요.
