@@ -23,6 +23,7 @@ const RETRY_MS = Number(__ENV.RETRY_MS || 3000), MAX_RETRY = Number(__ENV.MAX_RE
 
 const timedOut = new Rate("f2_timed_out"); // 제한 시간(RETRY_MS) 안에 답이 없어 끊은 요청
 const serverErr = new Rate("f2_5xx");
+const unexpected = new Rate("f2_unexpected"); // 200 이 아닌 응답(429 · 4xx · 3xx · 5xx). 시간 초과(status 0)는 f2_timed_out 이 센다
 const okMs = new Trend("f2_ok_ms", true); // 제한 시간 안에 끝난 요청의 시간
 const firstOk = new Trend("f2_first_ok_ms", true); // 시작부터 첫 정상 응답까지(다시 부르기 포함)
 const reqs = new Counter("f2_requests");
@@ -35,6 +36,8 @@ export const options = {
   thresholds: {
     f2_5xx: [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "10s" }],
     f2_timed_out: ["rate<0.05"],
+    f2_unexpected: ["rate<0.01"], // 과부하로 429 등이 오면 성공 응답만 재는 지연 지표가 좋아 보여도 실패로 처리
+    checks: ["rate>0.99"],
     f2_ok_ms: ["p(95)<1000"],
     f2_first_ok_ms: ["p(99)<10000"],
   },
@@ -51,6 +54,7 @@ export default function reopen() {
     const to = res.status === 0;
     timedOut.add(to);
     serverErr.add(res.status >= 500);
+    unexpected.add(!to && res.status !== 200);
     if (!to && res.status === 200) {
       okMs.add(res.timings.duration);
       if (!got) { got = true; firstOk.add(Date.now() - t0); }
