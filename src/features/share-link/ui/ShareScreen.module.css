@@ -20,7 +20,7 @@
 .ghost { background: rgb(255 255 255 / 0.1); border: 1px solid rgb(255 255 255 / 0.28); color: var(--on-dark); }
 /* 위 「인스타 스토리에 올리기」 · 「카드 저장하기」 아래 두께(5px)가 덮지 않게 띄워요 (cta 간격 4px + 6px) */
 .ghost { margin-top: 6px; }
-.card img { display: block; width: 100%; height: 100%; }
+.card img, .card video { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .fallback { display: flex; flex-direction: column; gap: 8px; margin: 0 var(--gutter) 16px; }
 .fallback p { font-size: 13px; line-height: 19px; color: var(--on-dark-sub); }
