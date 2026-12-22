@@ -19,6 +19,8 @@ const owners = new SharedArray("owners", () => open("./owners.txt").split("\n").
 const rec = JSON.parse(open("./transition.json")).requests;
 const rsc = rec.find((r) => r.rsc);
 const statics = rec.filter((r) => r.path.startsWith("/_next/static/")).map((r) => r.path);
+// Next 는 _rsc 값을 요청 헤더(라우터 상태 등)의 해시로 검사해서, 다르면 307 로 돌려보낸다. 브라우저가 보낸 헤더를 그대로 쓴다
+const rscHeaders = Object.fromEntries(Object.entries((rsc && rsc.headers) || {}).filter(([k]) => /^(rsc|next-|accept$)/i.test(k)));
 if (!rsc || !statics.length) throw new Error("transition.json 에 RSC · 정적 파일이 없어요");
 if (owners.length < OFFSET + USERS) throw new Error(`주인이 모자라요: ${owners.length} < ${OFFSET + USERS}`);
 
@@ -47,7 +49,7 @@ export default function () {
   const t0 = Date.now();
   const m = http.get(`${BASE}/api/milemaps/${mapId}`, p("api_map"));
   const okMap = check(m, { "map READY_TO_OPEN": (r) => r.status === 200 && r.json("status") === "READY_TO_OPEN" });
-  const r = http.get(`${BASE}${rsc.path}`, { ...p("rsc"), headers: { ...h, RSC: "1" } });
+  const r = http.get(`${BASE}${rsc.path}`, { ...p("rsc"), headers: { ...h, ...rscHeaders } });
   const okRsc = check(r, { "rsc 200": (x) => x.status === 200 });
   const res = http.batch(statics.map((s) => ["GET", `${BASE}${s}`, null, p("static")]));
   const okStatic = check(res, { "static 모두 200": (xs) => xs.every((x) => x.status === 200) });

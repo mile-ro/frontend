@@ -28,7 +28,7 @@ page.on("response", (res) => pending.push((async () => {
   const u = new URL(res.url());
   if (u.origin !== origin) return;
   const body = await res.body().catch(() => Buffer.alloc(0));
-  log.push({ at: Date.now(), method: req.method(), path: u.pathname + u.search, status: res.status(), bytes: body.length, rsc: !!req.headers()["rsc"], type: res.headers()["content-type"] ?? "" });
+  log.push({ at: Date.now(), method: req.method(), path: u.pathname + u.search, status: res.status(), bytes: body.length, rsc: !!req.headers()["rsc"], ...(req.headers()["rsc"] ? { headers: Object.fromEntries(Object.entries(req.headers()).filter(([k]) => k !== "cookie")) } : {}), type: res.headers()["content-type"] ?? "" });
 })()));
 
 await page.goto(`${base}/map`, { waitUntil: "networkidle" });
