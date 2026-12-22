@@ -32,7 +32,8 @@ export const options = {
   thresholds: {
     transition_ms: ["p(95)<3000"],
     transition_dropped: ["rate==0"],
-    http_req_failed: [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "5s" }],
+    // ABORT=0 이면 끝까지 잰다(한계 찾기). 서버 보호는 바깥에서 메모리를 보고 끊는다
+    http_req_failed: [{ threshold: "rate<0.05", abortOnFail: __ENV.ABORT !== "0", delayAbortEval: "5s" }],
     checks: ["rate>0.99"],
   },
 };
