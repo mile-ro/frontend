@@ -49,7 +49,7 @@ export default function () {
   const [, sess, , ids] = owners[OFFSET + __VU - 1];
   const list = ids.split(",");
   // WARM=1: 실제 브라우저는 0시 재조회 · 화면 전환으로 이미 연결이 열려 있다. 먼저 연결을 열어 두고 TLS 연결 비용을 개봉 시간에서 뺀다
-  if (__ENV.WARM === "1") http.get(`${BASE}/api/me`, { headers: { Cookie: `session=${sess}` }, tags: { name: "warm" } });
+  if (__ENV.WARM === "1") http.get(`${BASE}/api/me`, { headers: { Cookie: `session=${sess}` }, tags: { name: "warm" } }) && sleep(10);
   sleep(Math.random() * SPREAD);
   if (!SEQ) return openOne(sess, list[LETTER]);
   for (const id of list) {
