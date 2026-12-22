@@ -34,10 +34,12 @@ export function useUntilOpen(target = OPENS_AT): number | null {
 const RETRY_MS = 3000;
 const MAX_RETRY = 20;
 const JITTER_MS = 3000;
+const SLOW_RETRY_MS = 30_000; // MAX_RETRY 번 다 쓴 뒤에도 서버가 회복되면 넘어가게, 낮은 빈도로 계속 받아요
 
 /**
  * 카운트다운이 0 이 되면 마일섬을 다시 받아요. 서버가 상태를 요청 시점에 계산해서 재조회만 하면 바로 넘어가요.
- * 모두가 0시 정각에 몰리지 않게 첫 요청은 0~3초 흩뜨리고, 아직 COLLECTING 이거나 실패하면 3초 간격으로 약 1분까지 다시 받아요.
+ * 모두가 0시 정각에 몰리지 않게 첫 요청은 0~3초 흩뜨리고, 아직 COLLECTING 이거나 실패하면 3초 간격으로 약 1분까지, 그 뒤에는 30초 간격으로 계속 다시 받아요.
+ * 진행 중인 요청은 끊지 않아요(cancelRefetch: false). 끊고 새로 보내면 서버가 느릴 때 3초 안에 답을 받는 사람이 아무도 없어요.
  * 간격이 짧으면 접속자 수 ÷ 간격만큼 요청이 계속 쌓여서(2000명이 1.5초 간격이면 초당 약 1300건) 서버가 한꺼번에 무너져요. 근거는 이슈 #162.
  */
 export function useRefetchAtOpen(milemapId: string | null, status: string | undefined, untilOpen: number | null) {
@@ -45,16 +47,17 @@ export function useRefetchAtOpen(milemapId: string | null, status: string | unde
   const waiting = untilOpen === 0 && status === "COLLECTING" && Boolean(milemapId);
   useEffect(() => {
     if (!waiting || !milemapId) return;
-    const refetch = () => void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) });
+    const refetch = () => void qc.invalidateQueries({ queryKey: queryKeys.milemap(milemapId) }, { cancelRefetch: false });
     let retries = 0;
-    let id: ReturnType<typeof setInterval> | undefined;
-    const first = setTimeout(() => {
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
       refetch();
-      id = setInterval(() => (retries++ < MAX_RETRY ? refetch() : clearInterval(id)), RETRY_MS);
-    }, Math.random() * JITTER_MS);
+      id = setTimeout(tick, retries++ < MAX_RETRY ? RETRY_MS : SLOW_RETRY_MS);
+    };
+    const first = setTimeout(tick, Math.random() * JITTER_MS);
     return () => {
       clearTimeout(first);
-      clearInterval(id);
+      clearTimeout(id);
     };
   }, [waiting, milemapId, qc]);
 }
