@@ -55,7 +55,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
           <div className={styles.fold} data-fold aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
             <div className={styles.head} onClick={foldable ? fold : undefined}>
               <h2 className={styles.title}>{closed ? "편지를 받는 시간이 끝났어요" : `${name}님에게\n크리스마스 편지를 남겨요`}</h2>
-              <p className={styles.desc}>{closed ? "12월 25일 0시에 편지들이 열렸어요" : `편지는 ${name}님만 열어볼 수 있어요.\n섬을 구경해 보세요!`}</p>
+              <p className={styles.desc}>{closed ? "12월 25일 0시에 편지들이 열렸어요" : `편지는 25일에 ${name}님만 열어볼 수 있어요!`}</p>
             </div>
           </div>
           {!closed && <Button onClick={onWrite} aria-busy={writing || undefined}>편지 쓰기</Button>}
