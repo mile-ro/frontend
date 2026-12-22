@@ -7,7 +7,7 @@ export const queryKeys = {
   openedLetter: (letterId: number) => ["letter", letterId, "open"] as const, // POST …/open 결과 (12/25, 주인)
   landmarks: (milemapId: string) => ["landmarks", milemapId] as const, // 3D 지도 랜드마크 배치 (주인)
   me: ["me"] as const,
-  stats: ["stats"] as const, // 사용자 수 (스토리 카드)
+  writerCount: ["stats", "writers"] as const, // 편지를 봉인한 사람 수 (스토리 카드)
   /** 만들기 응답의 관리 링크 원본. 메모리(쿼리 캐시)에만 두고 C00 시트가 꺼내 써요. 브라우저 저장소에 넣지 않아요 */
   pendingManageLink: ["manage-link", "pending"] as const,
 };

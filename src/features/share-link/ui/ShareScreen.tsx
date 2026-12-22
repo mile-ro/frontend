@@ -8,7 +8,7 @@ import { Snowfall } from "@/seasons/ui/Snowfall";
 import { useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
 import { KAKAO_SDK_SRC, kakaoEnabled, sendCardToKakao } from "@/shared/lib/kakao";
-import { useUserCount } from "@/entities/stats/api";
+import { useWriterCount } from "@/entities/stats/api";
 import { canShareFile } from "@/shared/lib/story-card";
 import { Button, CaptureView, Icon, LinkBox, ScreenLayout, useToast } from "@/shared/ui";
 import styles from "./ShareScreen.module.css";
@@ -32,7 +32,7 @@ import { StoryHowTo } from "./StoryHowTo";
  * - variant: 같은 흐름에 카드 · 글자만 바꿔 써요. 12/25 「스토리에 자랑하기」(C06-s, #134)는 app/map/open 이 넘겨 줘요
  * - 영상(#195, 편지 받기 카드만): 그림 카드를 그린 뒤 같은 카드를 8초 MP4 로 만들어요(lib/story-video). 다 되면 미리 보기가 영상으로 바뀌고
  *   인스타 첫 버튼이 「영상 저장하기」가 돼요. 만드는 동안은 「영상 만드는 중 N%」. 만들 수 없거나 영상 공유가 막히면 그림 카드 그대로예요
- * - 카드의 「요정 N명이 함께하는 중」은 사용자 수(entities/stats). 받을 때까지 기다렸다 그리고, 못 받으면 그 줄만 빼요
+ * - 카드의 「요정 N명이 함께하는 중」은 편지를 봉인한 사람 수(entities/stats). 받을 때까지 기다렸다 그리고, 못 받으면 그 줄만 빼요
  */
 export type ShareVariant = {
   title: string;
@@ -45,8 +45,8 @@ export type ShareVariant = {
 };
 
 export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string; shareUrl: string; onClose: () => void; variant?: ShareVariant }) {
-  const users = useUserCount();
-  const count = users.data ?? null;
+  const writers = useWriterCount();
+  const count = writers.data || null; // 0 명이면 숫자 줄을 빼요
   const v: ShareVariant = variant ?? {
     title: "친구들에게 편지 받기",
     sub: "링크를 받은 친구들이 내 마일섬에 편지를 남겨요",
@@ -73,7 +73,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
   useBackToClose(true, onClose);
   useBackToClose(mode === "insta", () => setMode("pick"));
 
-  const waiting = !variant && users.isPending; // 편지 받기 카드는 사용자 수를 받은 뒤 그려요
+  const waiting = !variant && writers.isPending; // 편지 받기 카드는 작성자 수를 받은 뒤 그려요
   useEffect(() => {
     const el = box.current;
     if (!el || waiting) return;
@@ -101,7 +101,7 @@ export function ShareScreen({ name, shareUrl, onClose, variant }: { name: string
       stop.abort();
       urls.forEach((u) => URL.revokeObjectURL(u));
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 카드는 이 화면을 열 때(사용자 수를 받은 뒤) 한 번만 그려요
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 카드는 이 화면을 열 때(작성자 수를 받은 뒤) 한 번만 그려요
   }, [waiting]);
 
   const copyLink = async (source: ShareSource) => {
