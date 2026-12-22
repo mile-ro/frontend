@@ -12,7 +12,17 @@ export const sidoOf = (sigunguCode: string) => sigunguCode.slice(0, 2) as SidoCo
 // story_link: 인스타 단계 ① 링크 복사, story_card: 카드 공유창 · 내려받기, story_capture: 크게 보기로 캡처(공유가 안 되는 인앱)
 // share_sheet: 카카오 SDK 대신 기기 공유창으로 링크 보내기
 type Method = "kakao" | "copy" | "story_link" | "story_card" | "story_video" | "story_capture" | "share_sheet";
-type Param = boolean | number | SidoCode | Method;
+/** 편지 쓰기 단계. face · sticker 는 고른 사람만 거쳐요 */
+export type LetterStep = "object" | "face" | "sticker" | "nickname" | "location" | "compose" | "seal";
+/** 「편지 쓰기」를 누른 순간 내 마일섬이 있는지. pending: 아직 확인 중, unknown: 확인 실패 */
+export type MeState = "has_map" | "no_map" | "pending" | "unknown";
+/** 오브제 단계에서 한 행동. continue: 다음 단계로 가려고 누름 */
+export type ObjectAction = "outfit" | "face_pick" | "continue" | "save_error";
+/** 전달 단계에서 한 행동. early_release: 덜 누르고 손을 뗌, submit: 봉인 요청을 보냄 */
+export type SealAction = "early_release" | "submit" | "error";
+/** already_sealed: 앞서 보낸 요청이 이미 성공해 있었어요 */
+export type SealResult = "accepted" | "already_sealed";
+type Param = boolean | number | SidoCode | Method | LetterStep | MeState | ObjectAction | SealAction | SealResult;
 
 export interface AnalyticsEvents {
   // 주인
@@ -22,11 +32,15 @@ export interface AnalyticsEvents {
   manage_link_copy: { method: Method };
   manage_recover: { ok: boolean };
   // 방문자
-  visit_map: { is_owner: boolean };
+  visit_map: { is_owner: boolean; write_available: boolean };
+  letter_write_tap: { me_state: MeState };
   // 섬 BGM 켜기/끄기 (주인 · 방문자 모두)
   bgm_toggle: { on: boolean };
   letter_start: Record<string, never>;
-  letter_sent: { sticker_count: number; has_photo: boolean };
+  letter_step: { step: LetterStep };
+  letter_object_action: { action: ObjectAction };
+  letter_seal_action: { action: SealAction };
+  letter_sent: { sticker_count: number; has_photo: boolean; seal_result: SealResult };
   // 12/25
   open_view: { letter_count: number };
   letter_open: Record<string, never>;

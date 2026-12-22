@@ -91,8 +91,12 @@ export function VisitorMapPage() {
   useEffect(() => {
     if (!map.data || visited.current) return;
     visited.current = true;
-    track("visit_map", { is_owner: map.data.isOwner });
-  }, [map.data]);
+    track("visit_map", {
+      is_owner: map.data.isOwner,
+      write_available: !map.data.isOwner && map.data.status === "COLLECTING" && untilOpen !== 0, // 마감 뒤 방문은 작성 전환율에서 빼려고
+    });
+  }, [map.data, untilOpen]);
+  const tapped = useRef(false);
 
   if (map.error && isApiError(map.error) && map.error.status === 404) notFound();
 
@@ -135,6 +139,10 @@ export function VisitorMapPage() {
   // 내 마일섬이 있는지 모르는 채(me 로딩 중)로 누르면 모달을 건너뛰지 않게 잠깐 기다려요. 실패 · 시간 초과면 모른 채로 기존대로 진행해요
   const onWriteTap = async () => {
     if (busy.current) return;
+    if (!tapped.current) { // 기다림 · 모달보다 먼저, 화면마다 처음 한 번
+      tapped.current = true;
+      track("letter_write_tap", { me_state: me.data?.milemapId ? "has_map" : me.data !== undefined ? "no_map" : me.isPending ? "pending" : "unknown" });
+    }
     let mine = Boolean(me.data?.milemapId);
     if (me.isPending) {
       busy.current = true;

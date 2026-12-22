@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { notFound, useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { LetterStep, ObjectAction } from "@/analytics/events";
 import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
@@ -43,7 +44,7 @@ import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
 
-type Step = "nickname" | "object" | "face" | "sticker" | "location" | "compose" | "seal" | "sent";
+type Step = LetterStep | "sent";
 /** 단계마다 3D 무대 카메라 (features/map-letter/lib/milo-stage.ts) */
 const SHOT: Record<Exclude<Step, "sent">, StageShot> = { object: "pick", face: "face", sticker: "pick", nickname: "name", location: "place", compose: "write", seal: "seal" };
 // B7 친구 눈섬. three.js 는 첫 청크에 안 들어가게 나눠서 불러와요(서버에서는 그리지 않음)
@@ -108,6 +109,14 @@ export function WriteFlow() {
     started.current = true;
     track("letter_start"); // 초안이 열린 때 한 번 (복구로 초안이 바뀌어도 다시 세지 않아요)
   }, [hasDraft]);
+  const seenSteps = useRef(new Set<LetterStep>());
+  const seenObject = useRef(new Set<ObjectAction>());
+  const trackObject = (action: ObjectAction) => { // 행동마다 처음 한 번
+    if (seenObject.current.has(action)) return;
+    seenObject.current.add(action);
+    track("letter_object_action", { action });
+  };
+  const releasedEarly = useRef(false);
   const [leaveOpen, setLeaveOpen] = useState(false); // 저장 전 글이 있을 때 나갈지 묻는 Dialog
   const [leaving, setLeaving] = useState(false); // 「나갈게요」를 눌러 나가는 중
   const [oneOnOneOpen, setOneOnOneOpen] = useState(false); // C04-b 1:1 안내 팝업
@@ -333,6 +342,7 @@ export function WriteFlow() {
   };
   // 옷은 바로 선택해요. 사진은 얼굴 맞추기로 가요(사진 스티커 StickerStep 은 #102 부터 입구 없이 남아 있어요)
   const setPicked = (selection: EnvelopeChoice | File) => {
+    trackObject(typeof selection === "string" ? "outfit" : "face_pick");
     if (typeof selection === "string") setPickedCode(selection);
     else startFace(selection);
   };
@@ -423,6 +433,13 @@ export function WriteFlow() {
     if (ownerBlocked) router.replace("/map");
     else if (closed) router.replace(`/c/${encodeURIComponent(mapId)}`);
   }, [ownerBlocked, closed, mapId, router]);
+  const stageShown = hasDraft && Boolean(map.data) && !error && !ownerBlocked && !closedNow; // 단계 화면이 실제로 보여요
+  useEffect(() => {
+    if (!stageShown || step === "sent" || seenSteps.current.has(step)) return;
+    if ((window.history.state?.writeStep ?? "object") !== step) return; // 새로고침 뒤 단계 복원 전. 복원되면 다시 불려요
+    seenSteps.current.add(step);
+    track("letter_step", { step }); // 단계마다 처음 열렸을 때 한 번 (뒤로 갔다 와도 다시 세지 않아요)
+  }, [stageShown, step]);
 
   if (isApiError(error, "MAILBOX_NOT_FOUND") || (isApiError(error) && error.status === 404)) notFound();
 
@@ -509,13 +526,15 @@ export function WriteFlow() {
           if (sealing.current) return reject(new Error("이미 보내는 중"));
           sealing.current = true;
           setFlying(true); // 봉인이 끝나도 봉투가 마일로에게 닿을 때까지 이 화면에 머물러요
+          track("letter_seal_action", { action: "submit" });
           seal.mutate(letter.letterId, {
-            onSuccess: () => {
+            onSuccess: (sealResult) => {
               navigator.vibrate?.(30); // 지원하는 기기만 (iOS 는 없어요)
-              track("letter_sent", { sticker_count: letter.envelopeImageUrl ? 1 : 0, has_photo: Boolean(letter.photo) });
+              track("letter_sent", { sticker_count: letter.envelopeImageUrl ? 1 : 0, has_photo: Boolean(letter.photo), seal_result: sealResult });
               resolve();
             },
             onError: (e) => {
+              track("letter_seal_action", { action: "error" });
               setFlying(false);
               reject(e);
               fail(e, sealErrorMessage(e), "again", letter.letterId); // 전달은 되돌릴 수 없어서 복구 뒤에 다시 누르게 해요
@@ -528,6 +547,11 @@ export function WriteFlow() {
           setFlying(false);
           go("sent", true); // C04. replace 라서 뒤로 가도 전달 · 위치 단계로 돌아오지 않아요
         }, SENT_PAUSE_MS)}
+        onEarlyRelease={() => {
+          if (releasedEarly.current) return;
+          releasedEarly.current = true;
+          track("letter_seal_action", { action: "early_release" });
+        }}
         sealing={seal.isPending || flying || savingFace}
         toast={toast}
       />,
@@ -717,11 +741,15 @@ export function WriteFlow() {
         onDone={() => {
           if (saveObject.isPending || faceBusy.current) return;
           faceRun.current++;
+          trackObject("continue");
           const save = (letterId: number, retry: boolean) => saveObject.mutate(
             { letterId, code: pickChoice },
             {
               onSuccess: () => go("nickname"),
-              onError: (e) => fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId),
+              onError: (e) => {
+                trackObject("save_error");
+                fail(e, "저장하지 못했어요. 다시 눌러 주세요", retry ? (id) => save(id, false) : undefined, letterId);
+              },
             },
           );
           save(letter.letterId, true);

@@ -101,7 +101,7 @@ src/
 
 ### 3-5. GA
 - 페이지뷰는 `PageViewTracker` 한 곳에서 보내요(`/m/…`, `/c/…`는 패턴으로 바꿔서 보내요).
-- 커스텀 이벤트는 `analytics/events.ts`가 명세예요. 주인, 방문자, 12/25 이벤트와 공통 파라미터 `season`, `entry_from`, `in_app`이 있어요.
+- 커스텀 이벤트는 `analytics/events.ts`가 명세예요. 주인, 방문자, 12/25 이벤트와 공통 파라미터 `season`, `entry_from`, `in_app`이 있어요. 한국어 용어표와 GA 설정은 [ANALYTICS.md](ANALYTICS.md)에 있어요.
 - 이탈 비율(퍼널)도 GA4 탐색 보고서로 봐요. 백엔드 `/api/logs`는 쓰지 않아요(§7-③).
 
 ## 4. MVP 흐름 빠짐 확인

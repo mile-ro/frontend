@@ -17,11 +17,12 @@ const SWIPE_PX = 70; // 이만큼 위로 올리면 전달
  * - 한 번 전달하면 고칠 수 없고, 12/25 0시 전까지 아무도 못 열어요
  * 3D 가 없으면(WebGL 없음) 같은 자리에 CSS 봉투를 그려요
  */
-export function SealStep({ nickname, onBack, onSeal, onSent, sealing, toast }: {
+export function SealStep({ nickname, onBack, onSeal, onSent, onEarlyRelease, sealing, toast }: {
   nickname: string;
   onBack: () => void; // 뒤로 → B5 편지 쓰기
   onSeal: () => Promise<void>; // 봉인 요청. 실패하면 거절돼요(안내는 부르는 쪽이)
   onSent: () => void; // 봉인 성공 + 봉투 연출이 끝났을 때
+  onEarlyRelease: () => void; // 덜 누르고 손을 뗐을 때 (분석용)
   sealing: boolean; // 보내는 중 · 날아가는 중
   toast: ReactNode;
 }) {
@@ -89,7 +90,7 @@ export function SealStep({ nickname, onBack, onSeal, onSent, sealing, toast }: {
             aria-busy={sealing || undefined}
             onPointerDown={onDown}
             onPointerMove={onMove}
-            onPointerUp={() => { if (press.current) stop(); }}
+            onPointerUp={() => { if (press.current) { stop(); onEarlyRelease(); } }}
             onPointerCancel={stop}
             onContextMenu={(e) => e.preventDefault()} // 꾹 누르기가 길게 누르기 메뉴로 새지 않게
             onClick={(e) => { if (e.detail === 0) send(); }} // 키보드(Enter · Space)는 바로 전달
