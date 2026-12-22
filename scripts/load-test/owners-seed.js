@@ -13,7 +13,7 @@ const SG = ['11440', '26350', '27110', '30110', '31110', '41135', '47111', '4812
 const ok = new Counter('owners_ok');
 
 export const options = {
-  scenarios: { seed: { executor: 'shared-iterations', vus: 40, iterations: OWNERS, maxDuration: '40m' } },
+  scenarios: { seed: { executor: 'shared-iterations', vus: Math.min(40, OWNERS), iterations: OWNERS, maxDuration: '40m' } },
   thresholds: { owners_ok: [`count>=${OWNERS}`] },
 };
 
