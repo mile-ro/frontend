@@ -14,6 +14,9 @@ const BASE = __ENV.BASE || "";
 const MAP = __ENV.MAP || "";
 const USERS = Number(__ENV.USERS || 300);
 const HOST_IP = __ENV.HOST_IP || "";
+// 운영 도메인은 환경변수로 허용 목록에 넣어도 거부하고, 이름 대신 IP 를 지정(HOST_IP)할 때는 사설 대역만 받는다(운영 공인 IP 차단)
+if (/milero\.kr/i.test(BASE + "," + (__ENV.ALLOWED_BASE || ""))) throw new Error("운영 도메인에는 부하를 보내지 않아요");
+if (__ENV.HOST_IP && !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(__ENV.HOST_IP)) throw new Error("HOST_IP 는 사설 IP 만 허용해요: " + __ENV.HOST_IP);
 const OK_BASE = ["https://dev.hanmadi.link", "http://localhost:3000", ...(__ENV.ALLOWED_BASE || "").split(",").filter(Boolean)]; // 임시 시험 서버 이름은 실행할 때 따로 넘겨요
 if (!OK_BASE.includes(BASE) || !MAP) throw new Error("BASE 는 dev 주소만, MAP 은 필수예요: " + BASE);
 const ALLOWED_HOST_IP = (__ENV.ALLOWED_HOST_IP || "").split(",").filter(Boolean); // dev 사설 IP 는 레포에 적지 않고 실행할 때 따로 넘겨요

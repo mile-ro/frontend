@@ -13,9 +13,12 @@ import { Trend } from "k6/metrics";
 const BASE = (__ENV.BASE || "").replace(/\/+$/, "");
 const MAP = __ENV.MAP;
 if (!BASE || !MAP) throw new Error("-e BASE=... -e MAP=... 이 필요해요");
+// 운영 도메인은 환경변수로 허용 목록에 넣어도 거부하고, 이름 대신 IP 를 지정(HOST_IP)할 때는 사설 대역만 받는다(운영 공인 IP 차단)
+if (/milero\.kr/i.test(BASE + "," + (__ENV.ALLOWED_BASE || ""))) throw new Error("운영 도메인에는 부하를 보내지 않아요");
+if (__ENV.HOST_IP && !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.)/.test(__ENV.HOST_IP)) throw new Error("HOST_IP 는 사설 IP 만 허용해요: " + __ENV.HOST_IP);
 
 // 운영 보호: 허용 목록에 있는 곳에만 쏜다 (운영 · 임의 주소 · 사설 IP 오타 모두 막는다)
-const ALLOWED_BASE = ["https://dev.hanmadi.link", "http://localhost:3000", "http://localhost:8080", ...(__ENV.ALLOWED_BASE || "").split(",").filter(Boolean)]; // 임시 시험 서버 이름은 실행할 때 따로 넘겨요(운영 주소는 막혀 있어요)
+const ALLOWED_BASE = ["https://dev.hanmadi.link", "http://localhost:3000", "http://localhost:8080", ...(__ENV.ALLOWED_BASE || "").split(",").filter(Boolean)]; // 임시 시험 서버 이름은 실행할 때 따로 넘겨요(운영 도메인은 위에서 거부해요)
 const ALLOWED_HOST_IP = (__ENV.ALLOWED_HOST_IP || "").split(",").filter(Boolean); // dev 사설 IP 는 레포에 적지 않고 실행할 때 따로 넘겨요(운영 IP 를 실수로 넣는 것을 막는 두 번째 확인)
 if (!ALLOWED_BASE.includes(BASE)) throw new Error(`허용되지 않은 BASE: ${BASE} (허용: ${ALLOWED_BASE.join(", ")})`);
 if (__ENV.HOST_IP && !ALLOWED_HOST_IP.includes(__ENV.HOST_IP)) throw new Error(`허용되지 않은 HOST_IP: ${__ENV.HOST_IP}`);
