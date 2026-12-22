@@ -18,10 +18,11 @@ function leftText(ms: number) {
  * - 위: 뒤로(섬 전체로) · 요정이 온 지역 이름 · 그 지역에서 온 편지 수
  * - 아래: 「전달할까요?」와 같은 3D 봉투(MapScene 이 그려요, 이 화면은 그 자리에 누르는 칸만 둬요). 2D 지도일 때(flat)는 CSS 봉투.
  *   봉투를 누르면 부들부들 떨고(onEnvelopeTap) 안내가 떠요: 열리기 전엔 「9일 14시간 뒤에 감자의 편지가 열려요」.
+ *   친구 마일섬(visitor)에선 언제든 「편지는 ○○님만 열어볼 수 있어요」.
  *   열린 뒤 주인은 봉투를 눌러 편지를 열어요(onOpen)
  * - 남은 시간은 serverNow() 로 계산한 untilOpen 을 받아요
  */
-export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onBack, owner, mine, flat = false, onEnvelopeTap, quiet = false, onStep, children }: {
+export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onBack, owner, mine, visitor = false, flat = false, onEnvelopeTap, quiet = false, onStep, children }: {
   region: string;
   regionCount: number;
   nickname: string;
@@ -30,6 +31,7 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
   onBack: () => void;
   owner: string; // 마일섬 주인 이름
   mine?: boolean; // 보낸 사람이 나 (B7)
+  visitor?: boolean; // 친구 마일섬(C01): 남은 시간 대신 「편지는 ○○님만 열어볼 수 있어요」
   flat?: boolean; // 3D 를 못 그려 2D 섬일 때: 봉투를 CSS 로 그려요
   onEnvelopeTap?: () => void; // 3D 봉투 부들부들 (MapScene shake)
   quiet?: boolean; // 편지 팝업이 떠 있는 동안: 봉투 칸 · 안내 · 화살표를 숨겨요
@@ -38,7 +40,8 @@ export function ElfFocus({ region, regionCount, nickname, untilOpen, onOpen, onB
 }) {
   const opened = untilOpen === 0;
   const [shakes, setShakes] = useState(0); // 봉투를 누른 횟수. 안내는 누른 뒤에만 보여요
-  const hint = !opened
+  const hint = visitor ? `편지는 ${owner}님만 열어볼 수 있어요`
+    : !opened
     ? untilOpen === null ? "" : `${leftText(untilOpen)} 뒤에 ${mine ? "내" : nickname + "의"} 편지가 열려요`
     : onOpen ? `봉투를 눌러 ${nickname}의 편지를 열어요` : `편지는 ${owner}만 열어볼 수 있어요`;
   const tap = () => {

@@ -38,7 +38,7 @@ const MOVE_S=.85; // 포커스 · 돌아가기 카메라 이동 시간
  *   focusPin=null 이면 섬 전체로 돌아가요. 다가가 있는 동안 요정 머리 위에 닉네임 이름표
  * - mineIndex: 친구 화면에서 「내 요정」(B7). 이름표에 「· 나」
  * - unreadMark: 안 읽은 편지 요정 머리 위 봉투(개봉 뒤 주인)
- * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요
+ * - decorating: 마일스톤 장식 배치 화면. tools 가 있을 때(주인)만 열 수 있어요. 주인이 지도 위 트리 · 오두막 · 기차를 눌러도 그 장식을 고른 채 열려요
  * - recenter: 섬을 돌리거나 확대해 처음 시점에서 벗어나면 「섬 전체 보기」 버튼이 떠요. 누르면 처음 가운데 시점으로 돌아가요(#166).
  *   요정에게 다가가 있거나 장식 화면일 때는 숨겨요. /map · /c/[mapId] 가 켜요
  */
@@ -74,6 +74,8 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
   const inventoryOpen=tools && decorating;
   const [picked,setPicked]=useState<DecorId|null>(null);
   const closeInventory=()=>{onDecoratingChange?.(false);setPicked(null);};
+  const openDecor=useRef<(id:DecorId)=>void>(()=>{});
+  useEffect(()=>{openDecor.current=(id)=>{setPicked(id);onDecoratingChange?.(true);};});
   // 인앱 브라우저에서 뒤로 가기를 누르면 장식 화면만 닫고 섬에 남는다
   useBackToClose(inventoryOpen,closeInventory);
   const showDecor=useRef<(open:Set<DecorId>,preview:DecorId|null,trayOpen:boolean)=>void>(()=>{});
@@ -109,7 +111,7 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFShadowMap;
     const scene=new THREE.Scene();
-    const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
+    const {group:island,animate,elves,hop,setView:setIslandView,setDecor,decorView,decorTargets}=createIsland(data.ownerSigunguCode,data.pins,{unreadMark,calm,always:mineIndex,decor:true});
     // 요정마다 얼굴 층: 다가간 요정에게 입힌 얼굴(focus) > 섬 응답의 얼굴(all) > 기본 얼굴. 두 층이 서로 덮어쓰지 않게 몸을 갈아 끼우는 곳을 한 군데로 둬요
     const plain=new Map<number,THREE.Object3D[]>(elves.map(e=>[e.pinIndex,[...e.body.children]]));
     const worn=new Map<number,{focus?:THREE.Group;all?:THREE.Group}>();
@@ -336,7 +338,13 @@ export function MapScene({data:mapData,tools=false,recenter=false,focusPin=null,
       const ray=rayAt(e.clientX,e.clientY);
       const hit=ray.intersectObjects(bodies,true)[0]??ray.intersectObjects(hitTargets,false)[0];
       const pin=hit?.object.userData.elf;
-      if(typeof pin==="number")focusChange.current?.(pin);
+      if(typeof pin==="number"){focusChange.current?.(pin);return;}
+      // 주인: 지도 위 트리 · 오두막 · 기차를 누르면 그 장식을 고른 채 장식 보관함이 열려요. 보이는 것만(숨긴 장식 · 안 열린 오두막은 빼요)
+      if(!tools || focused!==null)return;
+      const shown=(o:THREE.Object3D|null):boolean=>!o || (o.visible && shown(o.parent));
+      const decorHit=ray.intersectObjects(decorTargets,true).find(h=>shown(h.object));
+      const id=decorHit?.object.userData.decorId as DecorId|undefined;
+      if(id)openDecor.current(id);
     }
     canvas.addEventListener("pointerdown",down);canvas.addEventListener("pointermove",moveP);
     canvas.addEventListener("pointerup",up);canvas.addEventListener("pointercancel",cancel);
