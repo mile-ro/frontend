@@ -37,7 +37,7 @@ export function useCreateMap() {
 export function createMapErrorMessage(e: unknown) {
   if (e instanceof ApiError) {
     if (e.code === "INVALID_LOCATION") return "지역을 다시 골라 주세요";
-    if (e.code === "SEASON_CLOSED") return "마일섬은 12월에만 만들 수 있어요";
+    if (e.code === "SEASON_CLOSED") return "올해 마일섬 만들기는 끝났어요";
     if (e.status === 400) return "이름을 다시 확인해 주세요";
   }
   return "마일섬을 만들지 못했어요. 다시 눌러 주세요";

@@ -9,7 +9,7 @@ import { track } from "@/analytics/track";
 import { CHRISTMAS_BGM } from "@/seasons/christmas/bgm";
 import { useBgm } from "@/shared/lib/bgm";
 import { useMileMap } from "@/entities/christmas-map/api";
-import { formatCountdown, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { formatCountdown, OPENS_AT, useRefetchAtOpen, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { openCountOf } from "@/entities/christmas-map/milestones";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { useMe } from "@/entities/user/api";
@@ -34,6 +34,7 @@ import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLink
 import { isApiError } from "@/shared/api/http";
 import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { copyText } from "@/shared/lib/copy-text";
+import { serverNow } from "@/shared/lib/server-clock";
 import { hasSeen, markSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
@@ -43,6 +44,8 @@ import { stepElf } from "@/entities/christmas-map/island-shape";
 const loadMapScene = () => import("@/features/christmas-map/ui/MapScene");
 const MapScene = dynamic(() => loadMapScene().then((m) => m.MapScene), { ssr: false });
 const MAX_WAIT_MS = 3000; // 마일섬 정보를 받고도 섬이 이보다 늦으면 로딩 화면을 먼저 걷어요(헤더 · 버튼부터 쓰게). 섬은 다 되면 떠올라요
+const PREFETCH_WINDOW_MS = 4 * 60_000; // 오픈 전 이만큼 남았을 때부터 개봉 화면을 미리 받아요. 미리 받은 화면은 5분이 지나면 다시 받아서 그보다 짧게 둬요
+const PREFETCH_MARGIN_MS = 5000; // 0시 직전에는 새로 시작하지 않게 남겨 두는 시간
 
 /**
  * /map = 내 마일섬(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
@@ -110,6 +113,14 @@ export function MyMapPage() {
     const timer = setTimeout(() => setLate(true), MAX_WAIT_MS);
     return () => clearTimeout(timer);
   }, [hasIsland]);
+  // 0시에 다 같이 받지 않게, 카운트다운 중에 사람마다 다른 시각에 개봉 화면을 미리 받아 둬요. 실패해도 0시에 넘어갈 때 다시 받아요
+  const openSoon = Boolean(map.data?.isOwner) && status === "COLLECTING" && untilOpen !== null && untilOpen <= PREFETCH_WINDOW_MS;
+  useEffect(() => {
+    if (!openSoon) return;
+    const spread = Math.max(0, OPENS_AT - serverNow() - PREFETCH_MARGIN_MS);
+    const timer = setTimeout(() => router.prefetch("/map/open"), Math.random() * spread);
+    return () => clearTimeout(timer);
+  }, [openSoon, router]);
   // 섬이 보일 때만 저절로 흘러나와요(막히면 첫 터치에). 로딩 · 되찾기 · /map/open 으로 가는 중에는 틀지 않아요
   const bgm = useBgm(CHRISTMAS_BGM, shown);
   const sound = { on: bgm.on, onToggle: () => track("bgm_toggle", { on: bgm.toggle() }) };
@@ -179,8 +190,8 @@ export function MyMapPage() {
   }
   // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요.
   // 이미 받은 마일섬이 있으면 재조회(스티커 새 주소 받기 등)가 실패해도 보던 화면을 지켜요
-  if (me.error || (map.error && !map.data)) {
-    const retry = () => (me.error ? me.refetch() : map.refetch());
+  if ((me.error && !me.data) || (map.error && !map.data)) {
+    const retry = () => (me.error && !me.data ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="map"

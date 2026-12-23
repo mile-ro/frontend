@@ -94,8 +94,8 @@ export function OpenPage() {
   }, [qc]);
 
   // 서버에 닿지 못함 (5xx · 네트워크). 이미 받은 마일섬이 있으면 재조회가 실패해도 읽던 화면을 지켜요
-  if (me.error || (map.error && !map.data)) {
-    const retry = () => (me.error ? me.refetch() : map.refetch());
+  if ((me.error && !me.data) || (map.error && !map.data)) {
+    const retry = () => (me.error && !me.data ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="sky"

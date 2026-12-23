@@ -1,4 +1,4 @@
-import { expect, test } from "./fixtures";
+import { calls, expect, failNext, test } from "./fixtures";
 import { sendLetter, startWriting, writeToSealStep } from "./flows";
 import { FRIEND_MAP_ID, url } from "./servers";
 
@@ -41,6 +41,18 @@ test.describe("쓰는 중에 오픈(NOW=12/24 23:59:30)", () => {
     await expect(page.getByText("받는 시간이 끝났어요")).toBeVisible({ timeout: 45_000 });
     await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
     await expect(page.getByText("편지를 받는 시간이")).toBeVisible();
+  });
+
+  test("3c. 주인: 0시에 내 정보를 다시 받지 못해도 개봉 화면이 그대로 보여요", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/map");
+    await expect(page.getByRole("timer")).toBeVisible();
+    const before = await calls(page, /\/api\/me$/);
+    await failNext(page, /\/api\/me$/, 999); // 30초가 지나 0시에 넘어갈 때 다시 받아요
+    await expect(page).toHaveURL(/\/map\/open$/, { timeout: 45_000 });
+    await expect.poll(() => calls(page, /\/api\/me$/)).toBe(before + 2); // 한 번 더 해 보고도 실패
+    await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible();
+    await expect(page.getByText("불러오지 못했어요")).toBeHidden();
   });
 
   test("3b. 이미 봉인한 사람(C04)은 오픈이 지나도 그대로 남아요", async ({ page }) => {

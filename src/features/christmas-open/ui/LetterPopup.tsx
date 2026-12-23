@@ -41,7 +41,7 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   const letter = useOpenLetter(current?.letterId ?? null);
   const many = n > 1;
   const failure = letter.isError ? openFailure(letter.error) : null;
-  const ready = !!letter.data || failure === "closed";
+  const ready = !!letter.data || letter.isError; // 못 연 편지도 넘길 수 있어요. 한 통 때문에 뒤 편지가 다 막히면 안 돼요
   const move = (d: number) => {
     if (!reading) return setIndex((i) => (i + d + n) % n);
     if (d < 0) return setIndex((i) => Math.max(0, i - 1));
