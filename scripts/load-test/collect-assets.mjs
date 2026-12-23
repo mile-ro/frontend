@@ -6,7 +6,9 @@ import { chromium, devices } from "@playwright/test";
 
 const [base, mapId] = process.argv.slice(2);
 if (!base || !mapId) throw new Error("usage: collect-assets.mjs <BASE> <mapId>");
-const ALLOWED = ["https://dev.hanmadi.link", "http://localhost:3000"];
+// 임시 시험 서버 이름은 ALLOWED_BASE 로 넘긴다. 운영 도메인은 넘겨도 거부한다
+if (/milero\.kr/i.test(base + "," + (process.env.ALLOWED_BASE ?? ""))) throw new Error("운영 도메인에는 쓰지 않아요");
+const ALLOWED = ["https://dev.hanmadi.link", "http://localhost:3000", ...(process.env.ALLOWED_BASE ?? "").split(",").filter(Boolean)];
 if (!ALLOWED.includes(base.replace(/\/+$/, ""))) throw new Error(`허용되지 않은 BASE: ${base} (허용: ${ALLOWED.join(", ")})`);
 const origin = new URL(base).origin;
 
