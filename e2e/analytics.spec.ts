@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { envelope, sendLetter, startWriting, writeToSealStep } from "./flows";
 import { url } from "./servers";
 
 test.use({ baseURL: url("analytics") });
@@ -38,4 +39,37 @@ test("유입 경로(?from=·utm)는 남기고 다른 쿼리는 버려요", async
   const all = (await hits(page)).join("\n");
   expect(all).toContain("/?from=story&utm_source=instagram");
   expect(all).not.toContain("secret");
+});
+
+/** 이름이 name 인 이벤트의 파라미터 값들을 순서대로 */
+const values = (page: import("@playwright/test").Page, name: string, key: string) =>
+  page.evaluate(([n, k]) =>
+    (window.dataLayer ?? [])
+      .map((x) => Array.from(x as ArrayLike<unknown>))
+      .filter((x) => x[0] === "event" && x[1] === n)
+      .map((x) => (x[2] as Record<string, unknown>)[k]), [name, key]);
+
+test("편지 쓰기: 누름 → 단계 → 전달이 한 번씩 순서대로 나가요", async ({ page }) => {
+  test.slow();
+  await page.route("**/*.googletagmanager.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await writeToSealStep(page);
+  await page.goBack(); // 본문으로 돌아갔다가 다시 전달로: 다시 세지 않아요
+  await page.getByRole("button", { name: "다 썼어요" }).click();
+  await envelope(page).click(); // 짧게 누르면 전달되지 않아요
+  await expect.poll(() => values(page, "letter_seal_action", "action")).toEqual(["early_release"]);
+  await sendLetter(page);
+  await expect.poll(() => values(page, "letter_sent", "seal_result")).toEqual(["accepted"]);
+  expect(await values(page, "visit_map", "write_available")).toEqual([true]);
+  expect(await values(page, "letter_write_tap", "me_state")).toEqual(["has_map"]);
+  expect(await values(page, "letter_step", "step")).toEqual(["object", "nickname", "location", "compose", "seal"]);
+  expect(await values(page, "letter_object_action", "action")).toEqual(["continue"]);
+  expect(await values(page, "letter_seal_action", "action")).toEqual(["early_release", "submit"]);
+});
+
+test("본문에서 새로고침하면 letter_step 은 object 없이 compose 만 나가요", async ({ page }) => {
+  await page.route("**/*.googletagmanager.com/**", (r) => r.fulfill({ contentType: "text/javascript", body: "" }));
+  await startWriting(page);
+  await page.reload();
+  await expect(page.getByRole("textbox", { name: "커비에게 쓸 편지" })).toBeVisible();
+  await expect.poll(() => values(page, "letter_step", "step")).toEqual(["compose"]);
 });

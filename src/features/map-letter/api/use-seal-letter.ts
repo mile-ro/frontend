@@ -2,6 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { z } from "zod";
+import type { SealResult } from "@/analytics/events";
 import type { Letter } from "@/entities/letter/model";
 import { endpoints } from "@/shared/api/endpoints";
 import { api, isApiError } from "@/shared/api/http";
@@ -18,11 +19,13 @@ const sealSchema = z.object({ shareUrl: z.string().nullable() });
 export function useSealLetter(milemapId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (letterId: number) => {
+    mutationFn: async (letterId: number): Promise<SealResult> => {
       try {
         await api.post(endpoints.letterSeal(letterId), undefined, sealSchema);
+        return "accepted";
       } catch (e) {
         if (!isApiError(e, "ALREADY_SEALED")) throw e;
+        return "already_sealed";
       }
     },
     onSuccess: () => {
