@@ -2,11 +2,12 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import type { MileMap } from "@/entities/christmas-map/model";
 import { useMe } from "@/entities/user/api";
+import { MapLoading } from "@/features/christmas-map/ui/MapLoading";
 import { MapScene } from "@/features/christmas-map/ui/MapScene";
 import { useOpenedFace } from "@/features/christmas-open/api/use-open-letter";
 import { ArrivedScreen } from "@/features/christmas-open/ui/ArrivedScreen";
@@ -35,6 +36,33 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
  */
 const ZOOM_OUT_MS = 1100; // 섬이 전체로 물러나는 동안 기다렸다가 마일로가 나와요
+const MAX_WAIT_MS = 3000; // 섬이 이보다 늦으면 로딩 화면을 먼저 걷고 편지부터 보여 줘요(/map 과 같아요)
+
+/**
+ * 섬 화면 + 로딩 화면. 3D 섬을 만드는 동안 화면이 멈춰서, 로딩 화면을 먼저 그린 다음에 만들기 시작해요.
+ * 편지 · 마일로는 로딩 화면이 걷힌 뒤에 나와요. 토스트는 잠깐 떴다 사라져서 로딩 중에도 보여요
+ */
+function IslandStage({ scene, toast, children }: { scene: (onReady: () => void) => ReactNode; toast: ReactNode; children: ReactNode }) {
+  const [started, setStarted] = useState(false);
+  const [shown, setShown] = useState(false);
+  const reveal = useCallback(() => setShown(true), []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const frame = requestAnimationFrame(() => { // 다음 프레임이 그려진 뒤 = 로딩 화면이 보인 뒤
+      timer = setTimeout(() => {
+        setStarted(true);
+        timer = setTimeout(reveal, MAX_WAIT_MS);
+      });
+    });
+    return () => { cancelAnimationFrame(frame); clearTimeout(timer); };
+  }, [reveal]);
+  return (
+    <>
+      <ScreenLayout theme="map" fit background={started && scene(reveal)}>{shown && children}{toast}</ScreenLayout>
+      <MapLoading now done={shown} />
+    </>
+  );
+}
 
 export function OpenPage() {
   const router = useRouter();
@@ -156,10 +184,9 @@ export function OpenPage() {
   if (phase !== "arrived" || status === "OPENED") {
     const reading = phase === "reading";
     return (
-      <ScreenLayout
-        theme="map"
-        fit
-        background={<MapScene data={island} focusPin={focusPin} focusFace={focusFace} focusFrame={reading ? LETTER_FOCUS_FRAME : undefined} />} // 요정은 편지를 넘겨서만 바뀌어요(눌러도 그대로)
+      <IslandStage
+        scene={(onReady) => <MapScene data={island} focusPin={focusPin} focusFace={focusFace} focusFrame={reading ? LETTER_FOCUS_FRAME : undefined} onReady={onReady} />} // 요정은 편지를 넘겨서만 바뀌어요(눌러도 그대로)
+        toast={toast}
       >
         {reading && (
           <LetterPopup
@@ -178,8 +205,7 @@ export function OpenPage() {
         )}
         <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
         {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed opened onSaved={closeRenewed} onClose={() => closeRenewed()} />}
-        {toast}
-      </ScreenLayout>
+      </IslandStage>
     );
   }
 
