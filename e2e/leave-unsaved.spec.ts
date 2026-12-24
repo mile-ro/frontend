@@ -26,7 +26,7 @@ test("저장 안 된 글: 첫 단계에서 휴대폰 뒤로 가기도 먼저 묻
   await backToFirstStep(page);
   for (let i = 0; i < 2; i++) { // 계속 쓰기를 고른 뒤에 또 눌러도 다시 물어요
     await page.goBack();
-    await expect(dialog(page)).toBeVisible();
+    await expect(dialog(page)).toBeInViewport({ ratio: 0.9 }); // 화면 밖에 그려진 적이 있어서 보이는 자리인지까지 봐요
     await dialog(page).getByRole("button", { name: "계속 쓸게요" }).click();
     await expect(dialog(page)).toBeHidden();
     await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}/write$`));
