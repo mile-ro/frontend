@@ -73,6 +73,40 @@ test("12c. 다 읽은 뒤 지도를 다시 받지 못해도 마일로의 인사�
   await passClosingMilo(page); // 끝까지 볼 수 있어요
 });
 
+test("12f. 한 통이 계속 안 열려도 다음 편지로 넘어갈 수 있어요", async ({ page }) => {
+  const total = await openLetters(page);
+  const next = page.getByRole("button", { name: "다음 편지" });
+  await expect(next).toBeEnabled();
+  await failNext(page, OPEN, 2); // 둘째 편지: 처음 열기 · 「다시 열기」 모두 실패
+  await next.click();
+  await page.getByRole("button", { name: "다시 열기" }).click();
+  await expect.poll(() => calls(page, OPEN)).toBe(3);
+  await expect(page.getByText("편지를 열지 못했어요")).toBeVisible();
+  await next.click();
+  await expectRead(page, total, 3);
+  await expect.poll(() => calls(page, OPEN)).toBe(4);
+  await expect(page.getByText("편지를 열지 못했어요")).toBeHidden(); // 셋째 편지는 열렸어요
+});
+
+test("12g. 못 연 편지가 남으면 끝까지 넘겨도 마무리하지 않고 C05 로 돌아가요. 다시 열면 마무리로 가요", async ({ page }) => {
+  const total = await openLetters(page);
+  const next = page.getByRole("button", { name: "다음 편지" });
+  await expect(next).toBeEnabled();
+  await failNext(page, OPEN, 1); // 둘째 편지만 한 번 실패
+  await next.click();
+  await expect(page.getByText("편지를 열지 못했어요")).toBeVisible();
+  await readToLast(page, total, 2);
+  await page.getByRole("button", { name: "다 읽었어요" }).click();
+  await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible();
+  await expect(closingMilo(page)).toBeHidden();
+
+  await page.getByRole("button", { name: "편지 열기" }).click();
+  await expectRead(page, total, 1);
+  await readToLast(page, total);
+  await page.getByRole("button", { name: "다 읽었어요" }).click();
+  await expect(closingMilo(page)).toContainText("도착한 편지를 다 읽었어요!");
+});
+
 test("13c. 개봉 편지는 4분 안에는 다시 열지 않고, 지나면 다시 받아요 (가짜 시계)", async ({ page }) => {
   await page.clock.install();
   await page.clock.resume(); // 시계는 흐르되 fastForward 로 건너뛸 수 있게
