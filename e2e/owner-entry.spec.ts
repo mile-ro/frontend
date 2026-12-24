@@ -1,4 +1,5 @@
-import { expect, loseSession, test } from "./fixtures";
+import { expect, failNext, loseSession, test } from "./fixtures";
+import { createMap } from "./flows";
 import { OWNER_MAP_ID, url } from "./servers";
 
 test.describe("세션 없음", () => {
@@ -49,5 +50,16 @@ test.describe("처음 온 사람", () => {
     await expect(create).not.toHaveAttribute("aria-busy", "true");
     await create.click();
     await expect(page).toHaveURL(/\/start$/);
+  });
+
+  test("7b. 마일섬을 만든 직후 내 정보를 받지 못하면 로딩에 멈추지 않고 「다시 불러오기」가 나와요", async ({ page }) => {
+    await page.goto("/start");
+    await failNext(page, /\/api\/me$/, 2); // 처음 · 자동 재시도 모두 실패
+    await createMap(page, "산타", false);
+    const retry = page.getByRole("button", { name: "다시 불러오기" });
+    await expect(retry).toBeVisible();
+    await retry.click();
+    await expect(retry).toBeHidden();
+    await expect(page.getByRole("dialog", { name: "마일섬 안내" })).toBeVisible();
   });
 });

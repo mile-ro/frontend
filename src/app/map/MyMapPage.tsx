@@ -189,9 +189,10 @@ export function MyMapPage() {
     );
   }
   // 서버에 닿지 못함 (5xx · 네트워크). 401 은 useMe 가 null 로 바꿔 줘요.
-  // 이미 받은 마일섬이 있으면 재조회(스티커 새 주소 받기 등)가 실패해도 보던 화면을 지켜요
-  if ((me.error && !me.data) || (map.error && !map.data)) {
-    const retry = () => (me.error && !me.data ? me.refetch() : map.refetch());
+  // 이미 받은 마일섬이 있으면 재조회(스티커 새 주소 받기 등)가 실패해도 보던 화면을 지켜요.
+  // 막 만든 사람은 만들기 전에 받아 둔 「마일섬 없음」이 남아 있어서, 내 정보가 있는지가 아니라 milemapId 가 있는지로 봐요
+  if ((me.error && !me.data?.milemapId) || (map.error && !map.data)) {
+    const retry = () => (me.error && !me.data?.milemapId ? me.refetch() : map.refetch());
     return (
       <ScreenLayout
         theme="map"

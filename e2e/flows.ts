@@ -55,8 +55,8 @@ export async function pickRegion(page: Page, query: string, label: string | RegE
 }
 
 /** new-user 서버: /start 에서 이름 · 지역을 골라 마일맵을 만들어요 → /map?new=1 (관리 링크 저장 시트) */
-export async function createMap(page: Page, name = "산타") {
-  await page.goto("/start");
+export async function createMap(page: Page, name = "산타", enter = true) {
+  if (enter) await page.goto("/start"); // 새로 열면 failNext 가 지워져서, 미리 걸어 둔 테스트는 건너뛰어요
   await page.getByRole("textbox", { name: "내 이름" }).fill(name);
   await page.getByRole("button", { name: "다음" }).click();
   await pickRegion(page, "마포", /서울 마포구/);
@@ -82,9 +82,9 @@ export async function openLetters(page: Page) {
  * 헤드리스 3D 는 소프트웨어로 그려 한 장면에 0.2초 넘게 걸려요. 10통을 넘기는 데만 40초 남짓이라,
  * 여러 워커가 함께 돌면 기본 60초를 넘겨서 이 흐름을 쓰는 테스트는 시간을 3배로 둬요
  */
-export async function readToLast(page: Page, total: number) {
+export async function readToLast(page: Page, total: number, from = 1) {
   test.slow();
-  for (let read = 2; read <= total; read++) {
+  for (let read = from + 1; read <= total; read++) {
     await page.getByRole("button", { name: "다음 편지" }).click();
     await expectRead(page, total, read);
   }

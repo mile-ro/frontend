@@ -42,11 +42,12 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   const many = n > 1;
   const failure = letter.isError ? openFailure(letter.error) : null;
   const ready = !!letter.data || letter.isError; // 못 연 편지도 넘길 수 있어요. 한 통 때문에 뒤 편지가 다 막히면 안 돼요
+  const unopened = useRef(new Set<number>()); // 처음 읽기: 못 열고 넘긴 편지. 다시 열면 빠져요
   const move = (d: number) => {
     if (!reading) return setIndex((i) => (i + d + n) % n);
     if (d < 0) return setIndex((i) => Math.max(0, i - 1));
     if (!ready) return;
-    if (index >= n - 1) return onFinish?.();
+    if (index >= n - 1) return unopened.current.size ? onClose() : onFinish?.(); // 못 연 편지가 남았으면 다 읽은 게 아니에요 → C05 에서 다시 열어요
     setIndex(index + 1);
     setRead((r) => Math.max(r, index + 2));
   };
@@ -69,6 +70,13 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
     counted.current.add(letterId);
     track("letter_open");
   }, [reading, letter.isSuccess, letterId]);
+
+  const opened = !!letter.data; // 사진 주소를 다시 받다가 실패한 편지는 이미 읽었어요
+  useEffect(() => {
+    if (letterId === null) return;
+    if (opened) unopened.current.delete(letterId);
+    else if (failure === "retry") unopened.current.add(letterId); // 다시 눌러도 안 열리는 편지(closed)는 세지 않아요. 세면 마무리로 못 가요
+  }, [letterId, opened, failure]);
 
   useEffect(() => {
     if (failure === "session") onSessionLost(); // 쿠키가 사라졌어요 → 관리 링크로 되찾기(C09)
