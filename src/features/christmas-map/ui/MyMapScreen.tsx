@@ -14,7 +14,7 @@ import styles from "./MyMapScreen.module.css";
  * data-tour: 첫 안내(onboarding MiloTour)가 비출 자리예요
  * 3D 섬이 화면을 꽉 채우고 페이지는 스크롤되지 않아요(끌기는 섬 돌리기)
  */
-export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, sound, receiving = true, loading = false, mapReady = true, onShare, onMenu, onMilestone, children }: {
+export function MyMapScreen({ name, letterCount, milestone, countdown, map, immersive = false, focus, sound, receiving = true, loading = false, mapReady = true, onShare, onLetters, onMenu, onMilestone, children }: {
   name: string;
   letterCount: number;
   milestone: number;
@@ -27,6 +27,7 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
   loading?: boolean;
   mapReady?: boolean;
   onShare: () => void;
+  onLetters?: () => void; // 오픈 뒤 「편지 모아 보고 저장하기」. 볼 편지가 없으면 넘기지 않아요
   onMenu: () => void; // 플레이어 아이콘 → A6-m
   onMilestone: () => void; // 마일스톤 → 장식
   children?: ReactNode; // 시트 · 토스트
@@ -42,6 +43,8 @@ export function MyMapScreen({ name, letterCount, milestone, countdown, map, imme
         <Button onClick={onShare} className={styles.receive} data-wait={loading || undefined} data-tour="receive">
           편지 받기
         </Button>
+      ) : plain && onLetters ? (
+        <Button onClick={onLetters} className={styles.receive} data-wait={loading || undefined}>편지 모아 보고 저장하기</Button>
       ) : undefined}
     >
       {children}

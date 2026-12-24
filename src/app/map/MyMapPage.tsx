@@ -325,6 +325,7 @@ export function MyMapPage() {
       )}
       receiving={status === "COLLECTING"}
       onShare={openShare}
+      onLetters={opened && received.length > 0 ? () => router.push("/map/letters") : undefined}
       onMenu={() => setMenuOpen(true)}
       onMilestone={() => { setFocusPin(null); setDecorating(true); }}
     >

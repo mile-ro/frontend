@@ -218,6 +218,24 @@ export function createArrivalIsland(canvas: HTMLCanvasElement, { outfits, reduce
   };
 }
 
+/** 오픈 섬을 한 장만 그려요(편지 모아 보기 · 저장한 파일의 맨 위 그림). 투명 그림 주소. WebGL 을 못 쓰면 null */
+export function drawArrivalIsland(outfits: MiloOutfit[], w: number, h: number): string | null {
+  const canvas = document.createElement("canvas");
+  const renderer = newRenderer(canvas);
+  if (!renderer) return null;
+  renderer.setPixelRatio(1);
+  renderer.setSize(w, h, false);
+  const { scene, camera, fit, pose, dispose } = buildScene(outfits, { reducedMotion: true, beat: () => ({ period: 1, rest: 1, height: 0 }) });
+  fit(w, h);
+  pose(0);
+  renderer.render(scene, camera);
+  const url = canvas.toDataURL("image/webp", 0.9);
+  dispose();
+  renderer.dispose();
+  renderer.forceContextLoss();
+  return url;
+}
+
 /** 스토리 영상 요정: 트리 왼쪽 둘 · 오른쪽 둘 (앞 둘이 말풍선을 말해요) */
 export const STORY_CAST: MiloOutfit[] = ["snowman", "santa", "reindeer", "elf"];
 const STORY_AT: [number, number][] = [[-1.75, -0.35], [-0.95, 0.75], [0.95, 0.75], [1.75, -0.3]];
