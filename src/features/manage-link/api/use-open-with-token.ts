@@ -5,6 +5,7 @@ import { z } from "zod";
 import { api, isApiError } from "@/shared/api/http";
 import { endpoints } from "@/shared/api/endpoints";
 import { queryKeys } from "@/shared/query/keys";
+import { holdToken } from "../lib/held-token";
 
 const sessionSchema = z.object({ milemapId: z.string() });
 
@@ -16,10 +17,13 @@ export function useOpenWithToken() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (token: string) => api.post(endpoints.milemapSessions, { token }, sessionSchema),
-    onSuccess: () => Promise.all([
-      qc.invalidateQueries({ queryKey: queryKeys.me }),
-      qc.invalidateQueries({ queryKey: ["milemap"] }), // 쿠키 없이 받아 둔 isOwner=false 지도를 버려요
-    ]),
+    onSuccess: ({ milemapId }, token) => {
+      holdToken(milemapId, token);
+      return Promise.all([
+        qc.invalidateQueries({ queryKey: queryKeys.me }),
+        qc.invalidateQueries({ queryKey: ["milemap"] }), // 쿠키 없이 받아 둔 isOwner=false 지도를 버려요
+      ]);
+    },
   });
 }
 

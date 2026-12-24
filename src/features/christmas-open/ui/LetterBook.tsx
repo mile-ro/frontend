@@ -6,7 +6,7 @@ import { track } from "@/analytics/track";
 import type { OpenedLetter } from "@/entities/letter/model";
 import { regionLabel } from "@/entities/sigungu/lib/regions";
 import { saveFile, type SaveResult } from "@/shared/lib/save-file";
-import { Button, CaptureView, Dialog, Icon, ScreenLayout, SheetActions, useToast } from "@/shared/ui";
+import { Button, CaptureView, Icon, ScreenLayout, useToast } from "@/shared/ui";
 import { openFailure, useOpenLetter } from "../api/use-open-letter";
 import { collectLetters, SessionLostError } from "../lib/collect-letters";
 import { fileName, keptLetter } from "../lib/kept-letter";
@@ -16,6 +16,7 @@ import { buildLettersHtml, toDataUrl } from "../lib/letters-html";
 import { FALLBACK_ELF, ISLAND_PICTURE, useElfPictures } from "../lib/use-elf-pictures";
 import styles from "./LetterBook.module.css";
 import { LetterPaper, type LetterPreview, PaperState } from "./LetterPaper";
+import { SaveBlockedDialog } from "./SaveBlockedDialog";
 
 type BookPin = LetterPreview & { letterId: number; characterFaceUrl?: string | null };
 
@@ -23,11 +24,12 @@ type BookPin = LetterPreview & { letterId: number; characterFaceUrl?: string | n
  * 편지 모아 보기 (/map/letters). 다 읽은 뒤에 받은 편지를 한 화면에서 다시 보고 저장해요. 처음 읽기에는 저장 버튼을 두지 않아요(읽기에만 집중하게).
  * - 요정을 누르면 그 자리에서 편지가 펼쳐져요. 한 번에 한 통만, 다시 누르면 접혀요
  * - 「이 편지 사진으로 저장」: 펼친 편지를 그림 한 장으로 / 「편지 N통 모두 파일로 저장」: 모든 편지를 HTML 파일 하나로(lib/letters-html)
- * - 저장이 막힌 인앱(안드로이드 인스타): 그림은 크게 보기로 캡처, 파일은 다른 브라우저에서 열라고 안내해요
+ * - 저장이 막힌 인앱(카톡 · 안드로이드 인스타): 그림은 크게 보기로 캡처, 파일은 다른 브라우저로 내 마일섬을 넘겨서 저장해요(SaveBlockedDialog)
  */
-export function LetterBook({ name, pins, onBack, onSessionLost }: {
+export function LetterBook({ name, pins, getManageUrl, onBack, onSessionLost }: {
   name: string;
   pins: BookPin[];
+  getManageUrl: () => string | null; // 다른 브라우저로 넘길 관리 링크
   onBack: () => void;
   onSessionLost: () => void;
 }) {
@@ -77,7 +79,7 @@ export function LetterBook({ name, pins, onBack, onSessionLost }: {
             );
           })}
         </ul>
-        <SaveAll name={name} pins={pins} elfOf={elfOf} island={island} ready={done} show={show} onSessionLost={onSessionLost} />
+        <SaveAll name={name} pins={pins} elfOf={elfOf} island={island} ready={done} getManageUrl={getManageUrl} show={show} onSessionLost={onSessionLost} />
         {toast}
       </div>
     </ScreenLayout>
@@ -159,8 +161,8 @@ function OpenedElf({ pin, elf, show, onSessionLost }: { pin: BookPin; elf: strin
 }
 
 /** 「편지 N통 모두 파일로 저장」. 편지가 많아도 바로 보이게 버튼은 늘 화면 아래에 붙어 있어요 */
-function SaveAll({ name, pins, elfOf, island, ready, show, onSessionLost }: {
-  name: string; pins: BookPin[]; elfOf: (p: BookPin) => string | null; island: string | null; ready: boolean; show: Show; onSessionLost: () => void;
+function SaveAll({ name, pins, elfOf, island, ready, getManageUrl, show, onSessionLost }: {
+  name: string; pins: BookPin[]; elfOf: (p: BookPin) => string | null; island: string | null; ready: boolean; getManageUrl: () => string | null; show: Show; onSessionLost: () => void;
 }): ReactNode {
   const qc = useQueryClient();
   const box = useRef<HTMLDivElement>(null);
@@ -219,9 +221,7 @@ function SaveAll({ name, pins, elfOf, island, ready, show, onSessionLost }: {
       <div className={styles.bar}>
         <Button onClick={save} disabled={progress !== null || !ready}>{label}</Button>
       </div>
-      <Dialog open={blocked} onClose={closeBlocked} title={"여기서는 파일을\n저장할 수 없어요"} description={"관리 링크를 크롬이나 사파리에서 열면\n저장할 수 있어요"}>
-        <SheetActions><Button onClick={closeBlocked}>확인</Button></SheetActions>
-      </Dialog>
+      <SaveBlockedDialog open={blocked} manageUrl={blocked ? getManageUrl() : null} onClose={closeBlocked} />
     </div>
   );
 }

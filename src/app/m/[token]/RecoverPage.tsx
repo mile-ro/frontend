@@ -29,7 +29,9 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
     mutate(t, {
       onSuccess: () => {
         track("manage_recover", { ok: true });
-        router.replace("/map?recovered=1");
+        // 인앱에서 저장하러 넘어왔으면(?to=letters) 편지 모아 보기로 바로 가요. 아직 못 가는 상태면 그 화면이 /map 으로 보내요
+        const toLetters = new URLSearchParams(window.location.search).get("to") === "letters";
+        router.replace(toLetters ? "/map/letters" : "/map?recovered=1");
       },
       onError: (e) => {
         track("manage_recover", { ok: false });

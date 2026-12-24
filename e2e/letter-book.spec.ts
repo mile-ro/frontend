@@ -97,7 +97,7 @@ test("20e. 저장이 막힌 인앱: 그림은 캡처 화면, 파일은 다른 �
   await page.getByRole("button", { name: "이 편지 사진으로 저장" }).click();
   await page.getByRole("dialog", { name: "캡처용 스토리 카드" }).click(); // 누르면 닫혀요
   await saveAll(page).click();
-  await expect(page.getByRole("alertdialog")).toContainText("관리 링크를 크롬이나 사파리에서");
+  await expect(page.getByRole("alertdialog")).toContainText("다시 눌러 들어온 뒤"); // 관리 링크 없이 들어와서 넘길 링크가 없어요
 });
 
 test("20f. 다 읽기 전에 주소로 들어오면 편지를 열지 않고 개봉 화면으로 가요", async ({ page }) => {
@@ -126,3 +126,55 @@ test("20h. 저장하다 세션이 끊기면 나머지 편지는 더 받지 않�
   await expect(page).not.toHaveURL(/letters$/);
   expect(await calls(page, OPEN)).toBeLessThanOrEqual(3); // 한 번에 셋씩 받아요
 });
+
+/** 관리 링크로 들어와 전체 저장을 눌러 막힌 안내까지. 바깥 앱으로 나가는 주소는 막고 적어 둬요 */
+async function blockedFromLink(page: Page) {
+  await page.addInitScript((id) => {
+    localStorage.setItem(`milero.seen.c07.${id}`, "1");
+    navigator.canShare = () => false;
+    const w = window as unknown as { __out: string[]; navigation: EventTarget };
+    w.__out = [];
+    w.navigation.addEventListener("navigate", (e) => {
+      const to = (e as Event & { destination: { url: string } }).destination.url;
+      if (!/^https?:/.test(to)) { e.preventDefault(); w.__out.push(to); }
+    });
+  }, OWNER_MAP_ID);
+  await page.goto(`/m/${TOKEN}?to=letters`);
+  await expect(page).toHaveURL(/\/map\/letters$/); // 편지 모아 보기로 바로 가고, 주소에 토큰이 남지 않아요
+  await expect(saveAll(page)).toBeEnabled({ timeout: 40_000 });
+  await saveAll(page).click();
+  return page.getByRole("alertdialog");
+}
+const out = (page: Page) => page.evaluate(() => (window as unknown as { __out: string[] }).__out);
+const TOKEN = "mock-manage-token";
+
+test("20i. 저장이 막힌 안드로이드 인스타: 관리 링크 그대로 기본 브라우저로 넘겨요 @inapp", async ({ page }, info) => {
+  test.skip(info.project.name !== "instagram", "인스타 인앱에서만");
+  const dialog = await blockedFromLink(page);
+  await dialog.getByRole("button", { name: "다른 브라우저에서 열기" }).click();
+  await expect.poll(() => out(page)).toEqual([expect.stringMatching(new RegExp(`^intent://localhost:\\d+/m/${TOKEN}\\?to=letters#Intent;scheme=http;`))]);
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }]))).not.toContain(TOKEN);
+});
+
+for (const [name, userAgent] of [
+  ["안드로이드", "Mozilla/5.0 (Linux; Android 14; SM-S918N; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/126.0.0.0 Mobile Safari/537.36;KAKAOTALK 2410800"],
+  ["아이폰", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 KAKAOTALK 11.0.0"],
+]) {
+  test.describe(`카톡 ${name}`, () => {
+    test.use({ userAgent });
+    test("20j. 다른 브라우저로 넘기고, 안 열리면 링크를 복사해요. 복사도 막히면 링크 칸을 보여 줘요", async ({ page, context }) => {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      const dialog = await blockedFromLink(page);
+      await dialog.getByRole("button", { name: "다른 브라우저에서 열기" }).click();
+      const link = `${new URL(page.url()).origin}/m/${TOKEN}`;
+      await expect.poll(() => out(page)).toEqual([`kakaotalk://web/openExternal?url=${encodeURIComponent(`${link}?to=letters`)}`]);
+      await dialog.getByRole("button", { name: "관리 링크 복사하기" }).click();
+      await expect(dialog).toContainText("관리 링크를 복사했어요");
+      expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+      await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("막힘")); document.execCommand = () => false; });
+      await dialog.getByRole("button", { name: "다시 복사하기" }).click();
+      await expect(dialog).toContainText("길게 눌러 복사");
+      await expect(dialog).toContainText("/m/");
+    });
+  });
+}
