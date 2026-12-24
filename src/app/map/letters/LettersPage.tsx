@@ -7,6 +7,7 @@ import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { useMe } from "@/entities/user/api";
 import { LetterBook } from "@/features/christmas-open/ui/LetterBook";
+import { heldManageUrl } from "@/features/manage-link/lib/held-token";
 import { hasSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
@@ -56,5 +57,5 @@ export function LettersPage() {
     );
   }
   if (!map.data || wrong) return <ScreenLayout theme="sky" />;
-  return <LetterBook name={map.data.name} pins={pins} onBack={back} onSessionLost={sessionLost} />;
+  return <LetterBook name={map.data.name} pins={pins} getManageUrl={() => (milemapId ? heldManageUrl(milemapId) : null)} onBack={back} onSessionLost={sessionLost} />;
 }
