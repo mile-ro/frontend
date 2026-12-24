@@ -35,6 +35,7 @@
 .actions { position: relative; display: flex; flex-direction: column; gap: 6px; margin-top: auto; padding-top: 24px; animation: rise 600ms cubic-bezier(.3, .8, .3, 1) 700ms both; }
 .actions:has(> :nth-child(2)):not([data-show]) { opacity: 0.001; pointer-events: none; }
 .actions[data-show] { animation: rise 500ms cubic-bezier(.3, .8, .3, 1) both; }
+.primary + .ghost { margin-top: 8px; } /* 크림 버튼의 두꺼운 아래 테두리와 붙지 않게 */
 .ghost { background: var(--night-glass); color: var(--on-dark); border: 1px solid var(--night-line); box-shadow: none; }
 
 @keyframes fade { from { opacity: 0; } }

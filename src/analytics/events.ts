@@ -22,7 +22,10 @@ export type ObjectAction = "outfit" | "face_pick" | "continue" | "save_error";
 export type SealAction = "early_release" | "submit" | "error";
 /** already_sealed: 앞서 보낸 요청이 이미 성공해 있었어요 */
 export type SealResult = "accepted" | "already_sealed";
-type Param = boolean | number | SidoCode | Method | LetterStep | MeState | ObjectAction | SealAction | SealResult;
+/** 편지 저장: 한 통 그림 · 전체 HTML 파일, 저장한 방법. capture: 저장이 막힌 인앱에서 크게 보기로 캡처 */
+export type LetterSaveKind = "image" | "html";
+export type LetterSaveMethod = "share_sheet" | "download" | "capture";
+type Param = boolean | number | SidoCode | Method | LetterStep | MeState | ObjectAction | SealAction | SealResult | LetterSaveKind | LetterSaveMethod;
 
 export interface AnalyticsEvents {
   // 주인
@@ -46,6 +49,8 @@ export interface AnalyticsEvents {
   letter_open: Record<string, never>;
   open_all_read: Record<string, never>;
   story_share: { method: Method };
+  letter_book_view: { letter_count: number };
+  letter_save: { kind: LetterSaveKind; method: LetterSaveMethod };
 }
 
 // 모든 이벤트의 파라미터가 Param 이어야 해요 (어기면 타입 에러)

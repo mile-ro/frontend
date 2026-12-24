@@ -1,0 +1,54 @@
+/* 편지 모아 보기 (/map/letters). 저장한 HTML 파일(lib/letters-html.ts)과 같은 모양이에요. 바꾸면 그쪽도 같이 바꿔요 */
+.stars {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(1px 1px at 12% 8%, #fff8 50%, transparent), radial-gradient(1.5px 1.5px at 78% 14%, #fff9 50%, transparent),
+    radial-gradient(1px 1px at 40% 30%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 88% 46%, #fff7 50%, transparent),
+    radial-gradient(1px 1px at 22% 62%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 64% 80%, #fff7 50%, transparent);
+}
+.book { padding-bottom: var(--cta-bottom); --toast-offset: 96px; }
+.back {
+  position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  background: var(--night-glass); border: 1px solid var(--night-line); color: var(--on-dark);
+}
+
+.head { text-align: center; }
+.merry { font-size: 15px; line-height: 22px; letter-spacing: 0.06em; color: var(--gold); text-shadow: 0 0 14px var(--gold-haze); }
+.title { margin-top: 10px; font-size: 26px; font-weight: 700; line-height: 36px; color: var(--gold-light); overflow-wrap: anywhere; }
+.sub { margin-top: 8px; font-size: 14px; line-height: 22px; color: var(--on-dark-sub); }
+/* 섬 그림이 늦게 와도 아래가 밀리지 않게 자리를 잡아 둬요 */
+.island { width: 100%; max-width: 400px; aspect-ratio: 800 / 760; margin: 4px auto 0; }
+.island img { display: block; width: 100%; height: auto; animation: show 500ms ease-out; }
+.stats { display: flex; justify-content: center; gap: 8px; margin-top: 4px; }
+.stats span { padding: 5px 14px; border: 1px solid var(--plate-line-soft); border-radius: 999px; background: var(--night-glass); font-size: 13px; line-height: 18px; }
+.stats b { color: var(--gold); }
+.hint { white-space: pre-line; margin: 30px 0 14px; text-align: center; font-size: 13px; line-height: 20px; color: var(--on-dark-sub); }
+
+/* 세 칸. 펼친 편지는 한 줄을 다 쓰고, 빈칸은 뒤 요정이 채워요(dense) */
+.grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; grid-auto-flow: dense; list-style: none; }
+.card {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; height: 100%; padding: 10px 4px 12px; border-radius: 18px;
+  background: rgba(16, 48, 74, 0.55); border: 1px solid var(--night-line); text-align: center;
+  transition: transform 120ms ease-out;
+}
+.card:active { transform: scale(0.97); }
+.face { display: block; width: 88px; height: 88px; }
+.face img { display: block; width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.35)); animation: show 300ms ease-out; }
+.card b { max-width: 100%; font-size: 14px; line-height: 20px; overflow-wrap: anywhere; }
+.card small { font-size: 11px; line-height: 15px; color: var(--on-dark-sub); }
+
+.elf[data-open] { grid-column: 1 / -1; scroll-margin-top: 14px; }
+.elf[data-open] .card { flex-direction: row; gap: 10px; height: auto; padding: 6px 14px; border-color: var(--plate-line); text-align: left; }
+.elf[data-open] .face { flex: none; width: 60px; height: 60px; }
+.elf[data-open] .card small { margin-left: auto; text-align: right; }
+.fold { flex: none; font-size: 12px; line-height: 16px; color: var(--gold); }
+.letter { display: flex; flex-direction: column; gap: 18px; padding: 16px 0 14px; animation: unfold 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.paper { background: none; }
+/* 한 통 저장은 어두운 버튼, 맨 아래 전체 저장만 크림색. 둘이 같은 버튼으로 보이지 않게 */
+.saveOne { gap: 8px; background: var(--night-glass); color: var(--gold-light); border: 1px solid var(--plate-line); box-shadow: none; }
+
+.saveAll { margin-top: 28px; padding-top: 28px; border-top: 1px dashed var(--night-line); text-align: center; }
+.saveAll > p { white-space: pre-line; margin-top: 16px; font-size: 13px; line-height: 20px; color: var(--on-dark-sub); }
+
+@keyframes show { from { opacity: 0; } }
+@keyframes unfold { from { opacity: 0; transform: translateY(-10px); } }

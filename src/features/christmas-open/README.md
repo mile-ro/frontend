@@ -9,6 +9,10 @@
 - **편지 읽기** (`ui/LetterPopup` 처음 읽기 모드): 내 섬(MapScene)에서 요정에게 차례로 다가가며 열린 편지를 보여요. 오른쪽 위 「3/10」 = 「›」로 닿은 편지 수. 첫 편지는 「›」만, 그 뒤로 「‹ ›」. 편지가 열리기 전엔 「›」를 막아요(하나씩 열어야 서버가 다 읽음으로 쳐요). 마지막에서 「›」 → 섬 전체 + C3. 못 연 편지가 남았으면 마무리 대신 C05 로 돌아가요(서버도 아직 다 읽음으로 치지 않아요). 왼쪽 위 뒤로 = C05
 - **스토리에 자랑하기**: `features/share-link` 의 `ShareScreen` 에 `variant` 로 카드 · 글자만 바꿔 넣어요(app 에서 조합). 카드는 `shared/lib/story-card` 의 `drawOpenStoryCard`: 위 「Merry Christmas」 글자 그림, 가운데 지금 C05 섬 그림(스냅샷), 아래 「N명의 요정이 찾아왔어요 · ○○네 섬 구경하러가기」 + 「링크붙이기」 칸. 링크는 공유 링크(친구가 섬을 구경해요)
 - **C3 마무리** (`ui/ClosingMilo`): 어두운 막 위 가운데에 마일로가 말하듯 두 마디(기본 → 웃는 마일로 `milo-smile.webp`), 끝나면 「내 마일섬으로」 · 「관리 링크 새로 받기」. OPENED 로 다시 오면 섬 전체 + 이 화면. 「내 마일섬으로」를 누르면 그 뒤로는 /map
+- **편지 모아 보기** (`/map/letters`, `ui/LetterBook`): C3 마무리와 오픈 뒤 `/map` 아래 버튼(「편지 모아 보고 저장하기」)에서 와요. 요정을 누르면 그 자리에서 편지가 펼쳐져요. 처음 읽기에는 저장 버튼이 없어요(읽기에만 집중하게)
+  - 「이 편지 사진으로 저장」: 그림 한 장(`lib/letter-image`). 아래 눈 마을은 3D 로 미리 그려 둔 그림(`public/seasons/christmas/letter-village.webp`, 위쪽 투명)이고 나머지는 canvas 로 그려요. 긴 편지는 글씨를 33px 아래로 줄이지 않고 그림을 아래로 늘려요
+  - 「편지 N통 모두 파일로 저장」: HTML 파일 하나(`lib/letters-html`). 글꼴 · 요정 · 사진이 모두 안에 있고 스크립트가 없어요. 화면과 같은 모양을 따로 적어 두어서 `LetterBook.module.css` · `LetterSheet.module.css` 를 바꾸면 같이 바꿔요
+  - 저장 방법(`shared/lib/save-file`): 아이폰 · 인앱은 공유창, 그 밖은 내려받기. 둘 다 막힌 인앱은 그림은 캡처, 파일은 다른 브라우저 안내
 - **지도에서 다시 보기** (`ui/LetterPopup`, Figma 에 없음): 개봉 뒤(OPENED · CLOSED) `/map` 에서 핀을 누르면 그 편지를 지도 위 팝업으로. 같은 구에서 온 편지도 지도에서 흩어 둬서(entities/christmas-map/lib/pins) 핀 하나에 편지 한 통이에요. 편지지는 C2 와 같은 `ui/LetterPaper`
 - **한 번만 보는 화면**: 0통 C05 · C07 · C08 은 본 기록을 localStorage(`shared/lib/seen-once`)에 남겨요. 다른 기기에서는 다시 떠요
 - **규칙**: 오픈 여부는 `serverNow()`로 판단, 본문 차단은 서버가 한다.

@@ -9,7 +9,7 @@ import styles from "./ClosingMilo.module.css";
 /**
  * C3 다 읽은 뒤 마무리 (#134). 섬이 전체로 물러난 뒤, 어두운 막 위 가운데에 마일로가 나와 말하듯 두 마디 해요(온보딩 마일로와 같은 모양).
  * 1. 기본 마일로: 「도착한 편지를 다 읽었어요! …」 → 막이나 「다음」을 누르면
- * 2. 웃는 마일로: 「…메리 크리스마스!」 + 「내 마일섬으로」 · 「관리 링크 새로 받기」
+ * 2. 웃는 마일로: 「…메리 크리스마스!」 + 「편지 모아 보고 저장하기」 · 「내 마일섬으로」 · 「관리 링크 새로 받기」
  * 글자가 다 나오기 전에 누르면 끝까지 바로 보여요. 동작 줄이기면 바로 다 보여요.
  * ScreenLayout 의 겹침 순서 밖(document.body)에 띄워 헤더 · 아래 버튼보다 위에 와요
  */
@@ -53,7 +53,7 @@ function useTyped(text: string, calm: boolean) {
 }
 
 /** hidden: 위에 다른 창이 떠 있는 동안 숨겨요(말풍선 글자 진행은 그대로 둬요) */
-export function ClosingMilo({ onToMap, onRenew, hidden = false }: { onToMap: () => void; onRenew: () => void; hidden?: boolean }) {
+export function ClosingMilo({ onToLetters, onToMap, onRenew, hidden = false }: { onToLetters: () => void; onToMap: () => void; onRenew: () => void; hidden?: boolean }) {
   const calm = useSyncExternalStore(subscribeReduced, () => window.matchMedia(reducedQuery).matches, () => false);
   const [at, setAt] = useState(0);
   const { typed, done, finish } = useTyped(LINES[at], calm);
@@ -85,7 +85,8 @@ export function ClosingMilo({ onToMap, onRenew, hidden = false }: { onToMap: () 
       <div className={styles.actions} data-show={(last && done) || undefined}>
         {last ? (
           <>
-            <Button onClick={onToMap} disabled={!done}>내 마일섬으로</Button>
+            <Button className={styles.primary} onClick={onToLetters} disabled={!done}>편지 모아 보고 저장하기</Button>
+            <Button variant="secondary" className={styles.ghost} onClick={onToMap} disabled={!done}>내 마일섬으로</Button>
             <Button variant="text" onClick={onRenew} disabled={!done}>관리 링크 새로 받기</Button>
           </>
         ) : (
