@@ -225,6 +225,40 @@ test("5b. 위치 단계에서 새로고침하면 그 단계로 다시 열리고,
   await expect(page.getByRole("button", { name: "마일로 요정에게 보내기" })).toBeVisible(); // 마일로 고르기
 });
 
+test("5c. 이미 편지를 보낸 섬에 다시 쓰러 오면 이미 보냈다고 알리고 섬으로 보내요", async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __mockWrote: boolean }).__mockWrote = true; });
+  await page.goto(`/c/${FRIEND_MAP_ID}/write`);
+  await expect(page.getByRole("dialog", { name: /이미 편지를 보냈어요/ })).toBeInViewport({ ratio: 0.9 }); // 화면 밖에 그려진 적이 있어서 보이는 자리인지까지 봐요
+  await expect(page.getByText("편지지를 불러오지 못했어요")).toHaveCount(0);
+  await page.getByRole("button", { name: "섬 둘러보기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+});
+
+test("5d. 쓰는 사이 다른 창에서 먼저 보냈으면 전달할 때 이미 보냈다고 알려요", async ({ page }) => {
+  await writeToSealStep(page);
+  await page.evaluate(() => { (window as unknown as { __mockWrote: boolean }).__mockWrote = true; });
+  await sendLetter(page);
+  await expect(page.getByRole("dialog", { name: /이미 편지를 보냈어요/ })).toBeInViewport({ ratio: 0.9 }); // 화면 밖에 그려진 적이 있어서 보이는 자리인지까지 봐요
+  await page.getByRole("button", { name: "섬 둘러보기" }).click();
+  await expect(page).toHaveURL(new RegExp(`/c/${FRIEND_MAP_ID}$`));
+});
+
+test("5e. 「이미 보냈어요」를 닫고 새로고침 없이 다시 「편지 쓰기」를 눌러도 또 알려요. 내 마일섬에 갔다가 뒤로 가면 친구 마일섬이에요", async ({ page }) => {
+  await page.addInitScript(() => { (window as unknown as { __mockWrote: boolean }).__mockWrote = true; });
+  await page.goto(`/c/${FRIEND_MAP_ID}`);
+  const sheet = page.getByRole("dialog", { name: /이미 편지를 보냈어요/ });
+  const friendMap = new RegExp(`/c/${FRIEND_MAP_ID}$`);
+  for (const next of ["섬 둘러보기", "섬 둘러보기", "내 마일섬 보기"]) {
+    await page.getByRole("button", { name: "편지 쓰기" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "편지 쓰기" }).click();
+    await expect(sheet).toBeInViewport({ ratio: 0.9 });
+    await sheet.getByRole("button", { name: next }).click();
+    await expect(page).toHaveURL(next === "내 마일섬 보기" ? /\/map$/ : friendMap);
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(friendMap);
+});
+
 test("모션 줄이기 · 3D 없음에서도 끝까지 보내져요", async ({ browser }) => {
   const context = await browser.newContext({ reducedMotion: "reduce", baseURL: url("default") });
   await context.addInitScript(() => {

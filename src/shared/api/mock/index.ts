@@ -31,6 +31,12 @@ function notEditable(l: MockLetter): Reply | null {
   if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일섬입니다.");
   return null;
 }
+/** 한 사람 한 통: 이 마일섬에 내가 이미 보낸 편지가 있으면 409 */
+function alreadyWrote(mapId: string): Reply | null {
+  const forced = (globalThis as { __mockWrote?: boolean }).__mockWrote; // e2e 개발용: 예전에 보낸 사람 흉내 (새로고침하면 목업이 보낸 편지를 잊어서)
+  const sent = [...store.letters.values()].some((l) => l.mine && l.mapId === mapId && l.status === "SEALED");
+  return forced || sent ? fail(409, "ALREADY_WROTE", "이 마일맵에는 이미 편지를 보냈습니다.") : null;
+}
 const isReply = (v: MockLetter | Reply): v is Reply => "status" in v && !("letterId" in v);
 
 /** 마일맵 주인만 쓰는 API 공통 검사. 백엔드 계약: 401 NO_SESSION → 404 MAILBOX_NOT_FOUND → 403 NOT_MAILBOX_OWNER */
@@ -155,6 +161,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     if (map.isOwner) return fail(403, "MAILBOX_OWNER_CANNOT_WRITE", "내 마일섬에는 편지를 쓸 수 없습니다.");
     if (mockNow() >= Date.parse(OPENS_AT)) return fail(409, "MAILBOX_CLOSED", "이미 닫힌 마일섬입니다.");
     if (typeof body?.content === "string" && body.content.length > 1000) return fail(400, "CONTENT_TOO_LONG", "본문은 1,000자까지입니다.");
+    const wrote = alreadyWrote(mapId);
+    if (wrote) return wrote;
     const draft = [...store.letters.values()].find((l) => l.mine && l.mapId === mapId && l.status === "DRAFT");
     if (draft) return ok({ letterId: draft.letterId, senderNickname: draft.senderNickname }, 200);
     const letter: MockLetter = {
@@ -274,6 +282,8 @@ const routes: Array<[method: string, pattern: RegExp, handler: Handler]> = [
     const blocked = notEditable(l);
     if (blocked) return blocked;
     if (!l.content?.trim() || !l.departureSigunguCode) return fail(400, "MISSING_FIELDS", "본문과 출발 지역이 필요합니다.");
+    const wrote = alreadyWrote(l.mapId);
+    if (wrote) return wrote;
     l.status = "SEALED";
     l.departedAt = new Date(mockNow()).toISOString();
     return ok({ shareUrl: null });

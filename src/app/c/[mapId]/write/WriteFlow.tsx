@@ -42,7 +42,7 @@ import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
 import { isApiError } from "@/shared/api/http";
 import { letterErrorKind } from "@/shared/api/letter-errors";
 import { queryKeys } from "@/shared/query/keys";
-import { Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, TopBar, useToast } from "@/shared/ui";
+import { BottomSheet, Button, Dialog, ScreenLayout, ScreenTitle, SheetActions, SheetHead, TopBar, useToast } from "@/shared/ui";
 
 type Step = LetterStep | "sent";
 /** 단계마다 3D 무대 카메라 (features/map-letter/lib/milo-stage.ts) */
@@ -60,6 +60,7 @@ const SENT_PAUSE_MS = 500; // 마일로가 봉투를 받고 뛴 뒤 전송 완�
  * - 12/25 0시가 지나 닫혔으면(409 MAILBOX_CLOSED) 친구 마일맵(C01)으로. 거기서 닫힘 안내를 보여요
  *   쓰던 중에 0시가 지나도(타이머 · 어느 단계의 409 든) 「받는 시간이 끝났어요」 토스트 뒤 C01 로 가요
  * - 쿠키를 잃었으면(NO_SESSION · NOT_LETTER_OWNER) 새 세션 · 새 초안으로 이어 가요. 화면의 본문 · 오브제 · 지역을 옮겨 담고 닉네임이 바뀐 걸 알려요 (fail)
+ * - 이 마일섬에 이미 편지를 보낸 사람(409 ALREADY_WROTE)은 다시 쓸 수 없다고 시트로 알리고 친구 마일섬(C01)으로 보내요
  * - 이미 봉인된 편지(ALREADY_SEALED)는 C04 로. 모든 단계가 같은 fail 로 처리해요
  * - 없는 마일맵(404) → not-found
  */
@@ -163,6 +164,9 @@ export function WriteFlow() {
   const [failedClosed, setFailedClosed] = useState(false); // 어느 단계의 409 MAILBOX_CLOSED
   const closedNow = failedClosed || (untilOpen === 0 && letter?.status !== "SEALED");
   const endClosed = () => setFailedClosed(true);
+  const [failedWrote, setFailedWrote] = useState(false); // 쓰는 사이 다른 창에서 먼저 보냈을 때 (전달의 409 ALREADY_WROTE)
+  const [wroteLeft, setWroteLeft] = useState(false); // 「이미 보냈어요」 시트를 닫고 나가는 중
+  useEffect(() => () => setWroteLeft(false), []); // 떠난 화면은 상태가 남은 채 숨겨져요(cacheComponents). 다시 들어오면 시트가 또 나오게 되돌려요
   // 본문이 저장 전이거나 저장에 실패했어요
   const unsaved = letter?.status === "DRAFT" && (autosave.status === "error" || content !== (letter.content ?? ""));
   // 첫 단계에서 휴대폰 뒤로 가기를 눌러도 「←」처럼 먼저 물어요 (다른 단계에서는 이전 단계로만 가서 안 막아요)
@@ -181,6 +185,7 @@ export function WriteFlow() {
     if (isApiError(e, "MAILBOX_OWNER_CANNOT_WRITE")) return router.replace("/map");
     const kind = letterErrorKind(e);
     if (kind === "closed") return endClosed();
+    if (kind === "wrote") return setFailedWrote(true);
     if (kind === "sealed") {
       qc.setQueryData<Letter>(queryKeys.letterDraft(mapId), (old) => old && { ...old, status: "SEALED" });
       void qc.invalidateQueries({ queryKey: queryKeys.milemap(mapId) });
@@ -445,7 +450,8 @@ export function WriteFlow() {
 
   const back = () => (window.history.length > 1 ? router.back() : router.replace(`/c/${encodeURIComponent(mapId)}`));
 
-  if (error && !closed && !ownerBlocked) {
+  const wrote = failedWrote || isApiError(error, "ALREADY_WROTE");
+  if (error && !wrote && !closed && !ownerBlocked) {
     return (
       <ScreenLayout
         top={<TopBar onBack={back} />}
@@ -463,6 +469,27 @@ export function WriteFlow() {
     <MiloStage outfit={milo.outfit} face={displayedFace} faceVersion={faceVersion} shot={SHOT[step === "sent" || flying ? "seal" : step]}>{screen}</MiloStage>
   );
 
+  if (wrote) { // 불러오는 동안 보던 마일로 무대 위에 시트만 올려요
+    const leave = (go: () => void) => { setWroteLeft(true); afterOverlayClose(go); };
+    const toIsland = () => leave(() => router.replace(`/c/${encodeURIComponent(mapId)}`));
+    return onStage(
+      <>
+        <ScreenLayout theme="stage" />
+        <div>{/* 무대 바로 아래에 두면 MiloStage 의 position: relative 가 시트의 fixed 를 덮어 화면 밖에 그려져요 */}
+          <BottomSheet open={!wroteLeft} onClose={toIsland} label="이미 편지를 보냈어요">
+            <SheetHead
+              title={map.data ? `${map.data.name}님에게\n이미 편지를 보냈어요!` : "이미 편지를 보냈어요!"}
+              description={"한 섬에는 한 통만 보낼 수 있어요.\n편지는 25일 0시에 열려요"}
+            />
+            <SheetActions stack>
+              <Button onClick={toIsland}>섬 둘러보기</Button>
+              <Button variant="text" onClick={() => leave(() => router.replace(me.data?.milemapId ? "/map" : "/start"))}>{me.data?.milemapId ? "내 마일섬 보기" : "나도 받아 보기"}</Button>
+            </SheetActions>
+          </BottomSheet>
+        </div>
+      </>,
+    );
+  }
   if (!letter || !map.data || ownerBlocked || closed) return onStage(<ScreenLayout theme="stage" top={<TopBar onBack={back} />} />);
 
   if ((step === "sent" || letter.status === "SEALED") && !flying) {
@@ -757,7 +784,7 @@ export function WriteFlow() {
         saving={saveObject.isPending || savingFace}
         toast={toast}
       />
-      {leaveDialog}
+      <div>{leaveDialog}</div>{/* 위 시트와 같은 이유로 한 번 감싸요 */}
     </>,
   );
 }
