@@ -10,9 +10,10 @@ const WIRE = "M0 0h2v1h-2zM2 1h5v1h-5zM7 2h4v1h-4zM11 3h7v1h-7zM18 4h9v1h-9zM27 
 
 /**
  * 마일섬을 불러오는 동안 덮는 밤하늘: 눈 + 금빛 「LOADING」 + 차례로 켜지는 꼬마전구 줄. 글자 · 시계 · 섬이 따로따로 튀어나오지 않게 해요.
+ * now: 글자를 기다리지 않고 바로 보여요. 덮자마자 화면이 멈추는 곳(/map/open)에서는 늦게 나오는 글자가 안 보여요
  * done 이 되면 서서히 걷히고 DOM 에서 빠져요. 금방 끝나면 글자가 나오기 전에 걷혀서 깜빡이지 않아요
  */
-export function MapLoading({ done }: { done: boolean }) {
+export function MapLoading({ done, now = false }: { done: boolean; now?: boolean }) {
   const [gone, setGone] = useState(done); // 처음부터 done 이면 걷힐 것도 없어서 아예 그리지 않아요
   if (gone) return null;
   return (
@@ -24,7 +25,7 @@ export function MapLoading({ done }: { done: boolean }) {
       onTransitionEnd={(e) => { if (done && e.target === e.currentTarget) setGone(true); }}
     >
       <Snowfall />
-      <div className={styles.center} aria-hidden>
+      <div className={styles.center} data-now={now || undefined} aria-hidden>
         <p className={styles.text}>LOADING</p>
         <svg className={styles.bulbs} viewBox="0 0 61 13" width={183} height={39} shapeRendering="crispEdges">
           <path d={WIRE} fill="#5c7f93" />

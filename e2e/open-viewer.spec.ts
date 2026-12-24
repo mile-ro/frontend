@@ -135,3 +135,48 @@ test("12e. 개봉 뒤 관리 링크를 새로 받으면 「12월 25일」 대신
   await expect(page.getByRole("heading", { name: /새 관리 링크로\s*언제든 열어요/ })).toBeVisible();
   await expect(page.getByText("12월 25일에 열어요")).toBeHidden();
 });
+
+test("12h. 「편지 열기」를 누르면 LOADING 이 먼저 보이고, 섬이 그려진 뒤에 걷히며 편지가 나와요 @webkit", async ({ page }) => {
+  await page.goto("/map/open");
+  const open = page.getByRole("button", { name: "편지 열기" });
+  await expect(open).toBeVisible();
+  // 섬을 만드는 동안 화면이 멈춰서, 순서를 페이지 안에서 적어 둬요
+  await page.evaluate(() => {
+    const w = window as unknown as { __order: string[] };
+    w.__order = [];
+    const seen = (name: string) => { if (!w.__order.includes(name)) w.__order.push(name); };
+    const look = () => {
+      const text = [...document.querySelectorAll("p")].find((p) => p.textContent === "LOADING");
+      if (text && getComputedStyle(text.parentElement!).opacity === "1") seen("loading");
+      if (document.querySelector("canvas[data-engine]")) seen("island");
+      if (document.querySelector("[role=dialog]")) seen("letter");
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+  });
+  await open.click();
+  await expect(page.getByText("From. 커비")).toBeVisible();
+  await expect(page.getByText("LOADING")).toBeHidden();
+  const order = await page.evaluate(() => (window as unknown as { __order: string[] }).__order);
+  expect(order[0]).toBe("loading");
+  expect(order.at(-1)).toBe("letter");
+});
+
+test("12i. LOADING 중에 뒤로 가면 C05 로 돌아가고, 다시 열 수 있어요", async ({ page }) => {
+  await page.goto("/map/open");
+  const open = page.getByRole("button", { name: "편지 열기" });
+  await expect(open).toBeVisible();
+  // 섬을 만드느라 멈추기 전에 돌아가야 해서, 누르고 바로 다음 프레임에 페이지 안에서 뒤로 가요
+  expect(await page.evaluate(() => new Promise((resolve) => {
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "편지 열기")!.click();
+    requestAnimationFrame(() => {
+      const loading = [...document.querySelectorAll("p")].some((p) => p.textContent === "LOADING");
+      history.back();
+      resolve(loading);
+    });
+  }))).toBe(true);
+  await expect(open).toBeVisible();
+  await expect(page.getByText("LOADING")).toHaveCount(0);
+  expect(await calls(page, OPEN)).toBe(0); // 편지는 아직 열지 않았어요
+  await open.click();
+  await expect(page.getByText("From. 커비")).toBeVisible();
+});
