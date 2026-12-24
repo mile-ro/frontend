@@ -6,7 +6,7 @@
     radial-gradient(1px 1px at 40% 30%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 88% 46%, #fff7 50%, transparent),
     radial-gradient(1px 1px at 22% 62%, #fff6 50%, transparent), radial-gradient(1.5px 1.5px at 64% 80%, #fff7 50%, transparent);
 }
-.book { padding-bottom: var(--cta-bottom); --toast-offset: 96px; }
+.book { padding-bottom: calc(var(--cta-bottom) + 92px); } /* 화면 아래에 붙은 저장 버튼에 마지막 글이 가리지 않게 */
 .back {
   position: absolute; left: 14px; top: 14px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
   background: var(--night-glass); border: 1px solid var(--night-line); color: var(--on-dark);
@@ -44,11 +44,17 @@
 .fold { flex: none; font-size: 12px; line-height: 16px; color: var(--gold); }
 .letter { display: flex; flex-direction: column; gap: 18px; padding: 16px 0 14px; animation: unfold 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
 .paper { background: none; }
-/* 한 통 저장은 어두운 버튼, 맨 아래 전체 저장만 크림색. 둘이 같은 버튼으로 보이지 않게 */
+/* 한 통 저장은 어두운 버튼, 화면 아래 전체 저장만 크림색. 둘이 같은 버튼으로 보이지 않게 */
 .saveOne { gap: 8px; background: var(--night-glass); color: var(--gold-light); border: 1px solid var(--plate-line); box-shadow: none; }
 
 .saveAll { margin-top: 28px; padding-top: 28px; border-top: 1px dashed var(--night-line); text-align: center; }
-.saveAll > p { white-space: pre-line; margin-top: 16px; font-size: 13px; line-height: 20px; color: var(--on-dark-sub); }
+.saveAll > p { white-space: pre-line; font-size: 13px; line-height: 20px; color: var(--on-dark-sub); }
+/* 밤하늘 화면은 넘침을 잘라서(overflow: hidden) sticky 가 안 붙어요. 그래서 fixed */
+.bar {
+  position: fixed; left: 50%; bottom: 0; z-index: 20; width: min(100vw, var(--app-max-width)); transform: translateX(-50%); pointer-events: none;
+  padding: 32px var(--gutter) var(--cta-bottom); background: linear-gradient(180deg, transparent, rgba(5, 17, 27, 0.92) 45%, #05111b);
+}
+.bar > * { pointer-events: auto; }
 
 @keyframes show { from { opacity: 0; } }
 @keyframes unfold { from { opacity: 0; transform: translateY(-10px); } }

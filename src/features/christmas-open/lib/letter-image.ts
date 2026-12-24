@@ -14,10 +14,7 @@ const SIDE = 60, FRAME = 36, PAD = 52; // 화면 옆 여백 · 편지지 테두�
 const SHEET_X = SIDE + FRAME, SHEET_W = W - SHEET_X * 2, TEXT_X = SHEET_X + PAD, TEXT_W = SHEET_W - PAD * 2;
 const ELF = 400, SIGN = 120; // 요정 크기 · 편지지 아래 milero 자리
 const VILLAGE = { src: "/seasons/christmas/letter-village.webp", w: 1080, h: 860 }; // 맨 아래 눈 마을(위쪽은 투명하게 스며들어요)
-/** 배경 후보. lights: 눈 마을 + 전구 줄, village: 눈 마을, stars: 밤하늘과 별. head 는 요정 위 여백, show 는 milero 글자 아래로 꼭 보이는 마을 높이 */
-const BACKDROPS = { lights: { head: 120, show: 560 }, village: { head: 120, show: 560 }, stars: { head: 60, show: 0 } };
-const BACKDROP = "village" as keyof typeof BACKDROPS;
-const { head: HEAD, show: SHOW } = BACKDROPS[BACKDROP];
+const HEAD = 120, SHOW = 560; // 요정 위 여백 · milero 글자 아래로 꼭 보이는 마을 높이
 const SIZES = [55, 44, 33];
 const MAX_SIDE = 16000, MAX_AREA = 16_000_000; // 아이폰 캔버스 한도(한 변 16384 · 1677만 픽셀)
 
@@ -60,7 +57,7 @@ export async function drawLetterImage({ letter, elf, photo, layout, themeEl }: {
   const elfImg = Object.assign(new Image(), { src: elf }), village = Object.assign(new Image(), { src: VILLAGE.src });
   await Promise.all([
     elfImg.decode().catch(() => undefined),
-    BACKDROP !== "stars" && village.decode().catch(() => undefined), // 못 받으면 하늘만 그려요
+    village.decode().catch(() => undefined), // 못 받으면 하늘만 그려요
     ...SIZES.map((s) => document.fonts?.load(`${s}px ${font}`, letter.content + letter.from).catch(() => undefined)),
   ]);
 
@@ -92,7 +89,7 @@ export async function drawLetterImage({ letter, elf, photo, layout, themeEl }: {
   drawNight(ctx, v, H, village);
 
   const top = Math.round((H - p.total) / 2) + HEAD;
-  if (elfImg.naturalWidth && BACKDROP !== "stars") {
+  if (elfImg.naturalWidth) {
     const glow = ctx.createRadialGradient(W / 2, top + ELF / 2, 40, W / 2, top + ELF / 2, 430); // 요정 뒤 따뜻한 빛
     glow.addColorStop(0, "rgba(255, 190, 90, 0.42)");
     glow.addColorStop(0.5, "rgba(255, 190, 90, 0.14)"); // 가장자리가 동그랗게 끊겨 보이지 않게 천천히 옅어져요
@@ -169,7 +166,7 @@ export async function drawLetterImage({ letter, elf, photo, layout, themeEl }: {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob 실패"))), "image/png"));
 }
 
-/** 배경: 밤하늘 → 별 → 눈 마을 → (전구 줄) → 내리는 눈 */
+/** 배경: 밤하늘 → 별 → 눈 마을 → 내리는 눈 */
 function drawNight(ctx: CanvasRenderingContext2D, v: (n: string) => string, H: number, village: HTMLImageElement) {
   let seed = 1225; // 늘 같은 자리
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -183,9 +180,7 @@ function drawNight(ctx: CanvasRenderingContext2D, v: (n: string) => string, H: n
     ctx.globalAlpha = 1;
   };
   const sky = ctx.createLinearGradient(0, 0, 0, H);
-  const stops: [number, string][] = BACKDROP === "stars"
-    ? [[0, "#0c2234"], [0.36, "#123a52"], [0.58, "#0d2a3e"], [0.78, "#081b29"], [1, "#05111b"]]
-    : [[0, "#0a1b33"], [0.35, "#123a5c"], [0.7, "#1f5a7a"], [1, "#2b6a86"]]; // 아래로 갈수록 눈 마을 뒤 하늘색과 이어져요
+  const stops: [number, string][] = [[0, "#0a1b33"], [0.35, "#123a5c"], [0.7, "#1f5a7a"], [1, "#2b6a86"]]; // 아래로 갈수록 눈 마을 뒤 하늘색과 이어져요
   stops.forEach(([at, color]) => sky.addColorStop(at, color));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
@@ -195,35 +190,9 @@ function drawNight(ctx: CanvasRenderingContext2D, v: (n: string) => string, H: n
     ctx.beginPath(); ctx.arc(rnd() * W, rnd() * (H - SHOW), 1 + rnd() * 2, 0, Math.PI * 2); ctx.fill();
   }
   ctx.globalAlpha = 1;
-  if (BACKDROP === "stars") return;
   if (village.naturalWidth) ctx.drawImage(village, 0, H - VILLAGE.h, VILLAGE.w, VILLAGE.h);
-
-  if (BACKDROP === "lights") drawLights(ctx, v, haze);
   // 내리는 눈: 멀리 있는 건 작고 또렷하게, 가까운 건 크고 흐리게
   for (let i = 0; i < H / 22; i++) haze(rnd() * W, rnd() * H, i % 7 ? 4 + rnd() * 6 : 16 + rnd() * 18, "#ffffff", i % 7 ? 0.85 : 0.35);
-}
-
-/** 전구 줄 두 가닥 */
-function drawLights(ctx: CanvasRenderingContext2D, v: (n: string) => string, haze: (x: number, y: number, r: number, color: string, alpha: number) => void) {
-  const colors = [v("--gold"), "#ff7a66", "#8fe3b0", "#9cc9ff"], wire = "#0b2016";
-  for (const [x0, y0, x1, y1, sag] of [[-20, 30, 600, 24, 120], [560, 20, 1110, 60, 105]]) {
-    const at = (t: number): [number, number] => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + Math.sin(Math.PI * t) * sag];
-    ctx.strokeStyle = wire;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    for (let t = 0; t <= 1.001; t += 0.05) ctx.lineTo(...at(t));
-    ctx.stroke();
-    for (let i = 1; i < 8; i++) {
-      const [x, y] = at(i / 8), color = colors[(i + (x0 > 0 ? 2 : 0)) % 4];
-      haze(x, y + 24, 70, color, 0.55);
-      ctx.fillStyle = wire;
-      ctx.fillRect(x - 7, y - 2, 14, 14);
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.ellipse(x, y + 28, 13, 18, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
-      ctx.beginPath(); ctx.ellipse(x - 4, y + 22, 4, 7, 0.3, 0, Math.PI * 2); ctx.fill();
-    }
-  }
 }
 
 /** 편지지 테두리와 옷마다 다른 꾸밈 (LetterSheet.module.css 의 ::before · ::after 를 3배로) */

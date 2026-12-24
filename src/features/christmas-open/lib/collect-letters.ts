@@ -24,7 +24,10 @@ export async function collectLetters(qc: QueryClient, ids: number[], { onProgres
         return get(letterId);
       });
     } catch (e) {
-      if (openFailure(e) === "session") throw new SessionLostError();
+      if (openFailure(e) === "session") {
+        next = ids.length; // 세션이 끊기면 나머지도 다 실패해요. 더 받지 않아요
+        throw new SessionLostError();
+      }
       return null;
     }
     if (!letter.photo) return { letterId, letter, photo: null };

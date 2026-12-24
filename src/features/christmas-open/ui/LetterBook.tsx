@@ -158,7 +158,7 @@ function OpenedElf({ pin, elf, show, onSessionLost }: { pin: BookPin; elf: strin
   );
 }
 
-/** 맨 아래 「편지 N통 모두 파일로 저장」 */
+/** 「편지 N통 모두 파일로 저장」. 편지가 많아도 바로 보이게 버튼은 늘 화면 아래에 붙어 있어요 */
 function SaveAll({ name, pins, elfOf, island, ready, show, onSessionLost }: {
   name: string; pins: BookPin[]; elfOf: (p: BookPin) => string | null; island: string | null; ready: boolean; show: Show; onSessionLost: () => void;
 }): ReactNode {
@@ -210,12 +210,15 @@ function SaveAll({ name, pins, elfOf, island, ready, show, onSessionLost }: {
     }
   };
 
+  const label = progress !== null ? `편지를 담고 있어요 ${progress}/${pins.length}`
+    : !ready ? "요정을 그리고 있어요"
+    : pins.length > 1 ? `편지 ${pins.length}통 모두 파일로 저장` : "편지 파일로 저장";
   return (
     <div ref={box} className={styles.saveAll}>
-      <Button onClick={save} disabled={progress !== null || !ready}>
-        {progress === null ? (pins.length > 1 ? `편지 ${pins.length}통 모두 파일로 저장` : "편지 파일로 저장") : `편지를 담고 있어요 ${progress}/${pins.length}`}
-      </Button>
       <p>{"파일 하나에 편지가 다 담겨요\n인터넷 없이도 열어 볼 수 있어요"}</p>
+      <div className={styles.bar}>
+        <Button onClick={save} disabled={progress !== null || !ready}>{label}</Button>
+      </div>
       <Dialog open={blocked} onClose={closeBlocked} title={"여기서는 파일을\n저장할 수 없어요"} description={"관리 링크를 크롬이나 사파리에서 열면\n저장할 수 있어요"}>
         <SheetActions><Button onClick={closeBlocked}>확인</Button></SheetActions>
       </Dialog>

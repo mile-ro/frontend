@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { calls, expect, failNext, test } from "./fixtures";
 import { closingMilo, openLetters, passClosingMilo, readToLast } from "./flows";
-import { url } from "./servers";
+import { OWNER_MAP_ID, url } from "./servers";
 
 test.use({ baseURL: url("afterOpen") });
 
@@ -11,6 +11,7 @@ const saveAll = (page: Page) => page.getByRole("button", { name: "편지 10통 �
 
 /** 편지 모아 보기로 바로 가서 요정 그림이 다 그려질 때까지(전체 저장이 켜질 때까지) */
 async function openBook(page: Page) {
+  await page.addInitScript((id) => localStorage.setItem(`milero.seen.c07.${id}`, "1"), OWNER_MAP_ID); // 마무리 인사까지 본 사람
   await page.goto("/map/letters");
   await expect(saveAll(page)).toBeEnabled({ timeout: 40_000 });
 }
@@ -97,4 +98,31 @@ test("20e. 저장이 막힌 인앱: 그림은 캡처 화면, 파일은 다른 �
   await page.getByRole("dialog", { name: "캡처용 스토리 카드" }).click(); // 누르면 닫혀요
   await saveAll(page).click();
   await expect(page.getByRole("alertdialog")).toContainText("관리 링크를 크롬이나 사파리에서");
+});
+
+test("20f. 다 읽기 전에 주소로 들어오면 편지를 열지 않고 개봉 화면으로 가요", async ({ page }) => {
+  await page.goto("/map/letters");
+  await expect(page).toHaveURL(/\/map\/open$/, { timeout: 40_000 });
+  await expect(page.getByRole("button", { name: "편지 열기" })).toBeVisible({ timeout: 40_000 });
+  expect(await calls(page, OPEN)).toBe(0);
+});
+
+test("20g. 전체 저장 버튼은 내리지 않아도 보이고, 요정을 그리는 동안은 이유를 알려요", async ({ page }) => {
+  await page.addInitScript((id) => localStorage.setItem(`milero.seen.c07.${id}`, "1"), OWNER_MAP_ID);
+  await page.goto("/map/letters");
+  await expect(page.getByRole("button", { name: "요정을 그리고 있어요" })).toBeDisabled();
+  await expect(saveAll(page)).toBeEnabled({ timeout: 40_000 });
+  await expect(saveAll(page)).toBeInViewport({ ratio: 1 });
+  await page.getByText("인터넷 없이도 열어 볼 수 있어요").scrollIntoViewIfNeeded();
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const [bar, note] = await Promise.all([saveAll(page).boundingBox(), page.getByText("인터넷 없이도 열어 볼 수 있어요").boundingBox()]);
+  expect(note!.y + note!.height).toBeLessThanOrEqual(bar!.y); // 맨 끝 글이 버튼에 가리지 않아요
+});
+
+test("20h. 저장하다 세션이 끊기면 나머지 편지는 더 받지 않아요", async ({ page }) => {
+  await openBook(page);
+  await page.evaluate(() => (window as unknown as { mockLoseSession: () => void }).mockLoseSession());
+  await saveAll(page).click();
+  await expect(page).not.toHaveURL(/letters$/);
+  expect(await calls(page, OPEN)).toBeLessThanOrEqual(3); // 한 번에 셋씩 받아요
 });

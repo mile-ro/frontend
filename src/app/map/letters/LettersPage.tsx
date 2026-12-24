@@ -7,12 +7,14 @@ import { track } from "@/analytics/track";
 import { useMileMap } from "@/entities/christmas-map/api";
 import { useMe } from "@/entities/user/api";
 import { LetterBook } from "@/features/christmas-open/ui/LetterBook";
+import { hasSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
 
 /**
  * /map/letters = 편지 모아 보기 (주인만, 오픈 뒤). 세션 없음 · 남의 마일섬 · 오픈 전 · 편지 0통이면 /map 이 알아서 맞는 화면을 보여요.
- * 한 통을 끝내 못 연 채 다 읽었으면 상태가 READY_TO_OPEN 으로 남아서, 그때도 들어올 수 있어요
+ * 다 읽기 전에 주소로 들어와도 /map 으로 보내요(전체 저장이 안 읽은 편지까지 열어 버려요).
+ * 한 통을 끝내 못 연 채 다 읽었으면 상태가 READY_TO_OPEN 으로 남아서, 마무리 인사에서 온 표시(allRead)가 있으면 들어올 수 있어요
  */
 export function LettersPage() {
   const router = useRouter();
@@ -23,7 +25,9 @@ export function LettersPage() {
     () => (map.data?.pins ?? []).flatMap((p) => (p.letterId === null ? [] : [{ ...p, letterId: p.letterId }])), // 주인일 때만 letterId 가 와요
     [map.data?.pins],
   );
-  const wrong = (me.isSuccess && !me.data?.milemapId) || (!!map.data && (!map.data.isOwner || map.data.status === "COLLECTING" || pins.length === 0));
+  const milemapId = me.data?.milemapId;
+  const unread = map.data?.status === "READY_TO_OPEN" && !!milemapId && !hasSeen(seenKeys.allRead(milemapId));
+  const wrong = (me.isSuccess && !milemapId) || unread || (!!map.data && (!map.data.isOwner || map.data.status === "COLLECTING" || pins.length === 0));
   useEffect(() => {
     if (wrong) router.replace("/map");
   }, [wrong, router]);
