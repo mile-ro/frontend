@@ -28,11 +28,11 @@ export function SaveBlockedDialog({ open, manageUrl, onClose }: { open: boolean;
         : manageUrl ? "관리 링크를 복사해서\n크롬이나 사파리에서 열어 주세요"
         : "카톡 「나와의 채팅」의 관리 링크를\n다시 눌러 들어온 뒤 저장해 주세요"}
     >
-      {copied === "failed" && manageUrl && <LinkBox kind="manage" url={manageUrl} />}
+      {copied === "failed" && manageUrl && <div style={{ width: "100%" }}><LinkBox kind="manage" url={manageUrl} /></div>}
       <SheetActions stack>
         {outside && <Button onClick={() => window.location.assign(outside)}>다른 브라우저에서 열기</Button>}
         {manageUrl && <Button variant={outside ? "text" : undefined} onClick={copy}>{copied === "ok" ? "다시 복사하기" : "관리 링크 복사하기"}</Button>}
-        {!manageUrl && <Button onClick={close}>확인</Button>}
+        <Button variant={manageUrl ? "text" : undefined} onClick={close}>{manageUrl ? "닫기" : "확인"}</Button>
       </SheetActions>
     </Dialog>
   );

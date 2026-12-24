@@ -174,7 +174,11 @@ for (const [name, userAgent] of [
       await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("막힘")); document.execCommand = () => false; });
       await dialog.getByRole("button", { name: "다시 복사하기" }).click();
       await expect(dialog).toContainText("길게 눌러 복사");
-      await expect(dialog).toContainText("/m/");
+      const [frame, field] = await Promise.all([dialog.boundingBox(), dialog.getByText("/m/").boundingBox()]);
+      expect(field!.x).toBeGreaterThan(frame!.x); // 긴 링크가 창 밖으로 나가지 않아요
+      expect(field!.x + field!.width).toBeLessThan(frame!.x + frame!.width);
+      await dialog.getByRole("button", { name: "닫기" }).click();
+      await expect(dialog).toHaveCount(0);
     });
   });
 }
