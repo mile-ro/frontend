@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { MiloOutfit } from "@/seasons/christmas/milo-3d";
-import type { PinMood, MiloStage as Stage, StageShot } from "../lib/milo-stage";
+import type { MiloLook, PinMood, MiloStage as Stage, StageShot } from "../lib/milo-stage";
 import styles from "./MiloStage.module.css";
 import { MiloFace } from "@/seasons/ui/MiloFace";
 import { Snowfall } from "@/seasons/ui/Snowfall";
@@ -34,14 +34,15 @@ const LOCKED: StageShot[] = ["pick", "name", "face", "place", "seal"];
  * - 사진 얼굴(#110): face 캔버스를 3D 머리 앞면에 입히고 피부를 skin 색으로 맞춰요. 3D 가 뜨기 전 · WebGL 이 없으면 픽셀 마일로만 보여요(#124: 2D 렌더 그림은 걷어냈어요).
  *   캔버스 내용이 바뀌면 faceVersion 을 올려 주세요
  */
-export function MiloStage({ outfit, face = null, faceVersion = 0, shot, children }: {
+export function MiloStage({ outfit, look, face = null, faceVersion = 0, shot, children }: {
   outfit: MiloOutfit;
+  look?: MiloLook; // 요정 옷 색 · 프리소마 팀(볼터치 · 왕관). 처음 그릴 때만 읽어요(바꾸려면 key 로 새로 그려요)
   face?: { canvas: HTMLCanvasElement; skin: number } | null; faceVersion?: number; shot: StageShot; children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<Stage | null>(null);
-  const latest = useRef({ outfit, shot, face });
+  const latest = useRef({ outfit, shot, face, look });
   const [ready, setReady] = useState(false);
   const [needFace, setNeedFace] = useState(false);
 
@@ -52,7 +53,7 @@ export function MiloStage({ outfit, face = null, faceVersion = 0, shot, children
     void import("../lib/milo-stage").then(({ createMiloStage }) => {
       if (!alive || !canvas.current || !root.current) return;
       const s = createMiloStage(canvas.current, { reducedMotion, shot: latest.current.shot, anchorEl: root.current, onReady: () => setReady(true) });
-      s?.setOutfit(latest.current.outfit);
+      s?.setOutfit(latest.current.outfit, latest.current.look);
       if (latest.current.face) s?.setFace(latest.current.face);
       stage.current = s;
       if (!s) setNeedFace(true); // WebGL 을 못 써요
@@ -68,7 +69,7 @@ export function MiloStage({ outfit, face = null, faceVersion = 0, shot, children
   useEffect(() => {
     if (latest.current.outfit === outfit) return;
     latest.current.outfit = outfit;
-    stage.current?.setOutfit(outfit);
+    stage.current?.setOutfit(outfit, latest.current.look);
   }, [outfit]);
   useEffect(() => {
     latest.current.face = face;

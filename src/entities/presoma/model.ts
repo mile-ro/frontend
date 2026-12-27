@@ -79,6 +79,17 @@ export function fullName(seat: SeatCode) {
   return id === "mt" ? `${nickname} ${team}` : `${team} ${nickname}`;
 }
 
+/** 3D 캐릭터 모양(milo-3d buildMilo 에 넘겨요): 멘토님 산타 · 운영진 루돌프 · 연수생은 부스 색 요정, 팀장은 왕관 */
+export type SeatLook = { outfit: "santa" | "reindeer" | "elf"; elfColor: number; leader: boolean };
+export function lookOf(seat: SeatCode): SeatLook {
+  const place = placeOf(seat);
+  return {
+    outfit: place.id === "mt" ? "santa" : place.id === "st" ? "reindeer" : "elf",
+    elfColor: Number.parseInt(place.color.slice(1), 16),
+    leader: seatOf(seat)?.role === "팀장",
+  };
+}
+
 /** 3D 캐릭터(milo-3d)를 그대로 그려 둔 그림. 팀 색 요정 · 팀장은 왕관 · 멘토님 산타 · 운영진 루돌프. 팀 색을 바꾸면 그림도 다시 그려야 해요 */
 export function portraitOf(seat: SeatCode) {
   const place = placeOf(seat);

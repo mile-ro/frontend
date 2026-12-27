@@ -2,10 +2,10 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import Script from "next/script";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
 import { PRESOMA_OPENS_AT } from "@/entities/presoma/letter";
-import { placeOf, seatOf, type SeatCode } from "@/entities/presoma/model";
+import { lookOf, placeOf, seatOf, type SeatCode } from "@/entities/presoma/model";
 import { useMe } from "@/entities/user/api";
 import { ManageLinkSheet } from "@/features/manage-link/ui/ManageLinkSheet";
 import { createMapErrorMessage, useCreateMap } from "@/features/onboarding/api/use-create-map";
@@ -13,6 +13,7 @@ import { PRESOMA_SIGUNGU, registerToRoster } from "@/features/presoma-entry/api/
 import { fetchRoster, useRoster } from "@/features/presoma-entry/api/use-roster";
 import { usePending, writePending, type Pending } from "@/features/presoma-entry/lib/pending";
 import { CharacterPicker } from "@/features/presoma-entry/ui/CharacterPicker";
+import { MiloStage } from "@/features/map-letter/ui/MiloStage";
 import { ApiError, isApiError } from "@/shared/api/http";
 import { KAKAO_SDK_SRC, kakaoEnabled } from "@/shared/lib/kakao";
 import { queryKeys } from "@/shared/query/keys";
@@ -73,6 +74,16 @@ export function PresomaFlow() {
     }
   };
 
+  /** 캐릭터 확인: 편지 쓰기 첫 화면과 같은 3D 눈섬에 내 캐릭터가 떨어지며 나타나요(사람마다 새로 그려요) */
+  const stage = (seat: SeatCode, screen: ReactNode) => {
+    const look = lookOf(seat);
+    return (
+      <MiloStage key={seat} outfit={look.outfit} look={{ elfColor: look.elfColor, team: look.outfit === "elf" ? { leader: look.leader } : null }} shot="pick">
+        {screen}
+      </MiloStage>
+    );
+  };
+
   const closeSheet = () => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
     setManageUrl(null);
@@ -114,7 +125,7 @@ export function PresomaFlow() {
         />
       );
     }
-    return <CharacterPicker taken={roster.data} error={error} onCreate={submit} />;
+    return <CharacterPicker taken={roster.data} error={error} onCreate={submit} stage={stage} />;
   };
 
   return screen();

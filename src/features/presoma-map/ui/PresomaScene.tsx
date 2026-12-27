@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { placeOf, seatOf, PLACES, type PlaceId, type PresomaActor, type SeatCode } from "@/entities/presoma/model";
-import { aurora } from "@/entities/christmas-map/decor";
 import { publicEnv } from "@/shared/config/public-env";
 import { createRig, FOV, type View } from "../lib/camera";
 import { createCast, type Cast } from "../lib/cast";
@@ -63,11 +62,6 @@ export function PresomaScene(props: PresomaSceneProps) {
     const venue = buildVenue(scene, font);
     const camera = new T.PerspectiveCamera(FOV, 1, 1, 800);
     scene.add(camera);
-    // 오로라: 섬을 돌려도 하늘 위쪽에 남게 카메라에 붙여요(섬보다 뒤)
-    const sky = aurora(new T.Vector3(), 26);
-    sky.position.set(0, 51, -450);
-    sky.userData.alpha = 0.55;
-    camera.add(sky);
     const rig = createRig(camera);
     const cast = createCast({ scene, camera, calm });
     castRef.current = cast;
@@ -108,7 +102,6 @@ export function PresomaScene(props: PresomaSceneProps) {
       width = canvas.clientWidth; height = canvas.clientHeight;
       const reshaped = rig.resize(width, height);
       renderer.setSize(width, height, false);
-      sky.scale.set(Math.max(6, (width / height) * 10.5), 9, 9);
       venue.setBulbSize(T.MathUtils.clamp(height / 90, 6, 11) * renderer.getPixelRatio());
       if (reshaped && !placeIn(latest.current)) rig.startAngle(view());
     };
@@ -205,7 +198,6 @@ export function PresomaScene(props: PresomaSceneProps) {
         snowGeometry.attributes.position.needsUpdate = true;
       }
       venue.update(time);
-      sky.userData.update(time);
       cast.update(dt, time); // 모션 줄이기는 cast 가 calm 으로 처리해요. time 은 0 으로 멈춰요
       renderer.render(scene, camera);
       const p = latest.current;

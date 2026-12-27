@@ -60,7 +60,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
 
   const openEnvelope = async (seat: SeatCode) => {
     const name = seatOf(seat)!.nickname;
-    const action = envelopeAction({ mine: seat === mySeat, opened, name, countdown: formatCountdown(untilOpen ?? 0) });
+    const action = envelopeAction({ mine: seat === mySeat, opened, name, left: untilOpen ?? 0 });
     if (action.kind === "notice") return notice(action.message);
     if (action.kind === "read") {
       if (!received.length) return notice("받은 편지가 없어요");

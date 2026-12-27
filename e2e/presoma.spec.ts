@@ -64,7 +64,7 @@ test("멘토님께는 한 줄(60자)만, 내 봉투는 열리기 전이면 남�
   await page.getByRole("button", { name: "전체 보기" }).click();
   await page.getByRole("button", { name: "나 · 우찬" }).click();
   await page.getByRole("button", { name: "우찬의 봉투 열기" }).click();
-  await expect(page.getByText(/편지가 열리기까지/).last()).toBeVisible();
+  await expect(page.getByText(/\d+(일|시간|분)( \d+(시간|분))? 뒤에 열려요/)).toBeVisible();
 });
 
 test("명부에 편지를 보냈는데 내 섬이 안 올라가면 운영진에게 알리라고 해요", async ({ page }) => {
