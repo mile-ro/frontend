@@ -36,6 +36,7 @@ export function PresomaScene(props: PresomaSceneProps) {
   const tagsRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<Cast | null>(null);
   const refocus = useRef(() => {});
+  const [dropTo, setDropTo] = useState<PlaceId | null>(null); // 끄는 중: 지금 놓으면 옮겨 갈 장소
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -132,7 +133,12 @@ export function PresomaScene(props: PresomaSceneProps) {
         if (!dragging) canvas.setPointerCapture(e.pointerId);
         dragging = true;
         const p = latest.current;
-        if (p.focusSeat || (!p.focusPlace && rig.whole)) rig.rotate(dx, dy); else rig.move(dx, dy);
+        if (p.focusSeat || (!p.focusPlace && rig.whole)) rig.rotate(dx, dy);
+        else {
+          rig.move(dx, dy);
+          const next = p.focusPlace && rig.nearest(PLACES).id;
+          setDropTo(next === p.focusPlace ? null : next);
+        }
       } else {
         const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
         if (pinch && d) {
@@ -148,6 +154,7 @@ export function PresomaScene(props: PresomaSceneProps) {
     const ray = new T.Raycaster(), ndc = new T.Vector2();
     const up = (e: PointerEvent) => {
       if (!pointers.delete(e.pointerId) || pointers.size) return;
+      setDropTo(null);
       const p = latest.current;
       if (dragging) {
         if (p.focusSeat || !p.focusPlace) return;
@@ -243,13 +250,19 @@ export function PresomaScene(props: PresomaSceneProps) {
   const go = (place: PlaceId | null) => { onFocusSeat(null); onFocusPlace(place); refocus.current(); };
   const step = (by: 1 | -1) => {
     const i = PLACES.findIndex((p) => p.id === here);
-    return PLACES[i < 0 ? (by > 0 ? 0 : PLACES.length - 1) : (i + by + PLACES.length) % PLACES.length].id;
+    return PLACES[i < 0 ? (by > 0 ? 0 : PLACES.length - 1) : (i + by + PLACES.length) % PLACES.length];
   };
+
+  const prev = step(-1), next = step(1);
+  // 버튼 위 한 줄 설명: 옮기기 전에 어디로 가는지 알려 줘요(캐릭터를 볼 때는 봉투 자리라 숨겨요)
+  const drop = PLACES.find((p) => p.id === dropTo);
+  const hint = drop ? `${drop.team} ${drop.num ? "부스" : "자리"}로 이동 중` : here ? `이전 ${prev.team} · 다음 ${next.team}` : "부스를 누르면 가까이 볼 수 있어요";
 
   return (
     <div className={styles.screen}>
       <canvas key={attempt} ref={canvasRef} className={styles.canvas} role="img" aria-label="프리소마 1기 성과공유회 행사장 3D 모형. 끌면 돌리거나 옮기고 휠이나 두 손가락으로 확대해요." />
       <div ref={tagsRef} className={styles.tags} hidden={failed} />
+      {!failed && !focusSeat && <p className={styles.hint} role="status">{hint}</p>}
       {failed ? (
         <div className={styles.fail} role="status">
           <p>이 브라우저에서는 3D 섬을 보여 드릴 수 없어요.</p>
@@ -257,10 +270,10 @@ export function PresomaScene(props: PresomaSceneProps) {
         </div>
       ) : (
         <div className={styles.nav} role="group" aria-label="장소 이동">
-          <button type="button" aria-label="이전 장소" onClick={() => go(step(-1))}><ArrowIcon /></button>
+          <button type="button" aria-label={`이전 장소 ${prev.team}`} onClick={() => go(prev.id)}><ArrowIcon /></button>
           {home && <button type="button" aria-pressed={here === home.id && !focusSeat} onClick={() => go(home.id)}>{home.num ? "내 팀으로" : "내 자리로"}</button>}
           <button type="button" aria-pressed={!here} onClick={() => go(null)}>전체 보기</button>
-          <button type="button" aria-label="다음 장소" onClick={() => go(step(1))}><ArrowIcon right /></button>
+          <button type="button" aria-label={`다음 장소 ${next.team}`} onClick={() => go(next.id)}><ArrowIcon right /></button>
         </div>
       )}
     </div>
