@@ -78,3 +78,32 @@ test("명부에 편지를 보냈는데 내 섬이 안 올라가면 운영진에�
 
   await expect(page.getByText("운영진에게 알려 주세요")).toBeVisible();
 });
+
+test("카톡으로 보내지 못해도 관리 링크를 복사하고 행사장에 들어가요", async ({ page, context, browserName }) => {
+  if (browserName === "chromium") await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/presoma");
+  await page.getByRole("button", { name: /커비팀/ }).click();
+  await page.getByRole("button", { name: /커비/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+
+  await page.getByRole("button", { name: "링크 복사하기" }).click();
+  await expect(page.getByText("링크를 복사했어요")).toBeVisible();
+  if (browserName === "chromium") expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("/m/");
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("heading", { name: "커비팀의 커비" })).toBeVisible();
+});
+
+test("카톡 새 창이 막혀 화면이 카카오 페이지로 바뀌어도, 돌아오면 관리 링크를 다시 챙길 수 있어요", async ({ page }) => {
+  await page.goto("/presoma");
+  await page.getByRole("button", { name: /커비팀/ }).click();
+  await page.getByRole("button", { name: /커비/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+
+  await page.goto("about:blank");
+  await page.goBack();
+  await page.getByRole("button", { name: "링크 복사하기" }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+  await expect(page.getByRole("alertdialog")).toBeHidden();
+  expect(await page.evaluate(() => Object.values(sessionStorage).filter((v) => v.includes("/m/")))).toEqual([]); // 챙긴 뒤에는 남기지 않아요
+});

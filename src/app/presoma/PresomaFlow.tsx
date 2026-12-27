@@ -11,7 +11,7 @@ import { ManageLinkSheet } from "@/features/manage-link/ui/ManageLinkSheet";
 import { createMapErrorMessage, useCreateMap } from "@/features/onboarding/api/use-create-map";
 import { PRESOMA_SIGUNGU, registerToRoster } from "@/features/presoma-entry/api/register";
 import { fetchRoster, useRoster } from "@/features/presoma-entry/api/use-roster";
-import { usePending, writePending, type Pending } from "@/features/presoma-entry/lib/pending";
+import { usePending, useUnsavedLink, writePending, writeUnsavedLink, type Pending } from "@/features/presoma-entry/lib/pending";
 import { CharacterPicker } from "@/features/presoma-entry/ui/CharacterPicker";
 import { ApiError, isApiError } from "@/shared/api/http";
 import { KAKAO_SDK_SRC, kakaoEnabled } from "@/shared/lib/kakao";
@@ -33,7 +33,10 @@ export function PresomaFlow() {
   const untilOpen = useUntilOpen(PRESOMA_OPENS_AT);
   const saved = usePending();
   const [made, setMade] = useState<Pending | null>(null); // 이번 화면에서 만든 것 (저장이 막힌 브라우저 대비)
-  const [manageUrl, setManageUrl] = useState<string | null>(null); // 메모리에만 둬요
+  const unsavedLink = useUnsavedLink(); // 카카오 페이지에 갔다 돌아왔을 때
+  const [madeLink, setMadeLink] = useState<string | null>(null);
+  const [linkClosed, setLinkClosed] = useState(false);
+  const manageUrl = linkClosed ? null : madeLink ?? unsavedLink;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false); // 명부 편지는 한 통이라, 보냈는데 내 섬이 안 올라갔으면 운영진만 풀 수 있어요
@@ -56,7 +59,8 @@ export function PresomaFlow() {
       if (!milemapId) {
         const map = await create.mutateAsync({ name: seatOf(seat)!.nickname, sigunguCode: PRESOMA_SIGUNGU });
         milemapId = map.milemapId;
-        setManageUrl(map.manageUrl);
+        setMadeLink(map.manageUrl);
+        writeUnsavedLink(map.manageUrl);
       }
       const next = { seat, milemapId };
       writePending(next);
@@ -75,7 +79,8 @@ export function PresomaFlow() {
 
   const closeSheet = () => {
     qc.removeQueries({ queryKey: queryKeys.pendingManageLink });
-    setManageUrl(null);
+    writeUnsavedLink(null);
+    setLinkClosed(true);
   };
 
   const screen = () => {
@@ -83,7 +88,7 @@ export function PresomaFlow() {
       return (
         <ScreenLayout theme="sky">
           {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
-          <ManageLinkSheet manageUrl={manageUrl} openDate="12월 29일 0시" visitAt="12월 29일 0시에" onSaved={closeSheet} onClose={closeSheet} />
+          <ManageLinkSheet manageUrl={manageUrl} openDate="12월 29일 0시" visitAt="12월 29일 0시에" copyable onSaved={closeSheet} onClose={closeSheet} />
         </ScreenLayout>
       );
     }
