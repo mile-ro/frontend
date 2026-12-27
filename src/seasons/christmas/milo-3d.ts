@@ -10,7 +10,7 @@ export const MILO_HEIGHT = 1.62;
 export type MiloOutfit = "santa" | "elf" | "snowman" | "reindeer" | "bungeo";
 
 type Vec = [number, number, number];
-type Look = { body: number; nose?: number; cheek?: boolean };
+type Look = { body: number; nose?: number; cheek?: boolean | "flat" };
 const SKIN = 0xf6c8aa, HAIR = 0x8a5a3c, WHITE = 0xf8f4ec, RED = 0xd23f3a, GREEN = 0x3f9353;
 const HEAD = new THREE.Vector3(0, 1.06, 0), HR = 0.5; // 머리 중심 · 반지름
 
@@ -55,7 +55,14 @@ function base({ add, ball, onHead }: Kit, look: Look, face: MiloFace | null) {
     add(ear, 0xefb9a4, [s * 0.47, HEAD.y + 0.03, 0.02], [0.6, 0.78, 0.4], [0, -s * 0.15, -s * 0.95]); // 귀 안쪽
     if (face) continue; // 사진 얼굴이면 눈 · 볼은 사진이 대신해요
     add(ball(0.055), clay(0x141110, 0.25), onHead(s * 0.18, HEAD.y - 0.02, -0.015), [1, 1.1, 0.7]); // 눈
-    if (look.cheek) add(ball(0.08), clay(0xf3a69b, 0.9), onHead(s * 0.27, HEAD.y - 0.15, -0.045), [1, 0.7, 0.3]);
+    if (look.cheek === "flat") { // 납작한 가로 타원 볼터치(프리소마 요정): 머리 곡면 방향으로 붙여요
+      const pt = onHead(s * 0.27, HEAD.y - 0.155), n = new THREE.Vector3(pt[0] / (HR * 1.04) ** 2, (pt[1] - HEAD.y) / (HR * 0.98) ** 2, pt[2] / (HR * 0.95) ** 2).normalize();
+      const cm = clay(0xf3a69b, 0.9);
+      cm.polygonOffset = true; cm.polygonOffsetFactor = -2;
+      cm.userData.layer = "decal"; // 여러 벌을 합칠 때(presoma cast) 이 재질 그대로 따로 그려요
+      const o = add(new THREE.SphereGeometry(0.06, 40, 20), cm, pt, [1.45, 0.82, 0.14]);
+      o.lookAt(new THREE.Vector3(...pt).add(n)); o.castShadow = false;
+    } else if (look.cheek) add(ball(0.08), clay(0xf3a69b, 0.9), onHead(s * 0.27, HEAD.y - 0.15, -0.045), [1, 0.7, 0.3]);
   }
   const head = add(ball(HR), skin, HEAD.toArray() as Vec, [1.04, 0.98, 0.95]);
   if (face) return photoFace(add, head, face.map);
@@ -143,8 +150,35 @@ function fin(curves: [number, number, number, number][], depth: number) {
 
 type Outfit = { look: Look; wear: (k: Kit) => void };
 const ELF_GREEN = 0x4f9e5c;
+/** 프리소마 팀 요정: 볼터치는 모두, 팀장은 모자에 왕관 */
+export type MiloTeam = { leader: boolean };
 /** 요정만 옷 · 모자 색을 바꿀 수 있어요(프리소마 부스 색, #219) */
-const elf = (color: number): Outfit => ({ look: { body: color }, wear: (k) => santaHat(k, color, WHITE) });
+const elf = (color: number, team: MiloTeam | null = null): Outfit => ({
+  look: { body: color, cheek: team ? "flat" : undefined },
+  wear: (k) => { santaHat(k, color, WHITE); if (team?.leader) crown(k); },
+});
+
+/** 팀장 왕관: 모자 아래쪽을 두른 금 띠 하나의 윗변이 그대로 뾰족 5개로 올라가요(끝에 작은 구슬, 아래에 얇은 테두리). santaHat 과 같은 모양 식을 써요 */
+function crown({ add, ball }: Kit) {
+  const BY = HEAD.y + 0.34, H = 0.95, t = 0.16;
+  const r0 = 0.5 * (1 - t) * (1 + 0.25 * Math.sin(Math.PI * t) * (1 - t)) + 0.025, y0 = BY + 0.05 + t * H - 0.3 * t ** 2.4, x0 = 0.5 * t ** 2.2;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf5c040, roughness: 0.35, metalness: 0.1, emissive: 0x5a3a00, emissiveIntensity: 0.25, side: THREE.DoubleSide });
+  gold.userData.layer = "gold";
+  const low = 0.08, peak = 0.16, h = low + peak, N = 5;
+  const band = new THREE.CylinderGeometry(r0, r0 + 0.012, h, 120, 1, true), pos = band.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) < 0) continue;
+    const f = ((Math.atan2(pos.getX(i), pos.getZ(i)) * N) / (Math.PI * 2) + 0.5) % 1;
+    pos.setY(i, -h / 2 + low + peak * (1 - Math.abs(((f + 1) % 1) * 2 - 1)) ** 1.15);
+  }
+  band.computeVertexNormals();
+  add(band, gold, [x0, y0 + h / 2 - 0.04, 0], [1, 1, 0.92]);
+  add(new THREE.TorusGeometry(r0 + 0.012, 0.018, 10, 64), gold, [x0, y0 - 0.04, 0], [1, 0.92, 1], [Math.PI / 2, 0, 0]);
+  for (let i = 0; i < N; i++) {
+    const th = (i / N) * Math.PI * 2;
+    add(ball(0.032), gold, [x0 + Math.sin(th) * r0, y0 - 0.04 + h + 0.012, Math.cos(th) * r0 * 0.92]);
+  }
+}
 
 const OUTFITS: Record<MiloOutfit, Outfit> = {
   santa: { look: { body: 0xd9453f }, wear: (k) => { santaHat(k, 0xd9453f, WHITE); beard(k); } },
@@ -209,10 +243,10 @@ const OUTFITS: Record<MiloOutfit, Outfit> = {
 
 /**
  * face: 사진 얼굴(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요.
- * elfColor: 요정 옷 · 모자 색(다른 옷에는 안 써요). detail: 공 분할 배율(여러 명을 작게 그릴 땐 낮춰요)
+ * elfColor: 요정 옷 · 모자 색(다른 옷에는 안 써요). detail: 공 분할 배율(여러 명을 작게 그릴 땐 낮춰요). team: 프리소마 팀 요정(볼터치 · 팀장 왕관)
  */
-export function buildMilo(outfit: MiloOutfit, face: MiloFace | null = null, elfColor = ELF_GREEN, detail = 1): THREE.Group {
-  const g = new THREE.Group(), k = kit(g, detail), o = outfit === "elf" ? elf(elfColor) : OUTFITS[outfit];
+export function buildMilo(outfit: MiloOutfit, face: MiloFace | null = null, elfColor = ELF_GREEN, detail = 1, team: MiloTeam | null = null): THREE.Group {
+  const g = new THREE.Group(), k = kit(g, detail), o = outfit === "elf" ? elf(elfColor, team) : OUTFITS[outfit];
   base(k, o.look, face);
   o.wear(k);
   return g;
