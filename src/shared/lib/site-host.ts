@@ -9,7 +9,7 @@ import { publicEnv } from "@/shared/config/public-env";
 export const DEFAULT_SITE_HOST = "milero.kr";
 
 /** 주소 문자열에서 호스트만 꺼내요. 모양이 틀리면 빈 문자열 */
-export function hostOf(url: string): string {
+function hostOf(url: string): string {
   try {
     return url ? new URL(url).host : "";
   } catch {

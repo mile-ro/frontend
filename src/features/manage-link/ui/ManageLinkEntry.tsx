@@ -2,8 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, ScreenLayout, ScreenTitle, TextField } from "@/shared/ui";
-import { extractManageToken } from "../lib/manage-token";
 import { useSiteHost } from "@/shared/lib/site-host";
+import { extractManageToken } from "../lib/manage-token";
 import styles from "./ManageLinkEntry.module.css";
 import { MiloFace } from "@/seasons/ui/MiloFace";
 

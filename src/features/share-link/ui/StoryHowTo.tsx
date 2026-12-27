@@ -41,7 +41,7 @@ export function StoryHowTo({ card, spot = "dashed" }: { card: string | null; spo
           <span className={styles.paste}>붙여넣기</span>
           <span className={styles.url}>{siteHost}/c/…</span>
         </div>
-        <div className={styles.sticker}><Link />{siteHost.toUpperCase()}</div>
+        <div className={styles.sticker}><Link /><span className={styles.stickerText}>{siteHost.toUpperCase()}</span></div>
         <i className={styles.finger} />
       </div>
       <ol className={styles.captions}>
