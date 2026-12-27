@@ -33,7 +33,9 @@ export type Cast = {
 const HEIGHT = 1.3; // 캐릭터 키(장면 좌표)
 const U = HEIGHT / 0.36; // island.ts 는 키 .36 기준이라 걷기 · 뛰기 거리에 이 배율을 곱해요
 const WALK_SPEED = 0.14 * U, ROAM = 0.5 * U, SPACE = 1.3;
-const FLIGHT_S = 1.9, SHAKE_S = 0.6;
+const FLIGHT_S = 0.9, SHAKE_S = 0.6;
+/** 받은 봉투를 안는 자리 · 크기(마일로 몸 좌표). 편지 쓰기 화면(milo-stage)의 가슴께 · 0.22 배를 이 키에 맞춘 값이에요 */
+const CHEST = new THREE.Vector3(0, 0.54, 0.65), HELD_SCALE = 0.24, HELD_TILT = -0.15;
 const ENVELOPE_NDC_Y = -0.4; // 화면 높이 70%
 const PICK_R = 0.7, PICK_MIN = 0.05; // 누르는 범위: 월드 반지름 · 최소 화면 반지름(NDC 세로, 844px 에서 약 21px)
 
@@ -113,7 +115,27 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
   scene.add(envelope, flyer);
 
   let state: CastState | null = null;
-  let shakeT = -1, flyT = -1, flyTo: SeatCode | null = null;
+  let shakeT = -1, flyT = -1, flyTo: SeatCode | null = null, heldBy: SeatCode | null = null;
+  const chest = new THREE.Vector3(), q = new THREE.Quaternion(), tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(HELD_TILT, 0, 0));
+
+  /** 날아온 봉투를 몸에 붙여요: 몸의 자식이라 같이 걷고 뛰어요 */
+  function hold(code: SeatCode) {
+    const e = elves.get(code);
+    if (!e) return;
+    flyT = -1; heldBy = code;
+    e.body.add(flyer);
+    flyer.position.copy(CHEST);
+    flyer.rotation.set(HELD_TILT, 0, 0);
+    flyer.scale.setScalar(HELD_SCALE);
+    flyer.visible = true;
+    hop(code);
+  }
+  /** 다른 캐릭터로 넘어가거나 다시 보낼 때 몸에서 떼어 장면으로 돌려놔요 */
+  function release() {
+    if (flyer.parent !== scene) scene.add(flyer);
+    heldBy = null;
+    flyer.visible = false;
+  }
   const flyFrom = new THREE.Vector3(), target = new THREE.Vector3(), v = new THREE.Vector3(), side = new THREE.Vector3();
 
   function join(code: SeatCode, drop: boolean) {
@@ -222,19 +244,27 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
       const prev = state;
       state = next;
       const codes = new Set(next.actors.map((a) => a.seat));
+      if (heldBy && !codes.has(heldBy)) release();
       for (const [code, e] of elves) if (!codes.has(code)) { scene.remove(e.holder); elves.delete(code); }
       for (const a of next.actors) {
         if (!elves.has(a.seat)) join(a.seat, prev !== null);
         const e = elves.get(a.seat);
         if (e) e.ring.visible = a.mine;
       }
-      if (next.focusSeat !== prev?.focusSeat) hop(next.focusSeat);
+      if (next.focusSeat !== prev?.focusSeat) {
+        if (heldBy && next.focusSeat !== heldBy) release(); // 안고 있던 봉투는 그 캐릭터를 보는 동안만
+        hop(next.focusSeat);
+      }
       if (prev && next.shake !== prev.shake) shakeT = 0;
-      if (prev && next.deliverTo && next.deliverTo.nonce !== prev.deliverTo?.nonce && !calm && elves.has(next.deliverTo.seat)) {
-        flyT = 0;
+      if (prev && next.deliverTo && next.deliverTo.nonce !== prev.deliverTo?.nonce && elves.has(next.deliverTo.seat)) {
+        release();
         flyTo = next.deliverTo.seat;
-        camera.updateMatrixWorld();
-        envelopeRestPoint(camera, flyFrom, ENVELOPE_NDC_Y);
+        if (calm) hold(flyTo); // 움직임 줄이기: 날지 않고 바로 안겨요
+        else {
+          flyT = 0;
+          camera.updateMatrixWorld();
+          envelopeRestPoint(camera, flyFrom, ENVELOPE_NDC_Y);
+        }
       }
     },
 
@@ -265,17 +295,20 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
         glowMat.opacity = state.envelope === "open" ? 0.22 + (calm ? 0 : 0.12 * Math.sin(time * 2.4)) : 0;
       }
       const to = flyTo ? elves.get(flyTo) : undefined;
-      flyer.visible = flyT >= 0 && !!to;
-      if (flyer.visible && to) {
+      if (flyT >= 0 && !to) { flyT = -1; flyer.visible = false; }
+      if (flyT >= 0 && to) { // 편지 쓰기 화면과 같은 보내기: 포물선으로 날아가며 작아지고 가슴께에 붙어요
+        flyer.visible = true;
         flyT = Math.min(1, flyT + dt / FLIGHT_S);
-        const k = flyT * flyT * (3 - 2 * flyT), h = to.holder;
-        target.set(h.position.x + Math.sin(h.rotation.y) * 0.75, h.position.y + HEIGHT * 0.55 * to.size, h.position.z + Math.cos(h.rotation.y) * 0.75);
+        const k = flyT < 0.5 ? 4 * flyT ** 3 : 1 - (-2 * flyT + 2) ** 3 / 2;
+        to.body.updateWorldMatrix(true, false);
+        to.body.localToWorld(target.copy(CHEST));
+        to.body.getWorldQuaternion(q).multiply(tilt);
         flyer.position.lerpVectors(flyFrom, target, k);
-        flyer.position.y += Math.sin(k * Math.PI) * 0.8;
-        flyer.quaternion.copy(camera.quaternion);
-        flyer.rotateZ(Math.sin(flyT * FLIGHT_S * 9) * 0.3);
-        flyer.scale.setScalar(THREE.MathUtils.lerp(fit, 0.55, k));
-        if (flyT >= 1) { flyT = -1; flyer.visible = false; hop(flyTo); }
+        flyer.position.y += Math.sin(Math.PI * k) * 0.8;
+        flyer.quaternion.copy(camera.quaternion).slerp(q, k); // 화면을 보던 봉투가 몸 앞면으로 돌아요
+        flyer.rotateZ(Math.sin(Math.PI * k) * 0.6);
+        flyer.scale.setScalar(THREE.MathUtils.lerp(fit, HELD_SCALE * to.body.getWorldScale(chest).x, k));
+        if (flyT >= 1) hold(flyTo!);
       }
     },
 
