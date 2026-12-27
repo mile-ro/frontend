@@ -21,5 +21,7 @@ button.who.focused{font-size:16px;min-height:36px;padding:0 14px;border:2px soli
 .nav button:hover{background:#25445b}
 .nav button[aria-pressed=true]{background:var(--gold);color:#2a1c05}
 
+.hint{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(18px,env(safe-area-inset-bottom)) + 126px);margin:0;padding:4px 12px;border-radius:10px;background:#081b29b3;color:var(--on-dark,#fffaf0);font-size:13px;line-height:20px;white-space:nowrap;pointer-events:none}
+
 .fail{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center}
 .fail button{padding:8px 14px;border:1px solid var(--night-line);border-radius:12px;background:none;color:inherit;font:inherit;cursor:pointer}
