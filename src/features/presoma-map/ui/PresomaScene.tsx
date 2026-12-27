@@ -249,13 +249,13 @@ export function PresomaScene(props: PresomaSceneProps) {
   const prev = step(-1), next = step(1);
   // 버튼 위 한 줄 설명: 옮기기 전에 어디로 가는지 알려 줘요(캐릭터를 볼 때는 봉투 자리라 숨겨요)
   const drop = PLACES.find((p) => p.id === dropTo);
-  const hint = drop ? `${drop.team} ${drop.num ? "부스" : "자리"}로 이동 중` : here ? `이전 ${prev.team} · 다음 ${next.team}` : "부스를 누르면 가까이 볼 수 있어요";
+  const hint = drop ? `${drop.team} ${drop.num ? "부스" : "자리"}로 이동 중` : here ? null : "부스를 누르면 가까이 볼 수 있어요"; // 장소를 보는 중에는 화살표 위 이전 · 다음 안내를 띄우지 않아요
 
   return (
     <div className={styles.screen}>
       <canvas key={attempt} ref={canvasRef} className={styles.canvas} role="img" aria-label="프리소마 1기 성과공유회 행사장 3D 모형. 끌면 돌리거나 옮기고 휠이나 두 손가락으로 확대해요." />
       <div ref={tagsRef} className={styles.tags} hidden={failed} />
-      {!failed && !focusSeat && <p className={styles.hint} role="status">{hint}</p>}
+      {!failed && !focusSeat && hint && <p className={styles.hint} role="status">{hint}</p>}
       {failed ? (
         <div className={styles.fail} role="status">
           <p>이 브라우저에서는 3D 섬을 보여 드릴 수 없어요.</p>
