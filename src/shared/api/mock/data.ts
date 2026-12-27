@@ -70,6 +70,16 @@ function initialState() {
     received(109, "눈꽃", "GIFT", "11680", "강남에서 선물 하나 더.", "2026-12-06T09:15:00+09:00"),
     received(110, "호두", "MILO", "26350", "해운대 바다 보면서 써.", "2026-12-08T20:00:00+09:00"),
   ];
+  // 프리소마(#221): 명부용 섬을 친구 마일섬으로 빌려 쓸 때, 먼저 입장한 두 명(카일 · 테리 멘토님)의 섬과 명부 편지를 깔아 둬요
+  if (publicEnv.appEnv === "dev" && publicEnv.presomaRosterId === FRIEND_MAP_ID) {
+    for (const [i, [seat, name, mapId, entry]] of ([
+      ["b32", "카일", "5c0a1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d", "b32_XAodLj9ASluMbX6PmgscLQ"],
+      ["mt0", "테리", "6d1b2e3f-4051-4b6c-9d7e-8f9a0b1c2d3e", "mt0_bRsuP0BRS2ydfo-aCxwtPg"],
+    ] as const).entries()) {
+      maps.set(mapId, { milemapId: mapId, name, ownerSigunguCode: "26410", isOwner: false });
+      letters.push({ ...received(900 + i, name, entry, "26410", `${seat} ${name}`, "2026-12-20T15:00:00+09:00"), mapId: FRIEND_MAP_ID });
+    }
+  }
   return {
     hasSession: scenario !== "no-session",
     maps,
