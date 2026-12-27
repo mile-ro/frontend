@@ -19,7 +19,6 @@ import { MyMapScreen } from "@/features/christmas-map/ui/MyMapScreen";
 import { useOpenedFace } from "@/features/christmas-open/api/use-open-letter";
 import { LETTER_REVIEW_FRAME, LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
-import { SeasonEndDialog } from "@/features/christmas-map/ui/SeasonEndDialog";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
 import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
 import { MiloTour } from "@/features/onboarding/ui/MiloTour";
@@ -33,9 +32,10 @@ import { ManageLinkSheet, type ManageLinkSaved } from "@/features/manage-link/ui
 import { RenewManageLinkDialog } from "@/features/manage-link/ui/RenewManageLinkDialog";
 import { isApiError } from "@/shared/api/http";
 import { afterOverlayClose, useBackToClose } from "@/shared/lib/back-to-close";
+import { publicEnv } from "@/shared/config/public-env";
 import { copyText } from "@/shared/lib/copy-text";
 import { serverNow } from "@/shared/lib/server-clock";
-import { hasSeen, markSeen, seenKeys } from "@/shared/lib/seen-once";
+import { hasSeen, seenKeys } from "@/shared/lib/seen-once";
 import { queryKeys } from "@/shared/query/keys";
 import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
 import { stepElf } from "@/entities/christmas-map/island-shape";
@@ -49,7 +49,7 @@ const PREFETCH_MARGIN_MS = 5000; // 0시 직전에는 새로 시작하지 않게
 
 /**
  * /map = 내 마일섬(주인). 화면 고르기와 시트 · 토스트를 여기서 정해요.
- * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도 + C08 팝업 한 번
+ * - status: COLLECTING → C03 지도 · 카운트다운 / READY_TO_OPEN · OPENED → /map/open (C05 · C07) / CLOSED → 카운트다운 없이 지도
  *   /map/open 에서 한 번 본 C05 0통 · C07 은 다시 보내지 않고 지도를 보여요 (shared/lib/seen-once)
  * - ?new=1: 만들기 응답의 관리 링크 원본(메모리)이 있으면 A4 온보딩 → 「시작하기」 → A5 관리 링크 카드, 복사하면 A5-c 토스트
  *   A4 는 이 원본이 있을 때만 떠요. 원본은 메모리에만 있어서 새로고침 · 관리 링크로 되찾기(?recovered=1) · 다른 기기 · 쿠키 삭제 뒤에는
@@ -96,7 +96,6 @@ export function MyMapPage() {
   const status = map.data?.status;
   const milemapId = map.data?.milemapId ?? "";
   useRefetchAtOpen(me.data?.milemapId ?? null, status, untilOpen);
-  const [seasonEndClosed, setSeasonEndClosed] = useState(false);
   // 12/25 이후 /map/open 으로 보낼지. 편지가 있으면 다 열 때까지 C05, 0통 · 다 읽음은 한 번 본 뒤로는 지도
   const toOpen = Boolean(map.data?.isOwner) && (
     status === "READY_TO_OPEN" ? (map.data!.letterCount > 0 || !hasSeen(seenKeys.emptyArrival(milemapId)))
@@ -183,8 +182,8 @@ export function MyMapPage() {
         })}
         opening={open.isPending}
         error={open.isError ? (isUnusableLink(open.error) ? "열 수 없는 링크예요. 가장 최근에 받은 링크인지 확인해 주세요" : "열지 못했어요. 다시 눌러 주세요") : null}
-        secondaryLabel="새로 만들기"
-        onSecondary={() => router.push("/start")}
+        secondaryLabel={publicEnv.seasonEnded ? "처음으로" : "새로 만들기"}
+        onSecondary={() => router.push(publicEnv.seasonEnded ? "/" : "/start")}
       />
     );
   }
@@ -245,11 +244,6 @@ export function MyMapPage() {
       track("manage_link_copy", { method: "copy" });
       show("관리용 링크를 복사했어요", { done: true });
     }
-  };
-  const seasonEndOpen = shown && status === "CLOSED" && !seasonEndClosed && !hasSeen(seenKeys.seasonEnd(milemapId));
-  const closeSeasonEnd = () => {
-    markSeen(seenKeys.seasonEnd(milemapId));
-    setSeasonEndClosed(true);
   };
   const received = pins.flatMap((p) => (p.letterId === null ? [] : [{ ...p, letterId: p.letterId }])); // 주인일 때만 letterId 가 와요
   const opened = status === "OPENED" || status === "CLOSED";
@@ -344,14 +338,6 @@ export function MyMapPage() {
       <MyMenuSheet open={menuOpen} onCopyShare={copyShare} onRenew={() => { setMenuOpen(false); setRenewOpen(true); }} onClose={() => setMenuOpen(false)} />
       <RenewManageLinkDialog open={renewOpen} renewing={renew.isPending} onRenew={renewLink} onClose={() => setRenewOpen(false)} />
       {renewedUrl && <ManageLinkSheet manageUrl={renewedUrl} renewed onSaved={closeRenewed} onClose={() => closeRenewed()} />}
-      <SeasonEndDialog
-        open={seasonEndOpen}
-        onClose={closeSeasonEnd}
-        onNewYear={() => { // 1:1 새해 편지는 MVP 에 없어서 안내만 해요
-          closeSeasonEnd();
-          show("새해 편지는 준비 중이에요");
-        }}
-      />
       {shareUrl && shareOpen && <ShareScreen name={name} shareUrl={shareUrl} onClose={() => setShareOpen(false)} />}
       {rereadStart !== null && (
         <LetterPopup

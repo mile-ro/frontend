@@ -3,7 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { servers } from "./e2e/servers";
 
 /**
- * 실행: npm run e2e            (dev 서버 8개를 포트 3201~3208 에 띄우고 끝나면 내려요)
+ * 실행: npm run e2e            (dev 서버 9개를 포트 3201~3209 에 띄우고 끝나면 내려요)
  *       E2E_REUSE=1 npm run e2e  (이미 떠 있는 서버를 재사용: 반복 실행이 빨라요)
  * 서버 · 시나리오 env 는 e2e/servers.ts. 브라우저는 처음 한 번 npx playwright install chromium
  */
@@ -50,13 +50,15 @@ export default defineConfig({
     command: `npx next dev -p ${port}`,
     url: `http://localhost:${port}`,
     reuseExistingServer: Boolean(process.env.E2E_REUSE),
-    timeout: 420_000, // 서버 8개를 한 번에 띄우면 느린 머신에서 3분을 넘겨요
+    timeout: 420_000, // 서버 9개를 한 번에 띄우면 느린 머신에서 3분을 넘겨요
     gracefulShutdown: { signal: "SIGTERM" as const, timeout: 5_000 },
     env: {
       NEXT_PUBLIC_API_MOCK: "1",
       NEXT_PUBLIC_GA_ID: "",
+      NEXT_PUBLIC_SEASON_ENDED: "0", // 시즌 중 화면을 검사해요. 종료 화면은 seasonEnded 서버에서
       NEXT_DIST_DIR: `${cache}/${port}`,
       NEXT_TSCONFIG: `${cache}/tsconfig.json`,
+      NEXT_PUBLIC_API_MOCK_NOW: "2026-12-22T12:00:00+09:00", // 실제 날짜를 쓰면 12/25 이후에 시즌 중 시험이 모두 깨져요
       ...env,
     },
   })),

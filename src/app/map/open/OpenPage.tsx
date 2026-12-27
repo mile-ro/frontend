@@ -33,7 +33,7 @@ import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
  *   마지막 편지에서 「›」 → 섬 전체로 물러나고 마일로 마무리(ClosingMilo). 뒤로 가기 · 닫기는 C05 로
  * - OPENED: 섬 전체 + 마일로 마무리. 「내 마일섬으로」를 누르면 그 뒤로는 /map 지도로 가요
  * - 「스토리에 자랑하기」 → 편지 받기와 같은 공유 화면(ShareScreen)에 C06-s 카드(지금 섬 그림)
- * - COLLECTING(아직 12/25 전) · CLOSED(시즌 종료, C08 은 /map 에서) · 세션 없음(C09) → /map
+ * - COLLECTING(아직 12/25 전) · CLOSED(1/1 부터, 지도에서 바로 봐요) · 세션 없음(C09) → /map
  */
 const ZOOM_OUT_MS = 1100; // 섬이 전체로 물러나는 동안 기다렸다가 마일로가 나와요
 const MAX_WAIT_MS = 3000; // 섬이 이보다 늦으면 로딩 화면을 먼저 걷고 편지부터 보여 줘요(/map 과 같아요)

@@ -19,6 +19,8 @@ export const servers = {
   nearOpenWriting: { port: 3206, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-24T23:59:30+09:00" } },
   /** GA 켜짐(가짜 id). e2e/analytics.spec.ts 에서 gtag 호출 인자를 검사해요 */
   analytics: { port: 3208, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_GA_ID: "G-E2ETEST01" } },
+  /** 시즌 종료: 첫 화면이 종료 화면이고 만들기가 닫혀요 */
+  seasonEnded: { port: 3209, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "no-session", NEXT_PUBLIC_SEASON_ENDED: "1", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-28T12:00:00+09:00" } },
   newUser: { port: 3207, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "new-user" } },
 } as const;
 

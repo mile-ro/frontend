@@ -1,0 +1,47 @@
+/* 시즌 종료 첫 화면: 하늘 · 글자 · 섬 자리는 시즌 중 첫 화면(Landing.module.css)과 같은 값이에요 */
+.sky { position: absolute; inset: 0; background: var(--sky-gradient); }
+
+.brand {
+  padding-top: 31px; text-align: center;
+  font-size: 15px; font-weight: 400; line-height: 26px; letter-spacing: 0.2em; color: var(--gold-light, var(--gold));
+}
+
+.title { padding: 14px var(--gutter) 0; text-align: center; }
+.title h1 {
+  white-space: pre-line;
+  font-size: 28px; font-weight: 700; line-height: 42px; color: var(--on-dark);
+  text-shadow: 0 2px 0 rgba(8, 24, 40, 0.9), 0 0 18px rgba(120, 180, 255, 0.25);
+}
+.sub { margin-top: 14px; font-size: 13px; line-height: 22px; color: var(--on-dark-sub); }
+.sub b { font-weight: 700; color: var(--gold-light, var(--gold)); }
+
+.stage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.island { position: relative; flex: 1; min-height: 140px; max-height: 470px; margin: -12px calc(var(--gutter) * -1) 0; }
+.island::before { /* 섬 뒤 트리 불빛 */
+  content: ""; position: absolute; left: 50%; top: 50%; width: 150%; height: 70%; translate: -50% -50%;
+  background: radial-gradient(closest-side, rgba(255, 178, 64, 0.4), rgba(255, 160, 50, 0.18) 45%, transparent);
+  pointer-events: none;
+}
+.island canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: drop-shadow(0 10px 26px rgba(255, 160, 56, 0.3)); }
+
+/* 다음 시즌 예고: 버튼으로 보이지 않게 아이콘과 글자만 */
+.next {
+  display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 16px;
+  font-size: 13px; line-height: 20px; color: var(--gold-light, var(--gold));
+}
+.note { padding-top: 12px; text-align: center; font-size: 12px; line-height: 18px; color: var(--on-dark-sub); }
+
+/* 가로 모드: 섬과 예고를 빼고 글자 · 버튼만 */
+@media (max-height: 480px) { .stage, .next { display: none; } }
+
+/* 들어올 때: 「마일로」 → 글자 → 섬 → 버튼 순서로 떠올라요 */
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.brand { animation: fade 0.6s ease-out 0.05s both; }
+.title { animation: rise 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; }
+.stage { animation: rise 1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.45s both; }
+.actions { animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) 0.7s both; }
+/* 움직임 줄이기: globals.css 가 모든 애니메이션을 0.01ms 로 줄여서, 천천히 나타나기만 다시 풀어요 */
+@media (prefers-reduced-motion: reduce) {
+  .brand, .title, .stage, .actions { animation-name: fade !important; animation-duration: 0.7s !important; }
+}
