@@ -48,7 +48,7 @@ export function PeopleList({ roster, mySeat, onPick }: { roster: ReadonlyMap<Sea
           const entered = roster.has(s.code);
           return (
             <ListRow
-              key={s.code} nav disabled={!entered || s.code === mySeat} className={styles.row} onClick={() => onPick(s.code)}
+              key={s.code} nav disabled={!entered} className={styles.row} onClick={() => onPick(s.code)}
               title={s.code === mySeat ? `${s.nickname} (나)` : s.nickname}
               sub={!entered ? "입장 전" : count === undefined ? s.role : `${s.role} · 편지 ${count}통`}
             />
