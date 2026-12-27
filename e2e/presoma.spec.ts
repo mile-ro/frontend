@@ -43,7 +43,7 @@ test("다른 사람 봉투를 눌러 편지를 쓰고 보내면, 다시 눌렀�
 
   await page.getByRole("button", { name: "카일의 봉투 열기" }).click();
   await expect(page.getByText("이미 편지를 보냈어요")).toBeVisible();
-  await page.getByRole("button", { name: "처음" }).click(); // 부스 이름표는 전체 보기에서 보여요
+  await page.getByRole("button", { name: "전체 보기" }).click(); // 부스 이름표는 전체 보기에서 보여요
   await expect(page.getByRole("button", { name: /3번 부스.*편지 1통/ })).toBeVisible();
 });
 
@@ -61,7 +61,7 @@ test("멘토님께는 한 줄(60자)만, 내 봉투는 열리기 전이면 남�
   await expect(page.getByRole("textbox", { name: "테리에게 쓸 편지" })).toHaveAttribute("maxlength", "60");
   await page.keyboard.press("Escape");
 
-  await page.getByRole("button", { name: "처음" }).click();
+  await page.getByRole("button", { name: "전체 보기" }).click();
   await page.getByRole("button", { name: "나 · 우찬" }).click();
   await page.getByRole("button", { name: "우찬의 봉투 열기" }).click();
   await expect(page.getByText(/편지가 열리기까지/).last()).toBeVisible();
