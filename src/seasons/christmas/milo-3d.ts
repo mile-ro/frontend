@@ -16,14 +16,14 @@ const HEAD = new THREE.Vector3(0, 1.06, 0), HR = 0.5; // 머리 중심 · 반지
 
 const clay = (color: number, roughness = 0.62) => new THREE.MeshStandardMaterial({ color, roughness });
 
-function kit(g: THREE.Group) {
+function kit(g: THREE.Group, detail = 1) {
   const add = (geo: THREE.BufferGeometry, m: number | THREE.Material, p: Vec = [0, 0, 0], s: Vec = [1, 1, 1], r: Vec = [0, 0, 0]) => {
     const o = new THREE.Mesh(geo, typeof m === "number" ? clay(m) : m);
     o.position.set(...p); o.scale.set(...s); o.rotation.set(...r); o.castShadow = true;
     g.add(o);
     return o;
   };
-  const ball = (r: number) => new THREE.SphereGeometry(r, 40, 28);
+  const ball = (r: number) => new THREE.SphereGeometry(r, Math.round(40 * detail), Math.round(28 * detail));
   /** 점들을 지나는 둥근 관(뿔), 양 끝은 공으로 막아요 */
   const tube = (pts: Vec[], r: number, m: number) => {
     add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p))), 24, r, 16), m);
@@ -141,9 +141,14 @@ function fin(curves: [number, number, number, number][], depth: number) {
   return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 4, curveSegments: 16 });
 }
 
-const OUTFITS: Record<MiloOutfit, { look: Look; wear: (k: Kit) => void }> = {
+type Outfit = { look: Look; wear: (k: Kit) => void };
+const ELF_GREEN = 0x4f9e5c;
+/** 요정만 옷 · 모자 색을 바꿀 수 있어요(프리소마 부스 색, #219) */
+const elf = (color: number): Outfit => ({ look: { body: color }, wear: (k) => santaHat(k, color, WHITE) });
+
+const OUTFITS: Record<MiloOutfit, Outfit> = {
   santa: { look: { body: 0xd9453f }, wear: (k) => { santaHat(k, 0xd9453f, WHITE); beard(k); } },
-  elf: { look: { body: 0x4f9e5c }, wear: (k) => santaHat(k, 0x4f9e5c, WHITE) },
+  elf: elf(ELF_GREEN),
   snowman: {
     look: { body: 0xf6f3ee },
     wear: (k) => {
@@ -202,9 +207,12 @@ const OUTFITS: Record<MiloOutfit, { look: Look; wear: (k: Kit) => void }> = {
   },
 };
 
-/** face: 사진 얼굴(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요 */
-export function buildMilo(outfit: MiloOutfit, face: MiloFace | null = null): THREE.Group {
-  const g = new THREE.Group(), k = kit(g), o = OUTFITS[outfit];
+/**
+ * face: 사진 얼굴(#110). 있으면 눈 · 코 · 볼 · 앞머리 대신 머리 앞면에 사진을 입혀요. 텍스처는 부르는 쪽이 정리해요.
+ * elfColor: 요정 옷 · 모자 색(다른 옷에는 안 써요). detail: 공 분할 배율(여러 명을 작게 그릴 땐 낮춰요)
+ */
+export function buildMilo(outfit: MiloOutfit, face: MiloFace | null = null, elfColor = ELF_GREEN, detail = 1): THREE.Group {
+  const g = new THREE.Group(), k = kit(g, detail), o = outfit === "elf" ? elf(elfColor) : OUTFITS[outfit];
   base(k, o.look, face);
   o.wear(k);
   return g;
