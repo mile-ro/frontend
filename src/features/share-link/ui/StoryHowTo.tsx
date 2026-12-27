@@ -1,3 +1,6 @@
+"use client";
+
+import { useSiteHost } from "@/shared/lib/site-host";
 import styles from "./StoryHowTo.module.css";
 
 const Link = () => (
@@ -18,6 +21,7 @@ const Sticker = () => (
  * 인스타 화면을 그대로 옮기지 않고 단순한 도형으로만 그려요. 동작 줄이기면 멈춘 채 마지막 모습(스티커가 칸 위)과 설명 세 줄을 보여 줘요
  */
 export function StoryHowTo({ card, spot = "dashed" }: { card: string | null; spot?: "dashed" | "link" }) {
+  const siteHost = useSiteHost();
   const place = spot === "link" ? "카드의 「링크」 글자 위에 놓기" : "점선 칸 위에 놓기";
   return (
     <div className={styles.wrap} data-spot={spot} aria-label={`스토리에 카드를 올리고, 스티커에서 링크를 골라 붙여넣은 뒤, ${spot === "link" ? "카드의 「링크」 글자" : "점선 칸"} 위에 놓아요`}>
@@ -35,9 +39,9 @@ export function StoryHowTo({ card, spot = "dashed" }: { card: string | null; spo
         </div>
         <div className={styles.input}>
           <span className={styles.paste}>붙여넣기</span>
-          <span className={styles.url}>milero.kr/c/…</span>
+          <span className={styles.url}>{siteHost}/c/…</span>
         </div>
-        <div className={styles.sticker}><Link />MILERO.KR</div>
+        <div className={styles.sticker}><Link /><span className={styles.stickerText}>{siteHost.toUpperCase()}</span></div>
         <i className={styles.finger} />
       </div>
       <ol className={styles.captions}>

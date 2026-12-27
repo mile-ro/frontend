@@ -38,8 +38,11 @@
 .sticker {
   position: absolute; left: 50%; top: 45%; translate: -50% -50%; display: flex; align-items: center; gap: 4px; padding: 7px 11px; border-radius: 9px;
   background: #fff; color: #2f6fe0; font: 700 10px/1 -apple-system, sans-serif; letter-spacing: 0.02em; box-shadow: 0 2px 6px rgb(0 0 0 / 0.25);
+  max-width: 90%; /* 주소가 길면 넘치지 않고 끝을 … 로 줄여요 */
   opacity: 0; animation: sticker var(--t) infinite;
 }
+.sticker svg { flex: none; }
+.stickerText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 손가락 */
 .finger {
