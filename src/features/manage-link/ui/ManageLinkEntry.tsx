@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, ScreenLayout, ScreenTitle, TextField } from "@/shared/ui";
+import { useSiteHost } from "@/shared/lib/site-host";
 import { extractManageToken } from "../lib/manage-token";
 import styles from "./ManageLinkEntry.module.css";
 import { MiloFace } from "@/seasons/ui/MiloFace";
@@ -29,6 +30,7 @@ export function ManageLinkEntry({ title, sub, hint, onOpen, opening, error, seco
   secondaryLabel: string;
   onSecondary: () => void;
 }) {
+  const siteHost = useSiteHost();
   const [value, setValue] = useState("");
   const [problem, setProblem] = useState<"empty" | "share-link" | "invalid" | null>(null);
 
@@ -57,7 +59,7 @@ export function ManageLinkEntry({ title, sub, hint, onOpen, opening, error, seco
       <form id="manage-link-form" onSubmit={submit} className={styles.form}>
         <TextField
           label="관리 링크"
-          placeholder="milero.kr/m/..."
+          placeholder={`${siteHost}/m/...`}
           value={value}
           onChange={(e) => { setValue(e.target.value); setProblem(null); }}
           autoComplete="off"

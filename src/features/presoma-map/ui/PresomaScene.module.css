@@ -1,0 +1,26 @@
+.screen{position:absolute;inset:0;overflow:hidden;isolation:isolate;font-family:var(--font-ui);color:var(--on-dark,#fffaf0);background:var(--sky-gradient)}
+.canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}.canvas:active{cursor:grabbing}
+
+.tags{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;white-space:nowrap;line-height:1.4;will-change:transform}
+button.tag{pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:6px;min-height:32px;padding:0 6px 0 11px;border-radius:12px;background:#1d3345e6;border:1px solid #47617577;font:inherit;font-size:14px;color:inherit}
+button.tag::after{content:"";position:absolute;inset:-2px} /* labels.ts 가 4px 간격으로 벌려서, 2px 를 넘기면 이웃을 덮어요 */
+.tag i{font-style:normal;min-width:22px;height:22px;line-height:22px;border-radius:11px;padding:0 5px;text-align:center;background:var(--gold);color:#2a1c05;font-size:13px}
+.tag b{font-weight:400;color:var(--gold);min-width:14px;text-align:center}
+button.who{padding:0 10px;min-height:28px;background:var(--plate-bg);border-color:var(--plate-line-soft)}
+button.who.me{background:var(--gold);color:#2a1c05;border-color:#fff3}
+button.who.focused{font-size:16px;min-height:36px;padding:0 14px;border:2px solid var(--gold);background:var(--plate-bg);color:var(--on-dark,#fffaf0)}
+.name{display:inline}
+.booth{display:flex}
+.mark{font-size:13px;color:#dfeaf1;text-shadow:0 1px 3px #000,0 0 6px #04101a}
+.tags[data-min] .booth .name,.tags[data-min] .booth i{display:none}
+.tags[data-min] button.booth{padding:0;width:32px;justify-content:center;border-color:var(--plate-line-soft)}
+
+.turn{position:absolute;left:50%;transform:translateX(-50%);bottom:var(--presoma-controls-bottom,calc(max(18px,env(safe-area-inset-bottom)) + 66px));display:flex;gap:4px;padding:4px;background:#10273ae6;border:1px solid #3b566b;border-radius:16px}
+.turn button{display:grid;place-items:center;min-width:46px;min-height:44px;padding:0 10px;border:0;border-radius:12px;background:none;color:inherit;font:inherit;font-size:14px;white-space:nowrap;cursor:pointer}
+.turn button:hover{background:#25445b}
+.turn button[aria-pressed=true]{background:var(--gold);color:#2a1c05}
+.turn button:disabled{opacity:.4;cursor:default}
+
+.fail{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;padding:24px;text-align:center}
+.fail button{padding:8px 14px;border:1px solid var(--night-line);border-radius:12px;background:none;color:inherit;font:inherit;cursor:pointer}

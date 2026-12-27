@@ -1,0 +1,17 @@
+/* 편지지 한 장은 entities/letter/ui/LetterSheet (읽기와 같은 모양). 여기는 프리소마 쓰기에만 있는 것 */
+.sheet { gap: 16px; }
+
+/* 마일로 옷 5종 = 편지지 5장 */
+.papers { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
+.paper[data-on] { background: var(--gold, #f4be4f); color: #2a1c05; border-color: transparent; font-weight: 700; }
+
+.body {
+  display: block; width: 100%; min-height: 34px; padding: 0; border: 0; resize: none; overflow: hidden;
+  background-color: transparent; color: var(--letter-ink); outline: none;
+}
+textarea.body { min-height: 112px; }
+.body::placeholder { color: var(--letter-sub); }
+.count { align-self: flex-end; font-size: 11px; line-height: 16px; color: var(--letter-sub); font-variant-numeric: tabular-nums; }
+
+.error { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--text); }
+.note { font-size: 12px; line-height: 17px; color: var(--text-sub); }
