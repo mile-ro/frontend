@@ -72,3 +72,15 @@ export const PLACES: Place[] = [
 
 export const placeOf = (seat: SeatCode) => PLACES.find((p) => seat.startsWith(p.id))!;
 export const seatOf = (seat: SeatCode) => placeOf(seat).seats.find((s) => s.code === seat);
+
+/** "커비팀 카일" · "테리 멘토님" · "운영진 뚜뚜" */
+export function fullName(seat: SeatCode) {
+  const { id, team } = placeOf(seat), { nickname } = seatOf(seat)!;
+  return id === "mt" ? `${nickname} ${team}` : `${team} ${nickname}`;
+}
+
+/** 3D 캐릭터(milo-3d)를 그대로 그려 둔 그림. 팀 색 요정 · 팀장은 왕관 · 멘토님 산타 · 운영진 루돌프. 팀 색을 바꾸면 그림도 다시 그려야 해요 */
+export function portraitOf(seat: SeatCode) {
+  const place = placeOf(seat);
+  return `/seasons/christmas/presoma/${place.id}${place.num && seatOf(seat)?.role === "팀장" ? "-lead" : ""}.webp`;
+}
