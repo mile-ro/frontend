@@ -33,7 +33,14 @@ export function createRig(camera: T.PerspectiveCamera) {
     goal.t = seat ? 130 : width < 560 ? 84 : 70; // 위: 제목 자리
     const hx = (TH * Math.max(120, width - 16)) / height;
     const hy = (TH * Math.max(120, height - goal.b - goal.t)) / height;
-    let d = 0;
+    let d = 0, whole = 0;
+    { // 섬 전체가 들어오는 거리: 장소 · 캐릭터를 볼 때도 이보다 멀리(작게) 빼지 않아요
+      const s = Math.sin(goal.az), c = Math.cos(goal.az), sp = Math.sin(goal.pol), cp = Math.cos(goal.pol);
+      for (const [x, y, z0] of EXTENT) {
+        const z = z0 + 0.7 * K, across = x * c - z * s, f = x * s + z * c, toward = f * sp + y * cp, up = y * sp - f * cp;
+        whole = Math.max(whole, Math.abs(across) / hx + toward, Math.abs(up) / hy + toward);
+      }
+    }
     if (place && seat) {
       goal.x = seat.x; goal.y = place.floor + ELF * 0.72; goal.z = seat.z;
       d = 1.3 / Math.min(hx, hy);
@@ -42,12 +49,9 @@ export function createRig(camera: T.PerspectiveCamera) {
       d = place.view.r / Math.min(hx, hy);
     } else {
       goal.x = pan.x; goal.y = -0.2; goal.z = -0.7 * K + pan.z;
-      const s = Math.sin(goal.az), c = Math.cos(goal.az), sp = Math.sin(goal.pol), cp = Math.cos(goal.pol);
-      for (const [x, y, z0] of EXTENT) {
-        const z = z0 + 0.7 * K, across = x * c - z * s, f = x * s + z * c, toward = f * sp + y * cp, up = y * sp - f * cp;
-        d = Math.max(d, Math.abs(across) / hx + toward, Math.abs(up) / hy + toward);
-      }
+      d = whole;
     }
+    if (d * zoom > whole) zoom = Math.max(0.35, whole / d); // 전체 보기보다 더 작게는 안 줄어요. 줄인 만큼 zoom 도 묶어 둬서 다시 당기면 바로 커져요
     goal.d = Math.min(300, d * zoom);
   }
 
