@@ -3,11 +3,12 @@
 
 .head {
   position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none;
-  padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--gutter, 20px) 0; text-align: center;
-  text-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--gutter, 20px) 28px; text-align: center;
+  background: linear-gradient(rgb(8 27 41 / 0.72), rgb(8 27 41 / 0.4) 60%, transparent); /* 밝은 섬 위에서도 글씨가 보이게 */
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6), 0 0 10px rgb(0 0 0 / 0.45);
 }
-.who { font-size: 18px; line-height: 24px; font-weight: 700; }
-.sub { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--on-dark-sub, #d9e2ea); font-variant-numeric: tabular-nums; }
+.who { font-size: 19px; line-height: 25px; font-weight: 800; }
+.sub { margin-top: 3px; font-size: 14px; line-height: 19px; font-weight: 600; color: #f1f5f9; font-variant-numeric: tabular-nums; }
 
 /* 3D 봉투(cast: 화면 높이 70% 가운데) 위에 겹친 누르는 자리. 그림은 3D 봉투가 맡아요 */
 .envelope {
@@ -15,3 +16,6 @@
   border: 0; border-radius: 16px; background: transparent; cursor: pointer;
 }
 .envelope:focus-visible { outline: 2px solid var(--gold, #f4be4f); outline-offset: 4px; }
+
+/* 0시 오픈 불꽃: 화면 전체(섬 위 · 머리글 아래). 터치는 아래로 통과해요 */
+.party { position: absolute; inset: 0; z-index: 1; pointer-events: none; }

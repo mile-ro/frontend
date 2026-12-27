@@ -27,8 +27,8 @@ export function PaperFrame({ paper = "MILO_ELF", region, children }: { paper?: s
  * onPhotoExpired: 사진 · 스티커 주소(5분 유효)가 깨지면 편지를 다시 열어 새 주소를 받아요.
  * 새 주소가 오기 전이나 계속 실패하면 깨진 그림 대신 안내 글자를 보여요
  */
-export function LetterPaper({ letter, onPhotoExpired }: { letter: OpenedLetter; onPhotoExpired?: () => void }) {
-  const region = letter.departureSigunguCode ? regionLabel(letter.departureSigunguCode) : null;
+export function LetterPaper({ letter, onPhotoExpired, noRegion = false }: { letter: OpenedLetter; onPhotoExpired?: () => void; noRegion?: boolean /* 보낸 곳 도장 빼기(프리소마: 모두 행사장이라) */ }) {
+  const region = letter.departureSigunguCode && !noRegion ? regionLabel(letter.departureSigunguCode) : null;
   const [broken, setBroken] = useState<string | null>(null); // 못 불러온 사진 주소. 새 주소가 오면 다시 불러 봐요
   return (
     <PaperFrame
@@ -58,7 +58,7 @@ export type LetterPreview = Pick<MapPin, "envelopeDesign" | "departureSigunguCod
  * 여는 중 · 못 열었을 때 (편지지 안). closed 면 다시 눌러도 안 열려서 「다시 열기」를 빼요.
  * preview(핀 정보)가 있으면 그 편지의 편지지 · 지역 · From. 을 먼저 그려서, 본문 자리만 기다려요
  */
-export function PaperState({ error, closed, onRetry, preview }: { error: boolean; closed?: boolean; onRetry: () => void; preview?: LetterPreview }) {
+export function PaperState({ error, closed, onRetry, preview, noRegion = false }: { error: boolean; closed?: boolean; onRetry: () => void; preview?: LetterPreview; noRegion?: boolean }) {
   const message = !error ? (
     <p className={`${letterText.letter} ${styles.state}`}>편지를 여는 중이에요</p>
   ) : closed ? (
@@ -73,7 +73,7 @@ export function PaperState({ error, closed, onRetry, preview }: { error: boolean
   return (
     <PaperFrame
       paper={letterPaper(preview.envelopeDesign)}
-      region={preview.departureSigunguCode ? regionLabel(preview.departureSigunguCode) : null}
+      region={preview.departureSigunguCode && !noRegion ? regionLabel(preview.departureSigunguCode) : null}
     >
       {message}
       <p className={`${letterText.letter} ${letterText.from}`}>From. {preview.senderNickname}</p>

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
-import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit } from "@/seasons/christmas/milo-3d";
+import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit, type MiloTeam } from "@/seasons/christmas/milo-3d";
 
 /**
  * 편지 쓰기 3D 무대 (#102 → #106): 밤하늘에 떠 있는 눈섬 위 마일로. 편지 쓰기 내내 이 무대 하나를 유지하고 카메라 · 연출만 바꿔요.
@@ -14,10 +14,12 @@ import { MILO_HEIGHT, buildMilo, disposeMilo, tintSkin, type MiloOutfit } from "
  * 모션 줄이기면 돌기 · 카메라 이동 · 튀기 · 눈 없이 바로 보여요. WebGL 을 못 쓰면 null(화면은 2D 그림)
  * three 는 이 파일을 import() 할 때만 받아요(첫 화면 번들에 안 들어가요)
  */
+export type MiloLook = { elfColor?: number; team?: MiloTeam | null };
 export type StageShot = "pick" | "name" | "face" | "place" | "write" | "seal";
 export type PinMood = "idle" | "search" | "locating" | "set";
 export type MiloStage = {
-  setOutfit: (o: MiloOutfit) => void;
+  /** look: 요정 옷 색 · 프리소마 팀(볼터치 · 팀장 왕관). 없으면 기본 마일로 */
+  setOutfit: (o: MiloOutfit, look?: MiloLook) => void;
   /** 사진 얼굴(#110)과 사진에서 뽑은 피부색. 같은 캔버스를 다시 넘기면 텍스처 · 피부색만 바꿔요(끌어 옮기는 동안). null = 원래 얼굴 */
   setFace: (face: { canvas: HTMLCanvasElement; skin: number } | null) => void;
   setShot: (s: StageShot) => void;
@@ -171,18 +173,18 @@ export function createMiloStage(canvas: HTMLCanvasElement, { reducedMotion, shot
   let milo: THREE.Group | null = null;
   let headTop = HEIGHT; // 모자 · 뿔 끝 높이 (이름표 · 핀 자리)
   let spawnT = -1;
-  let outfit: MiloOutfit | null = null, face: THREE.CanvasTexture | null = null, skin = 0;
+  let outfit: MiloOutfit | null = null, look: MiloLook = {}, face: THREE.CanvasTexture | null = null, skin = 0;
   const dress = () => {
     if (!outfit) return;
     if (milo) { holder.remove(milo); disposeMilo(milo); }
-    milo = buildMilo(outfit, face && { map: face, skin });
+    milo = buildMilo(outfit, face && { map: face, skin }, look.elfColor, 1, look.team ?? null);
     milo.scale.setScalar(HEIGHT / MILO_HEIGHT);
     milo.updateMatrixWorld(true);
     headTop = new THREE.Box3().setFromObject(milo).max.y;
     holder.add(milo);
   };
-  const setOutfit = (o: MiloOutfit) => {
-    outfit = o;
+  const setOutfit = (o: MiloOutfit, l: MiloLook = {}) => {
+    outfit = o; look = l;
     dress();
     if (reducedMotion) { glowMat.opacity = 0.35; return; }
     spawnT = 0; holder.scale.setScalar(0.001); glowMat.opacity = 0;

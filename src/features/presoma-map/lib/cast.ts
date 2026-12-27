@@ -36,6 +36,7 @@ const WALK_SPEED = 0.14 * U, ROAM = 0.5 * U, SPACE = 1.3;
 const FLIGHT_S = 0.9, SHAKE_S = 0.6;
 /** 받은 봉투를 안는 자리 · 크기(마일로 몸 좌표). 편지 쓰기 화면(milo-stage)의 가슴께 · 0.22 배를 이 키에 맞춘 값이에요 */
 const CHEST = new THREE.Vector3(0, 0.54, 0.65), HELD_SCALE = 0.24, HELD_TILT = -0.15;
+const HELD_S = 1.1, FADE_S = 0.35; // 받고 폴짝 두 번(0.84초) 뛴 뒤 몸에 붙은 봉투가 작아지며 사라져요
 const ENVELOPE_NDC_Y = -0.4; // 화면 높이 70%
 const PICK_R = 0.7, PICK_MIN = 0.05; // 누르는 범위: 월드 반지름 · 최소 화면 반지름(NDC 세로, 844px 에서 약 21px)
 
@@ -115,14 +116,14 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
   scene.add(envelope, flyer);
 
   let state: CastState | null = null;
-  let shakeT = -1, flyT = -1, flyTo: SeatCode | null = null, heldBy: SeatCode | null = null;
+  let shakeT = -1, flyT = -1, flyTo: SeatCode | null = null, heldBy: SeatCode | null = null, heldT = 0;
   const chest = new THREE.Vector3(), q = new THREE.Quaternion(), tilt = new THREE.Quaternion().setFromEuler(new THREE.Euler(HELD_TILT, 0, 0));
 
   /** 날아온 봉투를 몸에 붙여요: 몸의 자식이라 같이 걷고 뛰어요 */
   function hold(code: SeatCode) {
     const e = elves.get(code);
     if (!e) return;
-    flyT = -1; heldBy = code;
+    flyT = -1; heldBy = code; heldT = 0;
     e.body.add(flyer);
     flyer.position.copy(CHEST);
     flyer.rotation.set(HELD_TILT, 0, 0);
@@ -130,7 +131,7 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
     flyer.visible = true;
     hop(code);
   }
-  /** 다른 캐릭터로 넘어가거나 다시 보낼 때 몸에서 떼어 장면으로 돌려놔요 */
+  /** 받는 모션이 끝나거나, 다른 캐릭터로 넘어가거나, 다시 보낼 때 몸에서 떼어 장면으로 돌려놔요 */
   function release() {
     if (flyer.parent !== scene) scene.add(flyer);
     heldBy = null;
@@ -309,6 +310,12 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
         flyer.rotateZ(Math.sin(Math.PI * k) * 0.6);
         flyer.scale.setScalar(THREE.MathUtils.lerp(fit, HELD_SCALE * to.body.getWorldScale(chest).x, k));
         if (flyT >= 1) hold(flyTo!);
+      }
+      if (heldBy) { // 받는 모션이 끝나면 몸에 붙은 봉투도 사라져요
+        heldT += dt;
+        const k = (heldT - HELD_S) / FADE_S;
+        if (k >= 1) release();
+        else if (k > 0) flyer.scale.setScalar(HELD_SCALE * (1 - k * k));
       }
     },
 

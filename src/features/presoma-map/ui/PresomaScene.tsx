@@ -2,7 +2,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { placeOf, seatOf, PLACES, type PlaceId, type PresomaActor, type SeatCode } from "@/entities/presoma/model";
-import { aurora } from "@/entities/christmas-map/decor";
 import { publicEnv } from "@/shared/config/public-env";
 import { createRig, FOV, type View } from "../lib/camera";
 import { createCast, type Cast } from "../lib/cast";
@@ -63,11 +62,6 @@ export function PresomaScene(props: PresomaSceneProps) {
     const venue = buildVenue(scene, font);
     const camera = new T.PerspectiveCamera(FOV, 1, 1, 800);
     scene.add(camera);
-    // 오로라: 섬을 돌려도 하늘 위쪽에 남게 카메라에 붙여요(섬보다 뒤)
-    const sky = aurora(new T.Vector3(), 26);
-    sky.position.set(0, 51, -450);
-    sky.userData.alpha = 0.55;
-    camera.add(sky);
     const rig = createRig(camera);
     const cast = createCast({ scene, camera, calm });
     castRef.current = cast;
@@ -108,7 +102,6 @@ export function PresomaScene(props: PresomaSceneProps) {
       width = canvas.clientWidth; height = canvas.clientHeight;
       const reshaped = rig.resize(width, height);
       renderer.setSize(width, height, false);
-      sky.scale.set(Math.max(6, (width / height) * 10.5), 9, 9);
       venue.setBulbSize(T.MathUtils.clamp(height / 90, 6, 11) * renderer.getPixelRatio());
       if (reshaped && !placeIn(latest.current)) rig.startAngle(view());
     };
@@ -167,6 +160,7 @@ export function PresomaScene(props: PresomaSceneProps) {
       ndc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
       const seat = cast.pick(ndc);
       if (seat) { p.onFocusSeat(seat); return; }
+      if (p.focusSeat) { p.onFocusSeat(null); return; } // 캐릭터를 보던 중 바깥을 누르면 보기 전 자리(장소 · 전체)로 바로 돌아가요
       ray.setFromCamera(ndc, camera);
       const id = ray.intersectObjects(venue.hits, false)[0]?.object.userData.place as PlaceId | undefined;
       if (id && id !== placeIn(p)?.id) { p.onFocusSeat(null); p.onFocusPlace(id); }
@@ -205,7 +199,6 @@ export function PresomaScene(props: PresomaSceneProps) {
         snowGeometry.attributes.position.needsUpdate = true;
       }
       venue.update(time);
-      sky.userData.update(time);
       cast.update(dt, time); // 모션 줄이기는 cast 가 calm 으로 처리해요. time 은 0 으로 멈춰요
       renderer.render(scene, camera);
       const p = latest.current;
@@ -256,13 +249,13 @@ export function PresomaScene(props: PresomaSceneProps) {
   const prev = step(-1), next = step(1);
   // 버튼 위 한 줄 설명: 옮기기 전에 어디로 가는지 알려 줘요(캐릭터를 볼 때는 봉투 자리라 숨겨요)
   const drop = PLACES.find((p) => p.id === dropTo);
-  const hint = drop ? `${drop.team} ${drop.num ? "부스" : "자리"}로 이동 중` : here ? `이전 ${prev.team} · 다음 ${next.team}` : "부스를 누르면 가까이 볼 수 있어요";
+  const hint = drop ? `${drop.team} ${drop.num ? "부스" : "자리"}로 이동 중` : here ? null : "부스를 누르면 가까이 볼 수 있어요"; // 장소를 보는 중에는 화살표 위 이전 · 다음 안내를 띄우지 않아요
 
   return (
     <div className={styles.screen}>
       <canvas key={attempt} ref={canvasRef} className={styles.canvas} role="img" aria-label="프리소마 1기 성과공유회 행사장 3D 모형. 끌면 돌리거나 옮기고 휠이나 두 손가락으로 확대해요." />
       <div ref={tagsRef} className={styles.tags} hidden={failed} />
-      {!failed && !focusSeat && <p className={styles.hint} role="status">{hint}</p>}
+      {!failed && !focusSeat && hint && <p className={styles.hint} role="status">{hint}</p>}
       {failed ? (
         <div className={styles.fail} role="status">
           <p>이 브라우저에서는 3D 섬을 보여 드릴 수 없어요.</p>

@@ -2,7 +2,8 @@
 .sheet { gap: 16px; }
 
 /* 마일로 옷 5종 = 편지지 5장 */
-.papers { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 12px; }
+.papers { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding-top: 12px; }
+.paper { justify-content: center; min-width: 0; padding-inline: 4px; white-space: nowrap; }
 .paper[data-on] { background: var(--gold, #f4be4f); color: #2a1c05; border-color: transparent; font-weight: 700; }
 
 .body {

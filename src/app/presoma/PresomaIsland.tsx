@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueries, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { mileMapSchema } from "@/entities/christmas-map/model";
 import { formatCountdown } from "@/entities/christmas-map/lib/countdown";
 import { ALREADY_SENT, envelopeAction, isOneLine, letterMax } from "@/entities/presoma/letter";
@@ -9,6 +9,8 @@ import { placeOf, seatOf, type PlaceId, type PresomaActor, type SeatCode } from 
 import { LetterPopup } from "@/features/christmas-open/ui/LetterPopup";
 import { fetchPresomaDraft, sendErrorMessage, useSendPresomaLetter } from "@/features/presoma-letter/api/use-presoma-letter";
 import { PresomaWriteSheet } from "@/features/presoma-letter/ui/PresomaWriteSheet";
+import { ReceivedSheet } from "@/features/presoma-letter/ui/ReceivedSheet";
+import { Fireworks } from "@/seasons/ui/Fireworks";
 import { PRESOMA_SIGUNGU } from "@/features/presoma-entry/api/register";
 import { PeopleList } from "@/features/presoma-entry/ui/PeopleList";
 import { PresomaScene } from "@/features/presoma-map/ui/PresomaScene";
@@ -36,10 +38,12 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
   const [flat, setFlat] = useState(false);
   const [shake, setShake] = useState(0);
   const [deliverTo, setDeliverTo] = useState<{ seat: SeatCode; nonce: number } | null>(null);
+  const [sent, setSent] = useState<ReadonlySet<SeatCode>>(new Set()); // 이번에 편지를 보낸 사람: 아래 봉투를 다시 띄우지 않아요
   const [writing, setWriting] = useState<{ seat: SeatCode; letterId: number } | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<SeatCode, Draft>>(new Map()); // 닫았다 열어도 쓰던 글이 남아요(메모리)
   const [sendError, setSendError] = useState<string | null>(null);
-  const [reading, setReading] = useState(false);
+  const [inbox, setInbox] = useState<"list" | number | null>(null); // 받은 편지: 목록 시트 → 한 통씩 읽기(몇 번째부터)
+  const [party, setParty] = useState(false); // 0시 오픈 불꽃
   const [asking, setAsking] = useState(false);
 
   const opened = untilOpen === 0;
@@ -60,11 +64,11 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
 
   const openEnvelope = async (seat: SeatCode) => {
     const name = seatOf(seat)!.nickname;
-    const action = envelopeAction({ mine: seat === mySeat, opened, name, countdown: formatCountdown(untilOpen ?? 0) });
+    const action = envelopeAction({ mine: seat === mySeat, opened, name, left: untilOpen ?? 0 });
     if (action.kind === "notice") return notice(action.message);
     if (action.kind === "read") {
       if (!received.length) return notice("받은 편지가 없어요");
-      return setReading(true);
+      return setInbox("list");
     }
     if (asking) return;
     setAsking(true);
@@ -94,6 +98,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
         onSuccess: () => {
           setWriting(null);
           setDrafts((m) => { const n = new Map(m); n.delete(seat); return n; });
+          setSent((s) => new Set(s).add(seat)); // 보낸 봉투는 날아가고, 아래 자리에서는 사라져요
           setDeliverTo((d) => ({ seat, nonce: (d?.nonce ?? 0) + 1 }));
           show(`${seatOf(seat)!.nickname}님에게 편지를 전달했어요`);
         },
@@ -103,7 +108,24 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
   };
 
   const me = seatOf(mySeat)!;
-  const sub = opened ? "편지가 열렸어요. 내 캐릭터를 눌러 읽어요" : untilOpen === null ? "12월 29일 0시에 편지가 열려요" : `편지가 열리기까지 ${formatCountdown(untilOpen)}`;
+  // 0시 오픈 불꽃: 화면을 보다가 열린 순간, 또는 열린 뒤 이 브라우저에서 처음 들어왔을 때 한 번. 몇 번 터진 뒤 걷어요
+  const wasOpen = useRef<boolean | null>(null);
+  const known = untilOpen !== null; // 남은 시간은 1초마다 바뀌어서, 열림 여부만 봐요(타이머가 매초 지워지지 않게)
+  useEffect(() => {
+    if (!known) return;
+    const before = wasOpen.current;
+    wasOpen.current = opened;
+    if (!opened || before === true) return;
+    const KEY = "presoma-open-fireworks";
+    let seen = false;
+    try { seen = before === null && localStorage.getItem(KEY) === "1"; localStorage.setItem(KEY, "1"); } catch { /* 저장이 막힌 인앱: 들어올 때마다 터져도 괜찮아요 */ }
+    if (seen) return;
+    setParty(true);
+    const t = setTimeout(() => setParty(false), 9000);
+    return () => clearTimeout(t);
+  }, [opened, known]);
+
+  const sub = opened ? "편지가 열렸어요! 내 요정을 눌러 읽어요" : untilOpen === null ? "12월 29일 0시에 편지가 열려요" : `편지가 열리기까지 ${formatCountdown(untilOpen)}`;
   const target = writing && seatOf(writing.seat);
 
   // 시트 · 토스트는 화면(main) 안에 둬요. body 바로 아래에 두면 전역 `body > *` 배경이 깔려 화면을 덮어요
@@ -126,16 +148,21 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
           onClose={() => setWriting(null)}
         />
       )}
-      {reading && received.length > 0 && (
+      <ReceivedSheet open={inbox === "list" && received.length > 0} letters={received} onPick={setInbox} onClose={() => setInbox(null)} />
+      {typeof inbox === "number" && received.length > 0 && (
         <LetterPopup
+          key={inbox}
           letters={received}
-          start={0}
+          start={inbox}
           center
+          noRegion
+          onList={() => setInbox("list")}
           onFocus={() => {}}
-          onClose={() => setReading(false)}
-          onSessionLost={() => { setReading(false); void qc.invalidateQueries({ queryKey: queryKeys.me }); }}
+          onClose={() => setInbox(null)}
+          onSessionLost={() => { setInbox(null); void qc.invalidateQueries({ queryKey: queryKeys.me }); }}
         />
       )}
+      {party && <div className={styles.party}><Fireworks loop /></div>}
       {toast}
     </>
   );
@@ -154,7 +181,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
           focusSeat={focusSeat}
           onFocusPlace={(place) => { setFocusPlace(place); setFocusSeat(null); }}
           onFocusSeat={setFocusSeat}
-          envelope={focusSeat ? "sealed" : null}
+          envelope={focusSeat && !sent.has(focusSeat) ? "sealed" : null}
           shake={shake}
           deliverTo={deliverTo}
           onFlatChange={setFlat}
@@ -163,7 +190,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
           <h1 className={styles.who}>{`${placeOf(mySeat).team}의 ${me.nickname}`}</h1>
           <p className={styles.sub}>{sub}</p>
         </header>
-        {focusSeat && (
+        {focusSeat && !sent.has(focusSeat) && (
           <button type="button" className={styles.envelope} aria-label={`${seatOf(focusSeat)!.nickname}의 봉투 열기`} aria-busy={asking || undefined} onClick={() => void openEnvelope(focusSeat)} />
         )}
         {overlays}
