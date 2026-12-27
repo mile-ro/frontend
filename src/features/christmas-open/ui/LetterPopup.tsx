@@ -24,7 +24,7 @@ export const LETTER_FOCUS_FRAME = { lift: 0.3, zoom: 3 };
 /** 지도에서 다시 보기: 위 지역 이름 줄이 덮지 않게 요정을 조금 더 아래로 내려, 머리 위 닉네임까지 이름 줄과 편지지 사이 가운데에 와요 */
 export const LETTER_REVIEW_FRAME = { lift: 0.2, zoom: 3 };
 
-export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, onFinish, center = false }: {
+export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, onFinish, center = false, noRegion = false, onList }: {
   letters: (LetterPreview & { letterId: number })[];
   start: number; // 처음에 보여 줄 편지 (누른 핀)
   onFocus: (letterId: number) => void; // 지금 보는 편지가 바뀔 때 (지도를 그 위치로)
@@ -32,6 +32,8 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   onSessionLost: () => void;
   onFinish?: () => void; // 처음 읽기: 마지막 편지에서 「›」
   center?: boolean; // 다시 보기도 편지를 가운데에 · 「‹ ›」는 화면 양끝(처음 읽기와 같은 배치). 위 지역 이름 줄(ElfFocus)은 가리지 않아요
+  noRegion?: boolean; // 편지지 보낸 곳 도장 빼기(프리소마)
+  onList?: () => void; // 있으면 위 줄에 「목록으로」 · 「3/10」(지금 몇 통째)를 보여요(프리소마 받은 편지 목록)
 }) {
   const n = letters.length;
   const reading = !!onFinish;
@@ -97,10 +99,10 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
   return (
     <>
       <div className={styles.dim} data-below-top={(center && !reading) || undefined} onClick={reading ? undefined : onClose} aria-hidden />
-      {reading && (
+      {(reading || onList) && (
         <div className={styles.bar}>
-          <button type="button" className={styles.back} onClick={onClose} aria-label="그만 읽기"><Icon name="back" size={20} /></button>
-          <p className={styles.counter} aria-live="polite" aria-label={`${n}통 중 ${read}통째`}><b>{read}</b>/{n}</p>
+          <button type="button" className={styles.back} onClick={reading ? onClose : onList} aria-label={reading ? "그만 읽기" : "목록으로"}><Icon name="back" size={20} /></button>
+          <p className={styles.counter} aria-live="polite" aria-label={`${n}통 중 ${reading ? read : index + 1}통째`}><b>{reading ? read : index + 1}</b>/{n}</p>
         </div>
       )}
       <section
@@ -115,8 +117,8 @@ export function LetterPopup({ letters, start, onFocus, onClose, onSessionLost, o
         )}
         <div key={letterId} className={styles.scroll}> {/* 편지가 바뀌면 스크롤도 맨 위로 */}
           {letter.data
-            ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} />
-            : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={current ?? undefined} />}
+            ? <LetterPaper letter={letter.data} onPhotoExpired={() => void letter.refetch()} noRegion={noRegion} />
+            : <PaperState error={letter.isError} closed={failure === "closed"} onRetry={() => letter.refetch()} preview={current ?? undefined} noRegion={noRegion} />}
         </div>
         {showNext && !centered && (
           <button type="button" className={styles.arrow} onClick={() => move(1)} aria-label="다음 편지">
