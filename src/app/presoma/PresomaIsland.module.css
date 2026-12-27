@@ -1,0 +1,17 @@
+/* 행사장 화면: 3D 섬을 꽉 채우고, 위에 내 이름 · 남은 시간, 아래에 봉투 누르는 자리 */
+.screen { position: fixed; inset: 0; max-width: none; background: #081b29; color: #fffaf0; }
+
+.head {
+  position: absolute; top: 0; left: 0; right: 0; z-index: 2; pointer-events: none;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) var(--gutter, 20px) 0; text-align: center;
+  text-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.who { font-size: 18px; line-height: 24px; font-weight: 700; }
+.sub { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--on-dark-sub, #d9e2ea); font-variant-numeric: tabular-nums; }
+
+/* 3D 봉투(cast: 화면 높이 70% 가운데) 위에 겹친 누르는 자리. 그림은 3D 봉투가 맡아요 */
+.envelope {
+  position: absolute; z-index: 2; left: 50%; top: 70%; width: 150px; height: 110px; translate: -50% -50%;
+  border: 0; border-radius: 16px; background: transparent; cursor: pointer;
+}
+.envelope:focus-visible { outline: 2px solid var(--gold, #f4be4f); outline-offset: 4px; }

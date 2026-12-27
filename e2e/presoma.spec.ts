@@ -14,9 +14,57 @@ test("팀 · 이름을 골라 캐릭터를 만들면 명부에 올라가요", as
   await page.getByRole("button", { name: "닫기" }).click();
 
   await expect(page.getByRole("heading", { name: "커비팀의 커비" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "나 · 커비" })).toBeVisible(); // 3D 섬에 내 캐릭터
+});
+
+// 목업: 명부 섬을 빌려 쓰면 카일(b32) · 테리 멘토님(mt0)이 먼저 입장해 있어요 (shared/api/mock/data.ts). 목업은 12/25 0시에 쓰기를 닫아서 그 전 시각으로 봐요
+test("다른 사람 봉투를 눌러 편지를 쓰고 보내면, 다시 눌렀을 때 이미 보냈다고 해요", async ({ page }) => {
+  await page.goto("/presoma?mockNow=2026-12-20T15:30:00%2B09:00");
   await page.getByRole("button", { name: /커비팀/ }).click();
-  await expect(page.getByRole("button", { name: /커비 \(나\).*편지 0통/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /소니.*입장 전/ })).toBeDisabled();
+  await page.getByRole("button", { name: /우찬/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+  await page.getByRole("button", { name: /나와의 채팅/ }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+
+  await page.getByRole("button", { name: /3번 부스/ }).click();
+  await page.getByRole("button", { name: "카일", exact: true }).click();
+  await page.getByRole("button", { name: "카일의 봉투 열기" }).click();
+
+  const box = page.getByRole("textbox", { name: "카일에게 쓸 편지" });
+  await expect(box).toHaveAttribute("maxlength", "1000");
+  await box.fill("카일 고마워");
+  await page.getByRole("radio", { name: "산타" }).click();
+  await page.keyboard.press("Escape"); // 닫았다 열어도 쓰던 글이 남아요
+  await page.getByRole("button", { name: "카일의 봉투 열기" }).click();
+  await expect(box).toHaveValue("카일 고마워");
+  await expect(page.getByRole("radio", { name: "산타" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("button", { name: "전달하기" }).click();
+  await expect(page.getByText("카일님에게 편지를 전달했어요")).toBeVisible();
+
+  await page.getByRole("button", { name: "카일의 봉투 열기" }).click();
+  await expect(page.getByText("이미 편지를 보냈어요")).toBeVisible();
+  await page.getByRole("button", { name: "처음" }).click(); // 부스 이름표는 전체 보기에서 보여요
+  await expect(page.getByRole("button", { name: /3번 부스.*편지 1통/ })).toBeVisible();
+});
+
+test("멘토님께는 한 줄(60자)만, 내 봉투는 열리기 전이면 남은 시간을 알려요", async ({ page }) => {
+  await page.goto("/presoma?mockNow=2026-12-20T15:30:00%2B09:00");
+  await page.getByRole("button", { name: /커비팀/ }).click();
+  await page.getByRole("button", { name: /우찬/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+  await page.getByRole("button", { name: /나와의 채팅/ }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+
+  await page.getByRole("button", { name: /^멘토님/ }).click();
+  await page.getByRole("button", { name: "테리", exact: true }).click();
+  await page.getByRole("button", { name: "테리의 봉투 열기" }).click();
+  await expect(page.getByRole("textbox", { name: "테리에게 쓸 편지" })).toHaveAttribute("maxlength", "60");
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: "처음" }).click();
+  await page.getByRole("button", { name: "나 · 우찬" }).click();
+  await page.getByRole("button", { name: "우찬의 봉투 열기" }).click();
+  await expect(page.getByText(/편지가 열리기까지/).last()).toBeVisible();
 });
 
 test("명부에 편지를 보냈는데 내 섬이 안 올라가면 운영진에게 알리라고 해요", async ({ page }) => {

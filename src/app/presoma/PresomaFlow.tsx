@@ -3,7 +3,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import Script from "next/script";
 import { useRef, useState } from "react";
-import { formatCountdown, useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { useUntilOpen } from "@/entities/christmas-map/lib/countdown";
+import { PRESOMA_OPENS_AT } from "@/entities/presoma/letter";
 import { placeOf, seatOf, type SeatCode } from "@/entities/presoma/model";
 import { useMe } from "@/entities/user/api";
 import { ManageLinkSheet } from "@/features/manage-link/ui/ManageLinkSheet";
@@ -12,26 +13,24 @@ import { PRESOMA_SIGUNGU, registerToRoster } from "@/features/presoma-entry/api/
 import { fetchRoster, useRoster } from "@/features/presoma-entry/api/use-roster";
 import { usePending, writePending, type Pending } from "@/features/presoma-entry/lib/pending";
 import { CharacterPicker } from "@/features/presoma-entry/ui/CharacterPicker";
-import { PeopleList } from "@/features/presoma-entry/ui/PeopleList";
 import { ApiError, isApiError } from "@/shared/api/http";
 import { KAKAO_SDK_SRC, kakaoEnabled } from "@/shared/lib/kakao";
 import { queryKeys } from "@/shared/query/keys";
-import { Button, ScreenLayout, ScreenTitle, useToast } from "@/shared/ui";
+import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
+import { PresomaIsland } from "./PresomaIsland";
 
-const OPENS_AT = Date.parse("2026-12-29T00:00:00+09:00");
 const TAKEN = "다른 사람이 이 이름을 먼저 골랐어요. 본인이 맞다면 운영진에게 알려 주세요";
 
 /**
  * /presoma: 캐릭터가 없으면 S1(고르기) → 섬 만들기 → 명부 등록 → S2(관리 링크), 있으면 받는 사람 목록(S4).
- * 3D 장면(#218)과 편지 쓰기 · 읽기(#221)는 여기에 이어 붙여요.
+ * 캐릭터가 있으면 행사장 3D 섬과 편지 쓰기 · 읽기(PresomaIsland, #221)로 가요.
  */
 export function PresomaFlow() {
   const qc = useQueryClient();
   const me = useMe();
   const roster = useRoster();
   const create = useCreateMap();
-  const untilOpen = useUntilOpen(OPENS_AT);
-  const { toast, show } = useToast();
+  const untilOpen = useUntilOpen(PRESOMA_OPENS_AT);
   const saved = usePending();
   const [made, setMade] = useState<Pending | null>(null); // 이번 화면에서 만든 것 (저장이 막힌 브라우저 대비)
   const [manageUrl, setManageUrl] = useState<string | null>(null); // 메모리에만 둬요
@@ -99,21 +98,7 @@ export function PresomaFlow() {
       );
     }
     if (me.data === undefined || !roster.data) return <ScreenLayout theme="sky" />;
-    if (mySeat) {
-      return (
-        <ScreenLayout
-          theme="sky"
-          title={
-            <ScreenTitle sub={untilOpen === 0 ? "편지가 열렸어요" : untilOpen === null ? "12월 29일 0시에 편지가 열려요" : `편지가 열리기까지 ${formatCountdown(untilOpen)}`}>
-              {`${placeOf(mySeat).team}의 ${seatOf(mySeat)!.nickname}`}
-            </ScreenTitle>
-          }
-        >
-          {/* ponytail: 편지 쓰기 모달은 #221. 그때 onPick 에 이어요 */}
-          <PeopleList roster={roster.data} mySeat={mySeat} onPick={() => show("편지 쓰기는 곧 열려요")} />
-        </ScreenLayout>
-      );
-    }
+    if (mySeat) return <PresomaIsland roster={roster.data} mySeat={mySeat} untilOpen={untilOpen} />;
     if (blocked) {
       return <ScreenLayout theme="sky" title={<ScreenTitle sub="운영진에게 알려 주세요. 명부를 정리한 뒤 다시 열면 등록할 수 있어요">{"참가자 등록이\n막혔어요"}</ScreenTitle>} />;
     }
@@ -132,5 +117,5 @@ export function PresomaFlow() {
     return <CharacterPicker taken={roster.data} error={error} onCreate={submit} />;
   };
 
-  return <>{screen()}{toast}</>;
+  return screen();
 }
