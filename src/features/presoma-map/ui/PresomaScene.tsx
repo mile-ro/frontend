@@ -25,8 +25,7 @@ export type PresomaSceneProps = {
 
 /** 지금 보고 있는 장소(캐릭터를 골랐으면 그 캐릭터의 장소) */
 const placeIn = (p: PresomaSceneProps) => (p.focusSeat ? placeOf(p.focusSeat) : PLACES.find((x) => x.id === p.focusPlace) ?? null);
-type Controls = { turn(a: number): void; toggleAuto(): void; toggleFlat(): void; home(): void; refocus(): void };
-const NONE: Controls = { turn() {}, toggleAuto() {}, toggleFlat() {}, home() {}, refocus() {} };
+const TAP = 10; // 이보다 적게 움직이면 누르기(px). 손가락은 누르는 동안에도 조금 흔들려요
 
 /** 행사장 3D 섬. 카메라 · 라벨 · 캐릭터 표시만 맡고 편지 상태는 props 로만 받아요. 부모를 꽉 채워요 */
 export function PresomaScene(props: PresomaSceneProps) {
@@ -36,9 +35,7 @@ export function PresomaScene(props: PresomaSceneProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tagsRef = useRef<HTMLDivElement>(null);
   const castRef = useRef<Cast | null>(null);
-  const controls = useRef<Controls>(NONE);
-  const [mode, setMode] = useState({ auto: false, flat: false });
-  const [calm, setCalm] = useState(false);
+  const refocus = useRef(() => {});
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -51,7 +48,6 @@ export function PresomaScene(props: PresomaSceneProps) {
     try { renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
     catch { queueMicrotask(() => setFailed(true)); return; }
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    queueMicrotask(() => setCalm(calm));
     renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
@@ -85,11 +81,7 @@ export function PresomaScene(props: PresomaSceneProps) {
     scene.add(snow);
 
     // 카메라
-    let auto = false, flat = false, width = 1, height = 1;
-    const setView = (next: { auto?: boolean; flat?: boolean }) => {
-      auto = next.auto ?? auto; flat = next.flat ?? flat;
-      setMode((m) => (m.auto === auto && m.flat === flat ? m : { auto, flat }));
-    };
+    let width = 1, height = 1;
     const seatAt = new T.Vector3();
     const view = (): View => {
       const p = latest.current, place = placeIn(p), seat = p.focusSeat;
@@ -97,22 +89,7 @@ export function PresomaScene(props: PresomaSceneProps) {
       if (!cast.position(seat, seatAt)) { const [x, z] = seatOf(seat)!.slot; seatAt.set(x, place!.floor, z); }
       return { place, seat: seatAt };
     };
-    const reset = (to: View) => { rig.resetZoom(); setView({ auto: false, flat: false }); rig.startAngle(to); };
-    controls.current = {
-      turn: (a) => { setView({ auto: false, flat: false }); rig.turn(a, view()); },
-      toggleAuto: () => {
-        const next = !auto;
-        if (flat) rig.startAngle(view());
-        setView({ auto: next, flat: false });
-      },
-      toggleFlat: () => {
-        const next = !flat;
-        setView({ auto: false, flat: next });
-        if (next) rig.flat(); else { rig.resetZoom(); rig.startAngle(view()); }
-      },
-      home: () => reset({ place: null, seat: null }),
-      refocus: () => reset(view()),
-    };
+    refocus.current = () => { rig.reset(); rig.startAngle(view()); };
 
     const labels = createLabels(tags, styles, {
       place: (id) => { latest.current.onFocusSeat(null); latest.current.onFocusPlace(id); },
@@ -135,13 +112,14 @@ export function PresomaScene(props: PresomaSceneProps) {
       if (reshaped && !placeIn(latest.current)) rig.startAngle(view());
     };
 
-    // 입력: 끌기 = 회전, 두 손가락 · 휠 = 확대, 누르기 = 캐릭터 또는 장소
+    // 입력: 섬 전체가 보이면 끌기 = 회전, 가까이에서는 끌기 = 이동(놓으면 가까운 장소로), 두 손가락 · 휠 = 확대, 누르기 = 캐릭터 또는 장소
     const pointers = new Map<number, [number, number]>();
-    let moved = 0, pinch = 0;
+    let from: [number, number] = [0, 0], dragging = false, pinch = 0, middle: [number, number] = [0, 0];
+    const at = (x: number, y: number): [number, number] => { const r = canvas.getBoundingClientRect(); return [x - r.left, y - r.top]; };
     const down = (e: PointerEvent) => {
-      canvas.setPointerCapture(e.pointerId);
+      if (e.currentTarget === canvas) canvas.setPointerCapture(e.pointerId); // 이름표에서 시작하면 끌 때 잡아요(먼저 잡으면 이름표가 안 눌려요)
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
-      if (pointers.size === 1) moved = 0;
+      if (pointers.size === 1) { dragging = false; from = [e.clientX, e.clientY]; }
       pinch = 0;
     };
     const move = (e: PointerEvent) => {
@@ -149,36 +127,53 @@ export function PresomaScene(props: PresomaSceneProps) {
       if (!last) return;
       const dx = e.clientX - last[0], dy = e.clientY - last[1];
       pointers.set(e.pointerId, [e.clientX, e.clientY]);
-      moved += Math.abs(dx) + Math.abs(dy);
       if (pointers.size === 1) {
-        if (moved <= 6) return;
-        if (flat) setView({ flat: false });
-        rig.drag(dx, dy);
+        if (!dragging && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < TAP) return;
+        if (!dragging) canvas.setPointerCapture(e.pointerId);
+        dragging = true;
+        const p = latest.current;
+        if (p.focusSeat || (!p.focusPlace && rig.whole)) rig.rotate(dx, dy); else rig.move(dx, dy);
       } else {
-        const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
-        if (pinch && d) rig.zoomBy(pinch / d);
-        pinch = d;
-        moved = 99;
+        const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+        if (pinch && d) {
+          const still = !!latest.current.focusSeat; // 캐릭터를 보는 중에는 가운데에 둬요
+          rig.zoomBy(pinch / d, still ? undefined : mid);
+          if (!still) rig.move(mid[0] - middle[0], mid[1] - middle[1]);
+        }
+        pinch = d; middle = mid;
+        if (!dragging) for (const id of pointers.keys()) canvas.setPointerCapture(id);
+        dragging = true;
       }
     };
     const ray = new T.Raycaster(), ndc = new T.Vector2();
     const up = (e: PointerEvent) => {
-      if (!pointers.delete(e.pointerId) || e.type !== "pointerup" || pointers.size || moved > 6) return;
-      const rect = canvas.getBoundingClientRect();
-      ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2);
-      const p = latest.current, seat = cast.pick(ndc);
+      if (!pointers.delete(e.pointerId) || pointers.size) return;
+      const p = latest.current;
+      if (dragging) {
+        if (p.focusSeat || !p.focusPlace) return;
+        const next = rig.nearest(PLACES).id; // 옆 장소까지 끌었으면 그 장소로 옮겨 가요
+        if (next !== p.focusPlace) p.onFocusPlace(next);
+        return;
+      }
+      if (e.type !== "pointerup" || e.currentTarget !== canvas) return; // 이름표는 스스로 눌려요
+      const [x, y] = at(e.clientX, e.clientY);
+      ndc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
+      const seat = cast.pick(ndc);
       if (seat) { p.onFocusSeat(seat); return; }
       ray.setFromCamera(ndc, camera);
       const id = ray.intersectObjects(venue.hits, false)[0]?.object.userData.place as PlaceId | undefined;
       if (id && id !== placeIn(p)?.id) { p.onFocusSeat(null); p.onFocusPlace(id); }
     };
-    const wheel = (e: WheelEvent) => { e.preventDefault(); rig.zoomBy(Math.exp(e.deltaY * 0.0012)); };
+    const wheel = (e: WheelEvent) => { e.preventDefault(); rig.zoomBy(Math.exp(e.deltaY * 0.0012), latest.current.focusSeat ? undefined : at(e.clientX, e.clientY)); };
     const lost = (e: Event) => { e.preventDefault(); renderer.setAnimationLoop(null); setFailed(true); };
-    canvas.addEventListener("pointerdown", down);
-    canvas.addEventListener("pointermove", move);
-    canvas.addEventListener("pointerup", up);
-    canvas.addEventListener("pointercancel", up);
-    canvas.addEventListener("wheel", wheel, { passive: false });
+    const surfaces: HTMLElement[] = [canvas, tags]; // 이름표 위에서 시작한 끌기 · 확대도 받아요
+    for (const el of surfaces) {
+      el.addEventListener("pointerdown", down);
+      el.addEventListener("pointermove", move);
+      el.addEventListener("pointerup", up);
+      el.addEventListener("pointercancel", up);
+      el.addEventListener("wheel", wheel, { passive: false });
+    }
     canvas.addEventListener("webglcontextlost", lost);
 
     resize();
@@ -192,10 +187,8 @@ export function PresomaScene(props: PresomaSceneProps) {
     renderer.setAnimationLoop((ms) => {
       const now = ms / 1000, dt = Math.min(0.05, now - lastTime), time = calm ? 0 : now;
       lastTime = now;
-      const at = view();
-      if (auto && !calm && !at.place && !pointers.size) rig.spin(dt);
-      rig.aim(at);
-      rig.apply(calm ? -1 : dt);
+      rig.aim(view());
+      rig.apply(calm ? -1 : dt, dragging && pointers.size > 0);
       if (!calm) {
         for (let i = 0; i < N; i++) {
           flakes[i * 3 + 1] -= dt * (0.5 + (i % 5) * 0.12);
@@ -217,13 +210,15 @@ export function PresomaScene(props: PresomaSceneProps) {
       alive = false;
       renderer.setAnimationLoop(null);
       observer.disconnect();
-      canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("pointermove", move);
-      canvas.removeEventListener("pointerup", up);
-      canvas.removeEventListener("pointercancel", up);
-      canvas.removeEventListener("wheel", wheel);
+      for (const el of surfaces) {
+        el.removeEventListener("pointerdown", down);
+        el.removeEventListener("pointermove", move);
+        el.removeEventListener("pointerup", up);
+        el.removeEventListener("pointercancel", up);
+        el.removeEventListener("wheel", wheel);
+      }
       canvas.removeEventListener("webglcontextlost", lost);
-      controls.current = NONE;
+      refocus.current = () => {};
       castRef.current = null;
       cast.dispose();
       labels.dispose();
@@ -239,11 +234,21 @@ export function PresomaScene(props: PresomaSceneProps) {
 
   // 장면을 만드는 효과보다 뒤에 둬야 새 장면이 첫 상태를 받아요
   useEffect(() => { castRef.current?.sync({ actors, focusSeat, envelope, shake, deliverTo }); }, [actors, focusSeat, envelope, shake, deliverTo, attempt]);
-  useEffect(() => { controls.current.refocus(); }, [focusPlace, focusSeat]);
+  useEffect(() => { refocus.current(); }, [focusPlace, focusSeat]);
+
+  // 아래 버튼: 이미 그 장소면 상태가 그대로라, 옮기거나 확대한 화면만 되돌려요
+  const mine = actors.find((a) => a.mine);
+  const home = mine && placeOf(mine.seat);
+  const here = placeIn(props)?.id ?? null;
+  const go = (place: PlaceId | null) => { onFocusSeat(null); onFocusPlace(place); refocus.current(); };
+  const step = (by: 1 | -1) => {
+    const i = PLACES.findIndex((p) => p.id === here);
+    return PLACES[i < 0 ? (by > 0 ? 0 : PLACES.length - 1) : (i + by + PLACES.length) % PLACES.length].id;
+  };
 
   return (
     <div className={styles.screen}>
-      <canvas key={attempt} ref={canvasRef} className={styles.canvas} role="img" aria-label="프리소마 1기 성과공유회 행사장 3D 모형. 끌면 회전하고 휠이나 두 손가락으로 확대해요." />
+      <canvas key={attempt} ref={canvasRef} className={styles.canvas} role="img" aria-label="프리소마 1기 성과공유회 행사장 3D 모형. 끌면 돌리거나 옮기고 휠이나 두 손가락으로 확대해요." />
       <div ref={tagsRef} className={styles.tags} hidden={failed} />
       {failed ? (
         <div className={styles.fail} role="status">
@@ -251,22 +256,21 @@ export function PresomaScene(props: PresomaSceneProps) {
           <button type="button" onClick={() => { setFailed(false); setAttempt((n) => n + 1); }}>3D 로 다시 보기</button>
         </div>
       ) : (
-        <div className={styles.turn} role="group" aria-label="3D 모형 회전">
-          <button type="button" aria-label="왼쪽으로 돌리기" onClick={() => controls.current.turn(Math.PI / 4)}><TurnIcon /></button>
-          <button type="button" aria-label="오른쪽으로 돌리기" onClick={() => controls.current.turn(-Math.PI / 4)}><TurnIcon right /></button>
-          <button type="button" aria-pressed={mode.auto} disabled={calm || !!(focusPlace || focusSeat)} onClick={() => controls.current.toggleAuto()}>자동 회전</button>
-          <button type="button" aria-pressed={mode.flat} onClick={() => controls.current.toggleFlat()}>평면도</button>
-          <button type="button" onClick={() => { controls.current.home(); onFocusSeat(null); onFocusPlace(null); }}>처음</button>
+        <div className={styles.nav} role="group" aria-label="장소 이동">
+          <button type="button" aria-label="이전 장소" onClick={() => go(step(-1))}><ArrowIcon /></button>
+          {home && <button type="button" aria-pressed={here === home.id && !focusSeat} onClick={() => go(home.id)}>{home.num ? "내 팀으로" : "내 자리로"}</button>}
+          <button type="button" aria-pressed={!here} onClick={() => go(null)}>전체 보기</button>
+          <button type="button" aria-label="다음 장소" onClick={() => go(step(1))}><ArrowIcon right /></button>
         </div>
       )}
     </div>
   );
 }
 
-function TurnIcon({ right }: { right?: boolean }) {
+function ArrowIcon({ right }: { right?: boolean }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden style={right ? { transform: "scaleX(-1)" } : undefined}>
-      <path d="M4 5v6h6" /><path d="M4.6 11a8 8 0 1 1-.4 4" />
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d={right ? "M9 5l7 7-7 7" : "M15 5l-7 7 7 7"} />
     </svg>
   );
 }

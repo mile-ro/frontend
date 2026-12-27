@@ -17,6 +17,16 @@ export function createRig(camera: T.PerspectiveCamera) {
   const cur = { az: 0.9, pol: 0.8, d: 90, x: 0, y: 0, z: -0.7, b: 0, t: 0 };
   const goal = { ...cur };
   let zoom = 1, width = 1, height = 1;
+  const pan = { x: 0, z: 0 }; // 손으로 옮긴 거리(장소 · 섬 가운데에서)
+  /** 화면에서 끈 만큼(px)을 바닥 위 거리로 */
+  const ground = (dx: number, dy: number) => {
+    const unit = (2 * TH * goal.d) / height, s = Math.sin(goal.az), c = Math.cos(goal.az), y = dy / Math.max(0.35, Math.cos(goal.pol));
+    return { x: (dx * c + y * s) * unit, z: (y * c - dx * s) * unit };
+  };
+  const slide = (dx: number, dz: number) => {
+    pan.x += T.MathUtils.clamp(goal.x + dx, -15, 14) - goal.x; pan.z += T.MathUtils.clamp(goal.z + dz, -7, 8) - goal.z; // 섬 밖으로는 못 나가요
+    goal.x = T.MathUtils.clamp(goal.x + dx, -15, 14); goal.z = T.MathUtils.clamp(goal.z + dz, -7, 8);
+  };
 
   function aim({ place, seat }: View) {
     goal.b = seat ? height * 0.4 : 134; // 아래: 회전 버튼 · 편지 버튼 자리(캐릭터에게 다가가면 봉투 자리)
@@ -28,17 +38,17 @@ export function createRig(camera: T.PerspectiveCamera) {
       goal.x = seat.x; goal.y = place.floor + ELF * 0.72; goal.z = seat.z;
       d = 1.3 / Math.min(hx, hy);
     } else if (place) {
-      goal.x = place.x; goal.y = place.view.y; goal.z = place.view.z;
+      goal.x = place.x + pan.x; goal.y = place.view.y; goal.z = place.view.z + pan.z;
       d = place.view.r / Math.min(hx, hy);
     } else {
-      goal.x = 0; goal.y = -0.2; goal.z = -0.7 * K;
+      goal.x = pan.x; goal.y = -0.2; goal.z = -0.7 * K + pan.z;
       const s = Math.sin(goal.az), c = Math.cos(goal.az), sp = Math.sin(goal.pol), cp = Math.cos(goal.pol);
       for (const [x, y, z0] of EXTENT) {
         const z = z0 + 0.7 * K, across = x * c - z * s, f = x * s + z * c, toward = f * sp + y * cp, up = y * sp - f * cp;
         d = Math.max(d, Math.abs(across) / hx + toward, Math.abs(up) / hy + toward);
       }
     }
-    goal.d = Math.min(300, d * zoom); // 좁은 폰의 평면도는 250 쯤 필요해요
+    goal.d = Math.min(300, d * zoom);
   }
 
   /** 장소와 화면 비율에 맞는 처음 방향 */
@@ -62,26 +72,34 @@ export function createRig(camera: T.PerspectiveCamera) {
       camera.aspect = w / h;
       return changed;
     },
-    zoomBy(k: number) { zoom = T.MathUtils.clamp(zoom * k, 0.35, 1.5); },
-    resetZoom() { zoom = 1; },
-    drag(dx: number, dy: number) {
-      goal.az -= dx * 0.006;
-      goal.pol = T.MathUtils.clamp(goal.pol - dy * 0.005, 0.3, 1.32);
+    /** 확대. x · y(화면 px)를 주면 그 자리가 손가락 아래에 그대로 있게 옮겨요 */
+    zoomBy(k: number, at?: [x: number, y: number]) {
+      const next = T.MathUtils.clamp(zoom * k, 0.35, 1.5), ratio = next / zoom;
+      if (at && ratio !== 1) {
+        const g = ground(at[0] - width / 2, at[1] - (goal.t + height - goal.b) / 2);
+        slide(g.x * (1 - ratio), g.z * (1 - ratio));
+      }
+      zoom = next;
     },
-    turn(a: number, view: View) {
-      if (goal.pol < 0.3) startAngle(view);
-      goal.az += a;
+    /** 확대 · 옮긴 거리를 없애고 처음 자리로 */
+    reset() { zoom = 1; pan.x = pan.z = 0; },
+    /** 섬 전체가 화면에 들어오면 옮길 곳이 없어서 끌기로 돌려요 */
+    get whole() { return zoom > 0.95; },
+    rotate(dx: number, dy: number) {
+      goal.az -= dx * 0.0035;
+      goal.pol = T.MathUtils.clamp(goal.pol - dy * 0.002, 0.5, 1.12); // 바로 위 · 바닥 높이까지는 안 가요
     },
-    flat() {
-      zoom = 1;
-      goal.az = TAU * Math.round(cur.az / TAU);
-      goal.pol = 0.02;
+    /** 지도처럼 끈 만큼 옮겨요 */
+    move(dx: number, dy: number) { const g = ground(-dx, -dy); slide(g.x, g.z); },
+    /** 지금 화면 가운데에 가장 가까운 장소 */
+    nearest(places: Place[]) {
+      const far = (p: Place) => Math.hypot(p.x - goal.x, p.view.z - goal.z);
+      return places.reduce((a, b) => (far(b) < far(a) ? b : a));
     },
-    spin(dt: number) { goal.az += dt * 0.35; },
     /** 바로 목표로(처음 한 번). intro 배만큼 멀리서 다가가요 */
     snap(intro = 1) { Object.assign(cur, goal); cur.d *= intro; },
-    apply(dt: number) {
-      const k = dt < 0 ? 1 : 1 - Math.exp(-dt * 4.2); // dt < 0: 모션 줄이기
+    apply(dt: number, held = false) { // held: 끄는 동안에는 손가락에 바로 붙어요
+      const k = dt < 0 ? 1 : 1 - Math.exp(-dt * (held ? 18 : 4.2)); // dt < 0: 모션 줄이기
       for (const key of Object.keys(cur) as (keyof typeof cur)[]) cur[key] += (goal[key] - cur[key]) * k;
       camera.position.set(
         cur.x + cur.d * Math.sin(cur.pol) * Math.sin(cur.az),
