@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { placeOf, seatOf, type Place, type PresomaActor, type Seat, type SeatCode } from "@/entities/presoma/model";
-import { MILO_HEIGHT, buildMilo, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
+import { MILO_HEIGHT, buildMilo, cheekMaterial, crownMaterial, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 import { ENVELOPE_SCALE, buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
 
 /**
@@ -91,9 +91,7 @@ function blob() {
 export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; calm: boolean }): Cast {
   const shapes = new Map<string, THREE.BufferGeometry>();
   const miloMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
-  const cheekMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5c040, roughness: 0.35, metalness: 0.1, emissive: 0x5a3a00, emissiveIntensity: 0.25, side: THREE.DoubleSide });
-  const mats = [miloMat, cheekMat, goldMat]; // LAYERS 순서
+  const mats = [miloMat, cheekMaterial(), crownMaterial()]; // LAYERS 순서. 볼터치 · 왕관은 milo-3d 와 같은 재질(꼭짓점 색은 안 써요)
   const shadowGeo = new THREE.PlaneGeometry(1.35, 1.2).rotateX(-Math.PI / 2);
   const shadowMat = new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false });
   const ringGeo = new THREE.RingGeometry(0.62, 0.74, 40).rotateX(-Math.PI / 2);

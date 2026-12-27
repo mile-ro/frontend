@@ -10,6 +10,14 @@ import { christmasTree } from "@/seasons/christmas/xmas-tree";
  * 같은 재질의 메시는 하나로 합쳐요(드로 콜).
  */
 const K = 1.2;
+const INK = "#17324a"; // 간판 글자 남색
+
+/** 팀 색 바탕 위 글자색: 흰색과 남색 중 명암비가 큰 쪽(노랑 · 하늘 · 주황 · 분홍은 남색, 초록 · 보라는 흰색) */
+function onColor(bg: string) {
+  const L = (hex: string) => { const { r, g, b } = new T.Color(hex); return 0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05; }; // Color 는 선형 RGB 라 그대로 상대 휘도예요
+  const l = L(bg);
+  return 1.05 / l >= l / L(INK) ? "#fff" : INK;
+}
 
 /* 섬 둘레: 네모에 가까운 타원에 물결을 더한 모양. t 는 각, k 는 가운데(0)에서 가장자리(1)까지 */
 const A = 19.8 * K, B = 11.2 * K, CZ = -0.7 * K;
@@ -338,9 +346,9 @@ export function buildVenue(scene: T.Scene, font: string): Venue {
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = c;
       ctx.fillRect(0, 0, h, h);
-      ctx.fillStyle = "#fff";
+      ctx.fillStyle = onColor(c);
       fit(ctx, f, String(p.num), h / 2, h / 2 + 4, h * 0.7, 96);
-      ctx.fillStyle = "#17324a";
+      ctx.fillStyle = INK;
       fit(ctx, f, p.name, h + (w - h) / 2, h / 2 + 3, w - h - 26, 60);
     });
     hit(p.id, p.x, 0, p.z - 0.3, 2.9, 3.2, 1.6);

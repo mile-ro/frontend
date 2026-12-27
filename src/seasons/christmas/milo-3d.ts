@@ -57,10 +57,7 @@ function base({ add, ball, onHead }: Kit, look: Look, face: MiloFace | null) {
     add(ball(0.055), clay(0x141110, 0.25), onHead(s * 0.18, HEAD.y - 0.02, -0.015), [1, 1.1, 0.7]); // 눈
     if (look.cheek === "flat") { // 납작한 가로 타원 볼터치(프리소마 요정): 머리 곡면 방향으로 붙여요
       const pt = onHead(s * 0.27, HEAD.y - 0.155), n = new THREE.Vector3(pt[0] / (HR * 1.04) ** 2, (pt[1] - HEAD.y) / (HR * 0.98) ** 2, pt[2] / (HR * 0.95) ** 2).normalize();
-      const cm = clay(0xf3a69b, 0.9);
-      cm.polygonOffset = true; cm.polygonOffsetFactor = -2;
-      cm.userData.layer = "decal"; // 여러 벌을 합칠 때(presoma cast) 이 재질 그대로 따로 그려요
-      const o = add(new THREE.SphereGeometry(0.06, 40, 20), cm, pt, [1.45, 0.82, 0.14]);
+      const o = add(new THREE.SphereGeometry(0.06, 40, 20), cheekMaterial(), pt, [1.45, 0.82, 0.14]);
       o.lookAt(new THREE.Vector3(...pt).add(n)); o.castShadow = false;
     } else if (look.cheek) add(ball(0.08), clay(0xf3a69b, 0.9), onHead(s * 0.27, HEAD.y - 0.15, -0.045), [1, 0.7, 0.3]);
   }
@@ -150,6 +147,22 @@ function fin(curves: [number, number, number, number][], depth: number) {
 
 type Outfit = { look: Look; wear: (k: Kit) => void };
 const ELF_GREEN = 0x4f9e5c;
+/**
+ * 프리소마 볼터치 · 왕관 재질. userData.layer 로 표시해 두면, 여러 벌을 꼭짓점 색 도형으로 합치는 쪽(presoma cast)이
+ * 이 층만 떼어 같은 함수로 만든 재질로 그려요. 값은 여기서만 고쳐요
+ */
+export function cheekMaterial() {
+  const m = clay(0xf3a69b, 0.9);
+  m.polygonOffset = true; m.polygonOffsetFactor = -2; // 머리 곡면에 붙여도 깜빡이지 않게
+  m.userData.layer = "decal";
+  return m;
+}
+export function crownMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xf5c040, roughness: 0.35, metalness: 0.1, emissive: 0x5a3a00, emissiveIntensity: 0.25, side: THREE.DoubleSide });
+  m.userData.layer = "gold";
+  return m;
+}
+
 /** 프리소마 팀 요정: 볼터치는 모두, 팀장은 모자에 왕관 */
 export type MiloTeam = { leader: boolean };
 /** 요정만 옷 · 모자 색을 바꿀 수 있어요(프리소마 부스 색, #219) */
@@ -162,8 +175,7 @@ const elf = (color: number, team: MiloTeam | null = null): Outfit => ({
 function crown({ add, ball }: Kit) {
   const BY = HEAD.y + 0.34, H = 0.95, t = 0.16;
   const r0 = 0.5 * (1 - t) * (1 + 0.25 * Math.sin(Math.PI * t) * (1 - t)) + 0.025, y0 = BY + 0.05 + t * H - 0.3 * t ** 2.4, x0 = 0.5 * t ** 2.2;
-  const gold = new THREE.MeshStandardMaterial({ color: 0xf5c040, roughness: 0.35, metalness: 0.1, emissive: 0x5a3a00, emissiveIntensity: 0.25, side: THREE.DoubleSide });
-  gold.userData.layer = "gold";
+  const gold = crownMaterial();
   const low = 0.08, peak = 0.16, h = low + peak, N = 5;
   const band = new THREE.CylinderGeometry(r0, r0 + 0.012, h, 120, 1, true), pos = band.attributes.position;
   for (let i = 0; i < pos.count; i++) {
