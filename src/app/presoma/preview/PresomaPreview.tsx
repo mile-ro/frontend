@@ -14,20 +14,24 @@ export function PresomaPreview() {
   const [deliverTo, setDeliverTo] = useState<PresomaSceneProps["deliverTo"]>(null);
   const [added, setAdded] = useState(0);
   const [flat, setFlat] = useState(false);
+  const [shown, setShown] = useState(true); // 나갔다 들어오기(메모리) 확인
   return (
-    <main data-theme="map" style={{ position: "fixed", inset: 0, background: "#081b29", color: "#fffaf0" }}>
-      <PresomaScene
-        actors={EXAMPLE.filter((a) => !LATER.slice(added).includes(a.seat))}
-        focusPlace={focusPlace}
-        focusSeat={focusSeat}
-        onFocusPlace={(place) => { setFocusPlace(place); setFocusSeat(null); }}
-        onFocusSeat={setFocusSeat}
-        envelope={envelope}
-        shake={shake}
-        deliverTo={deliverTo}
-        onFlatChange={setFlat}
-      />
-      <div style={{ position: "absolute", right: 8, bottom: 8, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 4, fontSize: 12 }}>
+    <main data-theme="map" style={{ position: "fixed", inset: 0, maxWidth: "none" /* 데스크톱에서 시안처럼 화면 전체 */, background: "#081b29", color: "#fffaf0" }}>
+      {shown && (
+        <PresomaScene
+          actors={EXAMPLE.filter((a) => !LATER.slice(added).includes(a.seat))}
+          focusPlace={focusPlace}
+          focusSeat={focusSeat}
+          onFocusPlace={(place) => { setFocusPlace(place); setFocusSeat(null); }}
+          onFocusSeat={setFocusSeat}
+          envelope={envelope}
+          shake={shake}
+          deliverTo={deliverTo}
+          onFlatChange={setFlat}
+        />
+      )}
+      <div style={{ position: "absolute", right: 8, bottom: 4, display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 4, fontSize: 12 }}>
+        <button type="button" onClick={() => setShown((v) => !v)}>{shown ? "장면 끄기" : "장면 켜기"}</button>
         <output>{flat ? "3D 불가 · " : ""}{focusSeat ?? focusPlace ?? "전체"}</output>
         <button type="button" onClick={() => setEnvelope((e) => (e === null ? "sealed" : e === "sealed" ? "open" : null))}>봉투 {envelope ?? "없음"}</button>
         <button type="button" onClick={() => setShake((n) => n + 1)}>흔들기</button>

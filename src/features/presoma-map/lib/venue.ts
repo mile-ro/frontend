@@ -11,6 +11,14 @@ import { christmasTree } from "@/seasons/christmas/xmas-tree";
  */
 const K = 1.2;
 
+/* 섬 둘레: 네모에 가까운 타원에 물결을 더한 모양. t 는 각, k 는 가운데(0)에서 가장자리(1)까지 */
+const A = 19.8 * K, B = 11.2 * K, CZ = -0.7 * K;
+export function rim(t: number, k: number): [number, number] {
+  const c = Math.abs(Math.cos(t)) / A, s = Math.abs(Math.sin(t)) / B;
+  const edge = (c ** 4 + s ** 4) ** -0.25 * (1 + 0.022 * Math.sin(t * 5 + 1) + 0.016 * Math.sin(t * 11 + 2) + 0.009 * Math.sin(t * 19));
+  return [Math.cos(t) * edge * k, CZ + Math.sin(t) * edge * k];
+}
+
 export type Venue = {
   /** 눌러서 장소를 고르는 투명 상자(장면에는 안 넣어요). userData.place */
   hits: T.Mesh[];
@@ -63,12 +71,6 @@ export function buildVenue(scene: T.Scene, font: string): Venue {
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
   /* 섬 */
-  const A = 19.8 * K, B = 11.2 * K, CZ = -0.7 * K;
-  const edge = (t: number) => {
-    const c = Math.abs(Math.cos(t)) / A, s = Math.abs(Math.sin(t)) / B;
-    return (c ** 4 + s ** 4) ** -0.25 * (1 + 0.022 * Math.sin(t * 5 + 1) + 0.016 * Math.sin(t * 11 + 2) + 0.009 * Math.sin(t * 19));
-  };
-  const rim = (t: number, k: number): [number, number] => [Math.cos(t) * edge(t) * k, CZ + Math.sin(t) * edge(t) * k];
   {
     const N = 132, pos: number[] = [], col: number[] = [];
     const v = (x: number, y: number, z: number, c: T.Color) => { pos.push(x, y, z); col.push(c.r, c.g, c.b); };
@@ -116,7 +118,7 @@ export function buildVenue(scene: T.Scene, font: string): Venue {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
     g.computeVertexNormals();
-    const w = new T.Mesh(g, new T.MeshStandardMaterial({ color: "#1f7fa8", roughness: 0.25, metalness: 0.1, emissive: "#0c4a6a", emissiveIntensity: 0.7, side: T.DoubleSide }));
+    const w = new T.Mesh(g, new T.MeshStandardMaterial({ color: "#1f7fa8", roughness: 0.5, metalness: 0.1, emissive: "#0c4a6a", emissiveIntensity: 0.7, side: T.DoubleSide }));
     w.receiveShadow = true;
     scene.add(w);
     for (let i = 0; i < 13; i++) box(root, "#9fd6ea", (-7.6 + rnd() * 17) * K, 0.05, (-10.6 + rnd() * 4.2) * K, 0.6 + rnd() * 0.7, 0.03, 0.07);
