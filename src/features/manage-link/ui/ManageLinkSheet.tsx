@@ -18,10 +18,12 @@ export type ManageLinkSaved = "copied" | "kakao";
  * - 공유창이 안 뜨면(키 없음 · 인앱에서 막힘) 링크를 복사하고 「나와의 채팅」에 붙여넣으라고 알려요. 복사도 막히면 그때만 링크 칸을 꺼내 길게 눌러 복사하게 해요
  * - 문구: 개봉 전(기본)은 「12월 25일에 이 링크로 열어요」, 개봉 뒤(opened, 열어 본 뒤 새로 받을 때)는 날짜 없이 「이 링크로 언제든 열어요」
  */
-export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, onSaved, onClose }: {
+export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, openDate = "12월 25일", visitAt = "크리스마스에", onSaved, onClose }: {
   manageUrl: string;
   renewed?: boolean;
   opened?: boolean; // 12/25 이후(개봉 뒤)에 열린 카드면 「12월 25일에 열어요」 대신 개봉 뒤 문구예요
+  openDate?: string; // 편지가 열리는 날 (프리소마 행사는 「12월 29일 0시」)
+  visitAt?: string;
   onSaved: (how: ManageLinkSaved) => void;
   onClose: () => void;
 }) {
@@ -41,7 +43,7 @@ export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, on
   };
 
   const kakao = () => {
-    const message = manageKakaoText(null, opened ? "이 링크로 내 마일섬과 받은 편지를 열어요." : "12월 25일에 이 링크로 들어와 편지를 열어요.");
+    const message = manageKakaoText(null, opened ? "이 링크로 내 마일섬과 받은 편지를 열어요." : `${openDate}에 이 링크로 들어와 편지를 열어요.`);
     if (!sendToKakao(manageUrl, message)) return void copy();
     setKakaoOpened(true);
     setCanClose(true);
@@ -54,8 +56,8 @@ export function ManageLinkSheet({ manageUrl, renewed = false, opened = false, on
       open
       onClose={() => (canClose ? done() : setNudge(true))}
       art={<SendToMeHowTo />}
-      title={opened ? "새 관리 링크로\n언제든 열어요" : renewed ? "새 관리 링크로\n12월 25일에 열어요" : "12월 25일,\n이 링크로 열어요"}
-      description={opened ? "카톡 「나와의 채팅」에 보내 두고\n내 마일섬과 편지를 다시 보러와요" : "카톡 「나와의 채팅」에 보내 두고\n크리스마스에 편지를 보러와요"}
+      title={opened ? "새 관리 링크로\n언제든 열어요" : renewed ? `새 관리 링크로\n${openDate}에 열어요` : `${openDate},\n이 링크로 열어요`}
+      description={opened ? "카톡 「나와의 채팅」에 보내 두고\n내 마일섬과 편지를 다시 보러와요" : `카톡 「나와의 채팅」에 보내 두고\n${visitAt} 편지를 보러와요`}
     >
       {kakaoEnabled() && <Script src={KAKAO_SDK_SRC} strategy="lazyOnload" />}
       {copyFailed && <div className={styles.link}><LinkBox kind="manage" url={manageUrl} /></div>}

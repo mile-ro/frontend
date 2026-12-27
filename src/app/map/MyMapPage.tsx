@@ -22,6 +22,7 @@ import { MyMenuSheet } from "@/features/christmas-map/ui/MyMenuSheet";
 import { findArrival, markArrivalSeen } from "@/features/letter-arrival/lib/arrival";
 import { LetterArrivalPopup } from "@/features/letter-arrival/ui/LetterArrivalPopup";
 import { MiloTour } from "@/features/onboarding/ui/MiloTour";
+import { isPresomaCharacter } from "@/features/presoma-entry/api/use-roster";
 import { withSource } from "@/features/share-link/lib/with-source";
 import { ShareScreen } from "@/features/share-link/ui/ShareScreen";
 import { KAKAO_SDK_SRC, kakaoEnabled, sendToKakao } from "@/shared/lib/kakao";
@@ -174,9 +175,9 @@ export function MyMapPage() {
         sub="관리 링크로 열어 주세요"
         hint="카톡 나와의 채팅을 찾아봐요"
         onOpen={(token) => open.mutate(token, {
-          onSuccess: () => {
+          onSuccess: async ({ milemapId }) => {
             track("manage_recover", { ok: true });
-            router.replace("/map?recovered=1");
+            router.replace((await isPresomaCharacter(milemapId)) ? "/presoma" : "/map?recovered=1");
           },
           onError: () => track("manage_recover", { ok: false }),
         })}

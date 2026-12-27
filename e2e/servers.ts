@@ -21,6 +21,8 @@ export const servers = {
   analytics: { port: 3208, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "default", NEXT_PUBLIC_GA_ID: "G-E2ETEST01" } },
   /** 시즌 종료: 첫 화면이 종료 화면이고 만들기가 닫혀요 */
   seasonEnded: { port: 3209, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "no-session", NEXT_PUBLIC_SEASON_ENDED: "1", NEXT_PUBLIC_API_MOCK_NOW: "2026-12-28T12:00:00+09:00" } },
+  /** 프리소마 행사 화면 (개발 서버 전용). 명부용 섬은 목업의 친구 마일섬을 빌려 써요 */
+  presoma: { port: 3210, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "new-user", NEXT_PUBLIC_APP_ENV: "dev", NEXT_PUBLIC_PRESOMA_ROSTER_ID: "8d1b2c3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e" } },
   newUser: { port: 3207, env: { NEXT_PUBLIC_API_MOCK_SCENARIO: "new-user" } },
 } as const;
 

@@ -5,6 +5,7 @@ import { use, useCallback, useEffect, useRef, useState } from "react";
 import { track } from "@/analytics/track";
 import { isUnusableLink, useOpenWithToken } from "@/features/manage-link/api/use-open-with-token";
 import { ManageLinkEntry } from "@/features/manage-link/ui/ManageLinkEntry";
+import { isPresomaCharacter } from "@/features/presoma-entry/api/use-roster";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
 
 type View = "opening" | "unusable" | "failed";
@@ -27,8 +28,9 @@ export function RecoverPage({ params }: { params: Promise<{ token: string }> }) 
   const run = useCallback((t: string) => {
     lastToken.current = t;
     mutate(t, {
-      onSuccess: () => {
+      onSuccess: async ({ milemapId }) => {
         track("manage_recover", { ok: true });
+        if (await isPresomaCharacter(milemapId)) return router.replace("/presoma"); // 프리소마 캐릭터(개발 서버 전용)
         // 인앱에서 저장하러 넘어왔으면(?to=letters) 편지 모아 보기로 바로 가요. 아직 못 가는 상태면 그 화면이 /map 으로 보내요
         const toLetters = new URLSearchParams(window.location.search).get("to") === "letters";
         router.replace(toLetters ? "/map/letters" : "/map?recovered=1");
