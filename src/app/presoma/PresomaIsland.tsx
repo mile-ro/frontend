@@ -36,6 +36,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
   const [flat, setFlat] = useState(false);
   const [shake, setShake] = useState(0);
   const [deliverTo, setDeliverTo] = useState<{ seat: SeatCode; nonce: number } | null>(null);
+  const [sent, setSent] = useState<ReadonlySet<SeatCode>>(new Set()); // 이번에 편지를 보낸 사람: 아래 봉투를 다시 띄우지 않아요
   const [writing, setWriting] = useState<{ seat: SeatCode; letterId: number } | null>(null);
   const [drafts, setDrafts] = useState<ReadonlyMap<SeatCode, Draft>>(new Map()); // 닫았다 열어도 쓰던 글이 남아요(메모리)
   const [sendError, setSendError] = useState<string | null>(null);
@@ -94,6 +95,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
         onSuccess: () => {
           setWriting(null);
           setDrafts((m) => { const n = new Map(m); n.delete(seat); return n; });
+          setSent((s) => new Set(s).add(seat)); // 보낸 봉투는 날아가고, 아래 자리에서는 사라져요
           setDeliverTo((d) => ({ seat, nonce: (d?.nonce ?? 0) + 1 }));
           show(`${seatOf(seat)!.nickname}님에게 편지를 전달했어요`);
         },
@@ -154,7 +156,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
           focusSeat={focusSeat}
           onFocusPlace={(place) => { setFocusPlace(place); setFocusSeat(null); }}
           onFocusSeat={setFocusSeat}
-          envelope={focusSeat ? "sealed" : null}
+          envelope={focusSeat && !sent.has(focusSeat) ? "sealed" : null}
           shake={shake}
           deliverTo={deliverTo}
           onFlatChange={setFlat}
@@ -163,7 +165,7 @@ export function PresomaIsland({ roster, mySeat, untilOpen }: { roster: ReadonlyM
           <h1 className={styles.who}>{`${placeOf(mySeat).team}의 ${me.nickname}`}</h1>
           <p className={styles.sub}>{sub}</p>
         </header>
-        {focusSeat && (
+        {focusSeat && !sent.has(focusSeat) && (
           <button type="button" className={styles.envelope} aria-label={`${seatOf(focusSeat)!.nickname}의 봉투 열기`} aria-busy={asking || undefined} onClick={() => void openEnvelope(focusSeat)} />
         )}
         {overlays}
