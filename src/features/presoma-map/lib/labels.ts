@@ -119,8 +119,7 @@ export function createLabels(
       tight = booths.some((a, i) => booths.some((b, j) => j > i && Math.abs(a.y - b.y) < ((a.h + b.h) / 2) * margin && Math.abs(a.x - b.x) < ((a.w + b.w) / 2) * margin));
       if (tight) container.dataset.min = ""; else delete container.dataset.min;
 
-      const small = narrow ? 28 : 32;
-      const size = (t: Tag) => ({ w: (tight && t.booth ? small : t.w) + 4, h: t.h + 4 });
+      const size = (t: Tag) => ({ w: (tight && t.booth ? 32 : t.w) + 4, h: t.h + 4 }); // 32 = 접힌 부스 폭(CSS)
       const sizes = shown.map(size);
       const keep = (t: Tag, s: { w: number; h: number }) => {
         t.x = T.MathUtils.clamp(t.x, s.w / 2, Math.max(s.w / 2, width - s.w / 2));

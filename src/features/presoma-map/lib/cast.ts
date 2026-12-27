@@ -144,7 +144,7 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
       const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
       const d = Math.hypot(x - p.x, z - p.z);
       if (d < 0.12 * U || d > 0.45 * U || Math.hypot(x - e.seat.slot[0], z - e.seat.slot[1]) > ROAM) continue;
-      if (e.place.seats.some((s) => !elves.has(s.code) && Math.hypot(s.slot[0] - x, s.slot[1] - z) < SPACE)) continue;
+      if (e.place.seats.some((s) => !elves.has(s.code) && Math.hypot(s.slot[0] - x, s.slot[1] - z) < SPACE / 2)) continue; // SPACE 를 다 비우면 혼자인 자리는 갈 곳이 없어요
       const free = [...elves.values()].every((o) => {
         if (o === e) return true;
         const q = o.holder.position;
@@ -275,7 +275,7 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
       let best: SeatCode | null = null, bestD = Infinity;
       camera.updateMatrixWorld();
       for (const [code, e] of elves) {
-        v.copy(e.holder.position).setY(e.holder.position.y + HEIGHT * 0.6 * e.holder.scale.y);
+        v.copy(e.holder.position).setY(e.holder.position.y + (e.body.position.y + HEIGHT * 0.6) * e.holder.scale.y); // 떨어지는 중에도 보이는 몸을 눌러요
         const depth = -side.copy(v).applyMatrix4(camera.matrixWorldInverse).z;
         if (depth <= 0) continue;
         const radius = Math.max(PICK_MIN, (PICK_R * e.holder.scale.y * camera.projectionMatrix.elements[5]) / depth);
