@@ -37,6 +37,7 @@ export function PresomaFlow() {
   const [manageUrl, setManageUrl] = useState<string | null>(null); // 메모리에만 둬요
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [blocked, setBlocked] = useState(false); // 명부 편지는 한 통이라, 보냈는데 내 섬이 안 올라갔으면 운영진만 풀 수 있어요
   const busy = useRef(false);
 
   const myId = me.data?.milemapId ?? null;
@@ -62,7 +63,7 @@ export function PresomaFlow() {
       writePending(next);
       setMade(next);
       await registerToRoster(seat, milemapId);
-      if ((await fetchRoster(qc)).get(seat) !== milemapId) setError(TAKEN);
+      if (![...(await fetchRoster(qc)).values()].includes(milemapId)) setBlocked(true);
     } catch (e) {
       if (isApiError(e, "MAILBOX_ALREADY_EXISTS")) await qc.invalidateQueries({ queryKey: queryKeys.me });
       else if (!milemapId) setError(createMapErrorMessage(e));
@@ -112,6 +113,9 @@ export function PresomaFlow() {
           <PeopleList roster={roster.data} mySeat={mySeat} onPick={() => show("편지 쓰기는 곧 열려요")} />
         </ScreenLayout>
       );
+    }
+    if (blocked) {
+      return <ScreenLayout theme="sky" title={<ScreenTitle sub="운영진에게 알려 주세요. 명부를 정리한 뒤 다시 열면 등록할 수 있어요">{"참가자 등록이\n막혔어요"}</ScreenTitle>} />;
     }
     if (myId && !unfinished) {
       return <ScreenLayout theme="sky" title={<ScreenTitle sub="시크릿 창이나 다른 브라우저에서 들어와 주세요">{"이 브라우저에는\n이미 마일섬이 있어요"}</ScreenTitle>} />;

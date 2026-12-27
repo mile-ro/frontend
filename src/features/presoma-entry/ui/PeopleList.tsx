@@ -16,17 +16,19 @@ export function PeopleList({ roster, mySeat, onPick }: { roster: ReadonlyMap<Sea
   const [placeId, setPlaceId] = useState<PlaceId | null>(null);
   useBackToClose(placeId !== null, () => setPlaceId(null));
   const place = PLACES.find((p) => p.id === placeId);
-  const counts = useQueries({
-    queries: (place?.seats ?? []).map((s) => {
-      const mapId = roster.get(s.code) ?? "";
+  const here = (place?.seats ?? []).filter((s) => roster.has(s.code)); // 입장한 사람의 섬만 받아요
+  const results = useQueries({
+    queries: here.map((s) => {
+      const mapId = roster.get(s.code)!;
       return {
         queryKey: queryKeys.milemap(mapId),
         queryFn: () => api.get(endpoints.milemap(mapId), mileMapSchema),
-        enabled: Boolean(mapId),
         staleTime: 60_000,
+        refetchInterval: 60_000, // 목록을 켜 둔 채로도 새 편지 수가 보이게
       };
     }),
   });
+  const counts = new Map(here.map((s, i) => [s.code, results[i]?.data?.letterCount]));
 
   if (!place) {
     return (
@@ -41,14 +43,14 @@ export function PeopleList({ roster, mySeat, onPick }: { roster: ReadonlyMap<Sea
     <>
       <Button variant="text" onClick={() => window.history.back()}>다른 장소 보기</Button>
       <List>
-        {place.seats.map((s, i) => {
-          const count = counts[i]?.data?.letterCount;
-          const here = roster.has(s.code);
+        {place.seats.map((s) => {
+          const count = counts.get(s.code);
+          const entered = roster.has(s.code);
           return (
             <ListRow
-              key={s.code} nav disabled={!here || s.code === mySeat} className={styles.row} onClick={() => onPick(s.code)}
+              key={s.code} nav disabled={!entered || s.code === mySeat} className={styles.row} onClick={() => onPick(s.code)}
               title={s.code === mySeat ? `${s.nickname} (나)` : s.nickname}
-              sub={!here ? "입장 전" : count === undefined ? s.role : `${s.role} · 편지 ${count}통`}
+              sub={!entered ? "입장 전" : count === undefined ? s.role : `${s.role} · 편지 ${count}통`}
             />
           );
         })}
