@@ -1,0 +1,16 @@
+/* 받은 편지 목록: 몇 통 · 누가 보냈는지 */
+.sheet { gap: 14px; }
+.head { padding-top: 8px; }
+.title { font-size: 19px; line-height: 26px; font-weight: 700; }
+.title b { color: var(--gold, #f4be4f); }
+.sub { margin-top: 2px; font-size: 13px; line-height: 19px; color: var(--text-sub); }
+.list { display: flex; flex-direction: column; gap: 8px; max-height: 52dvh; overflow-y: auto; list-style: none; overscroll-behavior: contain; }
+.row {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 14px 8px 8px; border-radius: 14px;
+  background: var(--night-glass, rgb(255 255 255 / 0.06)); border: 1px solid var(--night-line, rgb(255 255 255 / 0.12)); color: var(--text); text-align: left;
+}
+.row:active { transform: translateY(1px); }
+.row:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.face { flex: none; width: 44px; height: 52px; object-fit: contain; }
+.name { flex: 1; min-width: 0; overflow: hidden; font-size: 15px; line-height: 21px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.open { flex: none; font-size: 13px; line-height: 18px; font-weight: 700; color: var(--gold, #f4be4f); }

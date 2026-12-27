@@ -16,3 +16,6 @@
   border: 0; border-radius: 16px; background: transparent; cursor: pointer;
 }
 .envelope:focus-visible { outline: 2px solid var(--gold, #f4be4f); outline-offset: 4px; }
+
+/* 0시 오픈 불꽃: 화면 전체(섬 위 · 머리글 아래). 터치는 아래로 통과해요 */
+.party { position: absolute; inset: 0; z-index: 1; pointer-events: none; }

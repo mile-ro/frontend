@@ -160,6 +160,7 @@ export function PresomaScene(props: PresomaSceneProps) {
       ndc.set((x / width) * 2 - 1, 1 - (y / height) * 2);
       const seat = cast.pick(ndc);
       if (seat) { p.onFocusSeat(seat); return; }
+      if (p.focusSeat) { p.onFocusSeat(null); return; } // 캐릭터를 보던 중 바깥을 누르면 보기 전 자리(장소 · 전체)로 바로 돌아가요
       ray.setFromCamera(ndc, camera);
       const id = ray.intersectObjects(venue.hits, false)[0]?.object.userData.place as PlaceId | undefined;
       if (id && id !== placeIn(p)?.id) { p.onFocusSeat(null); p.onFocusPlace(id); }
