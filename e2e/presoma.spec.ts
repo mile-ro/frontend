@@ -18,7 +18,7 @@ test("팀 · 이름을 골라 캐릭터를 만들면 명부에 올라가요", as
 });
 
 // 목업: 명부 섬을 빌려 쓰면 카일(b32) · 테리 멘토님(mt0)이 먼저 입장해 있어요 (shared/api/mock/data.ts). 목업은 12/25 0시에 쓰기를 닫아서 그 전 시각으로 봐요
-test("다른 사람 봉투를 눌러 편지를 쓰고 보내면, 다시 눌렀을 때 이미 보냈다고 해요", async ({ page }) => {
+test("다른 사람 봉투를 눌러 편지를 쓰고 보내면, 봉투가 날아간 뒤 그 사람 봉투가 다시 뜨지 않아요", async ({ page }) => {
   await page.goto("/presoma?mockNow=2026-12-20T15:30:00%2B09:00");
   await page.getByRole("button", { name: /커비팀/ }).click();
   await page.getByRole("button", { name: /우찬/ }).click();
@@ -41,8 +41,7 @@ test("다른 사람 봉투를 눌러 편지를 쓰고 보내면, 다시 눌렀�
   await page.getByRole("button", { name: "전달하기" }).click();
   await expect(page.getByText("카일님에게 편지를 전달했어요")).toBeVisible();
 
-  await page.getByRole("button", { name: "카일의 봉투 열기" }).click();
-  await expect(page.getByText("이미 편지를 보냈어요")).toBeVisible();
+  await expect(page.getByRole("button", { name: "카일의 봉투 열기" })).toHaveCount(0); // 보낸 봉투는 날아가 받는 캐릭터에게 안긴 뒤 사라져요
   await page.getByRole("button", { name: "전체 보기" }).click(); // 부스 이름표는 전체 보기에서 보여요
   await expect(page.getByRole("button", { name: /3번 부스.*편지 1통/ })).toBeVisible();
 });
