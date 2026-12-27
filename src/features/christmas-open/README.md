@@ -14,7 +14,7 @@
   - 「편지 N통 모두 파일로 저장」: HTML 파일 하나(`lib/letters-html`). 글꼴 · 요정 · 사진이 모두 안에 있고 스크립트가 없어요. 화면과 같은 모양을 따로 적어 두어서 `LetterBook.module.css` · `LetterSheet.module.css` 를 바꾸면 같이 바꿔요
   - 저장 방법(`shared/lib/save-file`): 아이폰 · 인앱은 공유창, 그 밖은 내려받기. 둘 다 막힌 인앱은 그림은 캡처, 파일은 다른 브라우저 안내
 - **지도에서 다시 보기** (`ui/LetterPopup`, Figma 에 없음): 개봉 뒤(OPENED · CLOSED) `/map` 에서 핀을 누르면 그 편지를 지도 위 팝업으로. 같은 구에서 온 편지도 지도에서 흩어 둬서(entities/christmas-map/lib/pins) 핀 하나에 편지 한 통이에요. 편지지는 C2 와 같은 `ui/LetterPaper`
-- **한 번만 보는 화면**: 0통 C05 · C07 · C08 은 본 기록을 localStorage(`shared/lib/seen-once`)에 남겨요. 다른 기기에서는 다시 떠요
+- **한 번만 보는 화면**: 0통 C05 · C07 은 본 기록을 localStorage(`shared/lib/seen-once`)에 남겨요. 다른 기기에서는 다시 떠요
 - **규칙**: 오픈 여부는 `serverNow()`로 판단, 본문 차단은 서버가 한다.
 - **폴더**: `api/` 개봉 편지, `ui/` 화면
 - **관련 이슈**: FE #9 편지 여는 화면, FE #13 스토리에 자랑하기(C06-s, 한마디 대신 「편지 N통」 카드), FE #11 로그는 GA로

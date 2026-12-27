@@ -60,7 +60,7 @@ export function VisitorMapScreen({ name, letterCount, milestone, countdown, clos
           </div>
           {!closed && <Button onClick={onWrite} aria-busy={writing || undefined}>편지 쓰기</Button>}
           <div className={styles.fold} data-fold aria-hidden={isFolded || undefined} inert={isFolded || undefined}>
-            <div><Button variant="text" className={styles.makeMine} onClick={onMakeMine}>나도 받아 보기</Button></div>{/* 접힐 때 줄어드는 칸은 감싼 div(버튼은 최소 높이가 있어요) */}
+            <div><Button variant="text" className={styles.makeMine} onClick={onMakeMine}>{closed ? "받은 편지 보기" : "나도 받아 보기"}</Button></div>{/* 접힐 때 줄어드는 칸은 감싼 div(버튼은 최소 높이가 있어요) */}
           </div>
         </section>
       )}

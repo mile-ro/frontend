@@ -6,7 +6,7 @@ import { MyMapPage } from "./MyMapPage";
  * - C03 내 마일섬 · C03-s 공유 링크 시트 · C03-m 메뉴 · C03-n 관리 링크 새로 받기 확인
  * - ?new=1 → C00 관리 링크 저장 시트 → C00-b 복사 토스트
  * - ?recovered=1 → C10 토스트 (관리 링크로 들어옴)
- * - 세션 없음 → C09 관리 링크로 열어 주세요 / opensAt 이후 → /map/open / closesAt 이후 첫 진입 → C08
+ * - 세션 없음 → C09 관리 링크로 열어 주세요 / opensAt 이후 → /map/open / closesAt 이후 → 지도
  * 조합: features/christmas-map + share-link + manage-link
  */
 export default function Page() {

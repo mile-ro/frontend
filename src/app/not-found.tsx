@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { publicEnv } from "@/shared/config/public-env";
 import { Button, ScreenLayout, ScreenTitle } from "@/shared/ui";
 import styles from "./not-found.module.css";
 import { MiloFace } from "@/seasons/ui/MiloFace";
@@ -29,7 +30,7 @@ export default function NotFound() {
           <Button onClick={back}>이전으로</Button>
           <div className={styles.links}>
             <Button variant="text" onClick={() => router.push("/map")}>관리 링크로 열기</Button>
-            <Button variant="text" onClick={() => router.push("/")}>내 마일섬 만들기</Button>
+            <Button variant="text" onClick={() => router.push("/")}>{publicEnv.seasonEnded ? "처음으로" : "내 마일섬 만들기"}</Button>
           </div>
         </>
       }

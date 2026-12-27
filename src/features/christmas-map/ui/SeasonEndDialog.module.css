@@ -1,2 +1,0 @@
-/* C08: 버튼 두 개(54 + 44, 간격 4) */
-.buttons { display: flex; flex-direction: column; gap: 4px; width: 100%; }

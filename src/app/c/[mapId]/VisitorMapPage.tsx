@@ -201,7 +201,7 @@ export function VisitorMapPage() {
       )}
       writing={writing}
       onWrite={() => void onWriteTap()}
-      onMakeMine={() => router.push(me.data?.milemapId ? "/map" : "/start")} // 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
+      onMakeMine={() => router.push(closed || me.data?.milemapId ? "/map" : "/start")} // 0시가 지났으면 「받은 편지 보기」라 /map 으로(없으면 관리 링크 입력). 이미 마일섬이 있으면 새로 만들지 않고 내 마일섬으로
       toast={toast}
       dialog={
         <Dialog

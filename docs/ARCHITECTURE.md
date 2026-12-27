@@ -12,7 +12,7 @@
 | 주인: 닉네임 → 마일섬 생성 → **관리 링크 저장** → 스토리로 초대 | 1:1 거리편지 (보내기·받기·배송 조회·보관함·편지함) |
 | 방문자: **공유 링크**로 들어와 로그인 없이 편지 남기기 (닉네임 산타 N) | 매직 링크·이메일 연결 (SES 승인 전) |
 | 12/25 0시 일괄 개봉 → 스토리 뷰어 → "편지 N통 도착" 카드로 스토리 공유 | 외부 브라우저 전환 화면 (인앱 그대로 사용) |
-| 쿠키 없음 → 관리 링크로 복구, 관리 링크 새로 받기 | 새해 편지 (시즌 종료 팝업에서 안내만) |
+| 쿠키 없음 → 관리 링크로 복구, 관리 링크 새로 받기 | 새해 편지 |
 | | 한마디 입력과 한마디 카드 (편지 쓰기 흐름 줄이기, §7-⑤). C06-s 는 「편지 N통」 카드로 바꿔서 넣었어요 |
 
 ## 1. 화면 ↔ 라우트 ↔ 코드
@@ -28,7 +28,6 @@
 | C01 방문자 마일섬 | `/c/[mapId]` | `features/christmas-map/ui/VisitorMapScreen` |
 | 닉네임 → B2 오브제 → B3 사진 → B4 출발 위치 → B5 편지 쓰기(오브제별 편지지) → B6 봉인 → B7 → B7-o | `/c/[mapId]/write` | `features/map-letter` + `entities/sigungu/ui` |
 | C05 → C06 → C07 | `/map/open` | `features/christmas-open` |
-| C08 시즌 종료 팝업 | `/map` (closesAt 이후 1회) | `features/christmas-map/ui/SeasonEndDialog` |
 
 ## 2. 폴더 트리
 
@@ -39,7 +38,7 @@ src/
 ├── app/                       # 라우팅 + feature 조합 (시트·토스트를 언제 띄울지는 여기서만)
 │   ├── (landing)/page.tsx     # A01, 정적 (헬스 체크 GET /)
 │   ├── start/                 # A02
-│   ├── map/                   # C00·C03·C08·C09·C10 토스트 (주인)
+│   ├── map/                   # C00·C03·C09·C10 토스트 (주인)
 │   │   └── open/              # C05~C07 (12/25)
 │   ├── c/[mapId]/             # C01 방문자 (noindex)
 │   │   └── write/             # 닉네임 → B7-o
@@ -49,7 +48,7 @@ src/
 │   ├── manage-link/           # api/ lib/ ui/ C00·C03-n·C09·C10 (카카오 SDK, 토큰 추출)
 │   ├── share-link/            # ui/          C03-s 스토리 카드 + 공유 링크 복사
 │   ├── letter-arrival/        # lib/ ui/      A8 편지 도착 팝업 (안 본 편지 표시)
-│   ├── christmas-map/         # ui/           C03·C03-m·C01·C08
+│   ├── christmas-map/         # ui/           C03·C03-m·C01
 │   ├── map-letter/            # api/ lib/ ui/ 닉네임·B2~B7·B7-o
 │   └── christmas-open/        # api/ ui/      C05·C06·C07
 ├── entities/
@@ -118,7 +117,6 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 | ② 방문자 | C01 | `/c/[mapId]` | christmas-map |
 | | 닉네임 · B2 · B3 · B4 · B5 · B6 · B7 · B7-o | `/c/[mapId]/write` | map-letter + sigungu |
 | ③ 12/25 | C05 · C06 · C07 | `/map/open` | christmas-open |
-| | C08 | `/map` | christmas-map |
 | ④ 쿠키 없음 | C09 | `/map` · `/map/open` | manage-link |
 | | C10 · C10-b | `/m/[token]` → `/map?recovered=1` | manage-link |
 
@@ -142,7 +140,7 @@ Figma MVP 섹션 화면 26개(12/3 오후 기준)가 모두 라우트와 feature
 2. ~~관리 링크 복구 방식~~ → **정함**: `/m/[token]` 페이지가 `POST /api/milemaps/sessions` `{ token }`을 불러요. 서버가 주인 세션 쿠키를 심고 `milemapId`를 돌려줘요. Caddy `/m/*` 규칙은 필요 없어요.
 3. **인스타 인앱에서 카카오 공유창이 뜨는지** (테스트 중). 안 뜨면 C00의 기본 버튼을 "링크 복사"로 바꿔야 해요.
 4. ~~방문자 편지 수 상한~~ → **상한 없음**. **스티커(누끼) 처리 위치**(클라이언트인지 서버인지). 사진은 C02에 "사진 1장 (선택) · 16:9"로 들어가 있어요(파일 저장소 E2 필요). 봉인 필수값은 본문·출발 지역이에요.
-5. **시즌 시각**: opensAt 12/25 00:00 KST와 closesAt(C08 노출 시점)을 정해야 해요.
+5. **시즌 시각**: opensAt 12/25 00:00 KST와 closesAt을 정해야 해요.
 6. **지도 엔진**: `entities/christmas-map/ui/MapCanvas`만 교체하면 돼요.
 7. **위치 가져오기**: 인앱 테스트 표(Figma) 기준으로 지역 검색이 기본, "내 위치 가져오기"는 보조예요. 인앱에서 팝업 없이 멈추는 경우가 있어서 타임아웃(예: 8초) 뒤 실패 토스트를 띄워요. 지도에는 구 단위만, 서버에는 `sigunguCode`만 보내요.
 8. **주인 A07 문구**: 지금 주인 A07의 버튼이 방문자와 같은 "서울 마포구에서 띄우기"예요. 주인은 편지를 띄우는 게 아니라 마일섬 위치를 정하는 거라 "서울 마포구로 정하기" 같은 문구가 맞아 보여요.
