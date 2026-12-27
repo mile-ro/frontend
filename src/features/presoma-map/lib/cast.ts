@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { placeOf, seatOf, type Place, type PresomaActor, type Seat, type SeatCode } from "@/entities/presoma/model";
-import { MILO_HEIGHT, buildMilo, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
+import { MILO_HEIGHT, buildMilo, cheekMaterial, crownMaterial, disposeMilo, type MiloOutfit } from "@/seasons/christmas/milo-3d";
 import { ENVELOPE_SCALE, buildEnvelope, envelopeRestPoint } from "@/seasons/christmas/envelope-3d";
 
 /**
@@ -48,22 +48,29 @@ const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const easeBack = (t: number) => 1 + 3.2 * (t - 1) ** 3 + 2.2 * (t - 1) ** 2;
 const outfitFor = (place: Place): MiloOutfit => (place.id === "mt" ? "santa" : place.id === "st" ? "reindeer" : "elf");
 
-/** 마일로 한 벌을 도형 하나(꼭짓점 색)로 합쳐 캐릭터당 드로 콜을 1번으로 */
-function shapeOf(outfit: MiloOutfit, color: string) {
-  const milo = buildMilo(outfit, null, new THREE.Color(color).getHex(), 0.5); // 31명이라 공을 덜 쪼개요
+/** 합친 도형의 재질 순서. milo-3d 가 재질 userData.layer 로 표시해요(볼터치 decal · 왕관 gold) */
+const LAYERS = ["body", "decal", "gold"] as const;
+
+/** 마일로 한 벌을 도형 하나(꼭짓점 색)로 합쳐요. 볼터치 · 왕관은 재질이 달라서 그룹으로 나눠 그려요(캐릭터당 드로 콜 1~3번) */
+function shapeOf(outfit: MiloOutfit, color: string, leader: boolean) {
+  const milo = buildMilo(outfit, null, new THREE.Color(color).getHex(), 0.5, outfit === "elf" ? { leader } : null); // 31명이라 공을 덜 쪼개요
   milo.updateMatrixWorld(true);
-  const parts: THREE.BufferGeometry[] = [];
+  const parts: THREE.BufferGeometry[][] = LAYERS.map(() => []);
   milo.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const geo = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
     geo.deleteAttribute("uv");
-    const c = (o.material as THREE.MeshStandardMaterial).color;
+    const m = o.material as THREE.MeshStandardMaterial, c = m.color;
     const colors = new Float32Array(geo.attributes.position.count * 3);
     for (let i = 0; i < colors.length; i += 3) c.toArray(colors, i);
-    parts.push(geo.setAttribute("color", new THREE.BufferAttribute(colors, 3)));
+    parts[Math.max(0, LAYERS.indexOf(m.userData.layer))].push(geo.setAttribute("color", new THREE.BufferAttribute(colors, 3)));
   });
-  const merged = mergeGeometries(parts)!;
-  parts.forEach((p) => p.dispose());
+  const layers = parts.map((p) => (p.length ? mergeGeometries(p) : null));
+  const used = layers.flatMap((g, i) => (g ? [{ g, i }] : []));
+  const merged = mergeGeometries(used.map((u) => u.g), true)!;
+  merged.groups.forEach((group, k) => (group.materialIndex = used[k].i));
+  parts.flat().forEach((p) => p.dispose());
+  used.forEach((u) => u.g.dispose());
   disposeMilo(milo);
   return merged;
 }
@@ -84,6 +91,7 @@ function blob() {
 export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera: THREE.PerspectiveCamera; calm: boolean }): Cast {
   const shapes = new Map<string, THREE.BufferGeometry>();
   const miloMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, side: THREE.DoubleSide });
+  const mats = [miloMat, cheekMaterial(), crownMaterial()]; // LAYERS 순서. 볼터치 · 왕관은 milo-3d 와 같은 재질(꼭짓점 색은 안 써요)
   const shadowGeo = new THREE.PlaneGeometry(1.35, 1.2).rotateX(-Math.PI / 2);
   const shadowMat = new THREE.MeshBasicMaterial({ map: blob(), transparent: true, depthWrite: false });
   const ringGeo = new THREE.RingGeometry(0.62, 0.74, 40).rotateX(-Math.PI / 2);
@@ -111,10 +119,10 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
   function join(code: SeatCode, drop: boolean) {
     const place = placeOf(code), seat = place && seatOf(code);
     if (!seat) return;
-    const outfit = outfitFor(place), key = outfit === "elf" ? place.color : outfit;
+    const outfit = outfitFor(place), leader = seat.role === "팀장", key = outfit === "elf" ? `${place.color}${leader ? "+왕관" : ""}` : outfit;
     let shape = shapes.get(key);
-    if (!shape) shapes.set(key, (shape = shapeOf(outfit, place.color)));
-    const holder = new THREE.Group(), body = new THREE.Mesh(shape, miloMat);
+    if (!shape) shapes.set(key, (shape = shapeOf(outfit, place.color, leader)));
+    const holder = new THREE.Group(), body = new THREE.Mesh(shape, mats);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat), ring = new THREE.Mesh(ringGeo, ringMat);
     holder.position.set(seat.slot[0], place.floor, seat.slot[1]);
     holder.rotation.y = place.id === "mt" ? 1.1 : 0.25 + ((place.seats.indexOf(seat) % 5) - 2) * 0.12;
@@ -306,7 +314,7 @@ export function createCast({ scene, camera, calm }: { scene: THREE.Scene; camera
       glowMat.map?.dispose();
       shapes.forEach((s) => s.dispose());
       shadowMat.map?.dispose();
-      [miloMat, shadowGeo, shadowMat, ringGeo, ringMat].forEach((x) => x.dispose());
+      [...mats, shadowGeo, shadowMat, ringGeo, ringMat].forEach((x) => x.dispose());
     },
   };
 }
