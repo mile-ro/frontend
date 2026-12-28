@@ -82,7 +82,7 @@ export function CharacterPicker({ taken, error, onCreate, stage }: {
   return (
     <ScreenLayout theme="sky" title={<ScreenTitle sub="어느 팀인지 골라 주세요">{"나를 찾아\n캐릭터 만들기"}</ScreenTitle>}>
       <ul className={styles.booths}>
-        {PLACES.map((p, i) => (
+        {PLACES.filter((p) => p.id !== "rv").map((p, i) => (
           <li key={p.id} className={styles.pop} style={order(i)}>
             <button type="button" className={styles.booth} style={team(p.color)} onClick={() => setPlaceId(p.id)}>
               <span className={styles.awning} aria-hidden />

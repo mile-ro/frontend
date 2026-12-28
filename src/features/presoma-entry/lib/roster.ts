@@ -1,4 +1,5 @@
 import { PLACES, type SeatCode } from "@/entities/presoma/model";
+import { publicEnv } from "@/shared/config/public-env";
 
 /**
  * 명부 형식: 명부용 섬에 봉인한 편지의 envelopeDesign = 자리 코드 3자 + "_" + 섬 UUID 의 base64url 22자 (총 26자).
@@ -27,5 +28,6 @@ export function parseRoster(pins: { envelopeDesign: string | null; departedAt: s
     const entry = pin.envelopeDesign ? decode(pin.envelopeDesign) : null;
     if (entry && !roster.has(entry[0])) roster.set(...entry);
   }
+  roster.set("rv0", publicEnv.presomaReviewId); // 후기 부스는 명부에 등록하지 않고 늘 열려 있어요
   return roster;
 }

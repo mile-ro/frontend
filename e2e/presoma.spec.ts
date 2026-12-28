@@ -106,3 +106,19 @@ test("카톡 새 창이 막혀 화면이 카카오 페이지로 바뀌어도, �
   await expect(page.getByRole("alertdialog")).toBeHidden();
   expect(await page.evaluate(() => Object.values(sessionStorage).filter((v) => v.includes("/m/")))).toEqual([]); // 챙긴 뒤에는 남기지 않아요
 });
+
+test("후기 부스는 캐릭터 고르기에 없고, 센터에게 한 줄(60자)로 후기를 써요", async ({ page }) => {
+  await page.goto("/presoma?mockNow=2026-12-20T15:30:00%2B09:00");
+  await expect(page.getByRole("button", { name: /커비팀/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /후기 부스/ })).toHaveCount(0);
+  await page.getByRole("button", { name: /커비팀/ }).click();
+  await page.getByRole("button", { name: /우찬/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+  await page.getByRole("button", { name: /나와의 채팅/ }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+
+  await page.getByRole("button", { name: /^후기 부스 편지/ }).click();
+  await page.getByRole("button", { name: "센터", exact: true }).click();
+  await page.getByRole("button", { name: "센터의 봉투 열기" }).click();
+  await expect(page.getByRole("textbox", { name: "센터에게 쓸 편지" })).toHaveAttribute("maxlength", "60");
+});

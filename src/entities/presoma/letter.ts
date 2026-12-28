@@ -6,8 +6,8 @@ import type { SeatCode } from "./model";
  */
 export const PRESOMA_OPENS_AT = Date.parse("2026-12-29T00:00:00+09:00");
 
-/** 멘토님 · 운영진에게는 한 줄만 써요(화면에서만 막아요. 서버 제한은 1,000자) */
-export const isOneLine = (seat: SeatCode) => seat.startsWith("mt") || seat.startsWith("st");
+/** 멘토님 · 운영진 · 후기 부스에는 한 줄만 써요(화면에서만 막아요. 서버 제한은 1,000자) */
+export const isOneLine = (seat: SeatCode) => seat.startsWith("mt") || seat.startsWith("st") || seat.startsWith("rv");
 export const letterMax = (seat: SeatCode) => (isOneLine(seat) ? 60 : 1000);
 
 /** 봉투를 눌렀을 때: 오픈 전 다른 사람 = 쓰기(이미 보냈으면 안내), 오픈 후 내 캐릭터 = 읽기, 그 밖 = 안내 */

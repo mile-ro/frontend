@@ -3,7 +3,7 @@
  * 좌표는 three.js 장면 좌표(y 위, +z 가 입구 쪽)이고 공간 배율 1.2 를 이미 곱한 값이에요. 가구 · 캐릭터 크기는 곱하지 않아요.
  * 닉네임만 담아요. 실명은 넣지 않아요.
  */
-export type PlaceId = "b1" | "b2" | "b3" | "b4" | "b5" | "b6" | "mt" | "st";
+export type PlaceId = "b1" | "b2" | "b3" | "b4" | "b5" | "b6" | "mt" | "st" | "rv";
 /** 장소 + 자리 번호 1자(0부터). 예: "b30"(커비), "mt0"(테리) — 명부(#220)와 같은 형식 */
 export type SeatCode = `${PlaceId}${0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9}`;
 export type PresomaActor = { seat: SeatCode; letterCount: number; mine: boolean };
@@ -67,6 +67,14 @@ export const PLACES: Place[] = [
     label: [staff.x + 0.2, 2.5, 5.6],
     view: { y: 0.8, z: 5.6, r: 2.7 },
     seats: seats("st", [["뚜뚜", "운영진"], ["쳇쳇", "운영진"], ["라헬", "운영진"]], (i) => [staff.x + (i - 1) * 1.3, 5.45]),
+  },
+  // 후기 부스(센터 업무 공간). 참가자가 아니라서 캐릭터 고르기에는 없고, 섬은 publicEnv.presomaReviewId 예요
+  {
+    id: "rv", name: "후기 부스", team: "후기 부스", color: "#1fa89a", x: 13.6 * K, z: -1.2 * K, floor: 0.08,
+    area: [13.6 * K - 1.9, 13.6 * K + 1.9, -1.2 * K + 1.55, -1.2 * K + 2.75],
+    label: [13.6 * K, 3.45, -1.2 * K],
+    view: { y: 1.1, z: -1.2 * K + 0.8, r: 3.2 },
+    seats: seats("rv", [["센터", "후기"]], () => [13.6 * K, -1.2 * K + 1.75]),
   },
 ];
 
