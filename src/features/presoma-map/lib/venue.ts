@@ -248,7 +248,7 @@ export function buildVenue(scene: T.Scene, font: string): Venue {
     box(g, "#ffffff", -0.5, 0.8, 0.05, 0.45, 0.05, 0.32);
     box(g, "#d6453d", 0.55, 0.8, 0, 0.42, 0.26, 0.3);
   }
-  for (const [px, pz] of [[12.4, -5.2], [14.8, -5.2], [12.4, -1.2], [14.8, -1.2], [12.4, 2.8], [14.8, 2.8]]) {
+  for (const [px, pz] of [[12.4, -5.2], [14.8, -5.2], [12.4, 2.8], [14.8, 2.8]]) {
     const x = px * K, z = pz * K;
     box(root, "#c9d4dc", x, 0.07, z, 1.7, 0.7, 0.9);
     box(root, "#33475a", x, 0.8, z - 0.1, 0.75, 0.48, 0.06);
@@ -345,6 +345,10 @@ export function buildVenue(scene: T.Scene, font: string): Venue {
       ctx.fillStyle = "#fff3da";
       ctx.fillRect(0, 0, w, h);
       ctx.fillStyle = c;
+      if (!p.num) { // 번호 없는 후기 부스
+        fit(ctx, f, p.name, w / 2, h / 2 + 3, w - 26, 72);
+        return;
+      }
       ctx.fillRect(0, 0, h, h);
       ctx.fillStyle = onColor(c);
       fit(ctx, f, String(p.num), h / 2, h / 2 + 4, h * 0.7, 96);

@@ -24,8 +24,8 @@ export function createRig(camera: T.PerspectiveCamera) {
     return { x: (dx * c + y * s) * unit, z: (y * c - dx * s) * unit };
   };
   const slide = (dx: number, dz: number) => {
-    pan.x += T.MathUtils.clamp(goal.x + dx, -15, 14) - goal.x; pan.z += T.MathUtils.clamp(goal.z + dz, -7, 8) - goal.z; // 섬 밖으로는 못 나가요
-    goal.x = T.MathUtils.clamp(goal.x + dx, -15, 14); goal.z = T.MathUtils.clamp(goal.z + dz, -7, 8);
+    pan.x += T.MathUtils.clamp(goal.x + dx, -15, 17) - goal.x; pan.z += T.MathUtils.clamp(goal.z + dz, -7, 8) - goal.z; // 섬 밖으로는 못 나가요
+    goal.x = T.MathUtils.clamp(goal.x + dx, -15, 17); goal.z = T.MathUtils.clamp(goal.z + dz, -7, 8);
   };
 
   function aim({ place, seat }: View) {

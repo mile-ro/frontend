@@ -72,6 +72,7 @@ function initialState() {
   ];
   // 프리소마(#221): 명부용 섬을 친구 마일섬으로 빌려 쓸 때, 먼저 입장한 두 명(카일 · 테리 멘토님)의 섬과 명부 편지를 깔아 둬요
   if (publicEnv.appEnv === "dev" && publicEnv.presomaRosterId === FRIEND_MAP_ID) {
+    maps.set(publicEnv.presomaReviewId, { milemapId: publicEnv.presomaReviewId, name: "후기", ownerSigunguCode: "26410", isOwner: false });
     for (const [i, [seat, name, mapId, entry]] of ([
       ["b32", "카일", "5c0a1d2e-3f40-4a5b-8c6d-7e8f9a0b1c2d", "b32_XAodLj9ASluMbX6PmgscLQ"],
       ["mt0", "테리", "6d1b2e3f-4051-4b6c-9d7e-8f9a0b1c2d3e", "mt0_bRsuP0BRS2ydfo-aCxwtPg"],

@@ -34,7 +34,7 @@ export function PeopleList({ roster, mySeat, onPick }: { roster: ReadonlyMap<Sea
     return (
       <List>
         {PLACES.map((p) => (
-          <ListRow key={p.id} nav title={p.team} sub={`${p.seats.filter((s) => roster.has(s.code)).length}/${p.seats.length}명 입장`} onClick={() => setPlaceId(p.id)} />
+          <ListRow key={p.id} nav title={p.team} sub={p.id === "rv" ? "후기 남기기" : `${p.seats.filter((s) => roster.has(s.code)).length}/${p.seats.length}명 입장`} onClick={() => setPlaceId(p.id)} />
         ))}
       </List>
     );
