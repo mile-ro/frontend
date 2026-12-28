@@ -11,8 +11,8 @@ export const publicEnv = {
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? "",
   /** 프리소마 참가자 명부용 섬 ID(개발 서버, mile-ro/backend#104). 공개돼도 되는 값이에요. env 는 목업 · e2e 에서 바꿔 끼울 때만 써요 */
   presomaRosterId: process.env.NEXT_PUBLIC_PRESOMA_ROSTER_ID || "25b149c6-d5c6-4bff-be1f-594cf5570e69",
-  /** 프리소마 후기 섬 ID(개발 서버). 공개돼도 되는 값이에요. 관리 링크는 저장소에 넣지 않아요 */
-  presomaReviewId: "7ed658d5-bbe0-4c49-9413-87712e3311df",
+  /** 프리소마 후기 섬 ID(개발 서버). 공개돼도 되는 값이에요(관리 링크는 저장소에 넣지 않아요). env 는 목업 · e2e 에서 바꿔 끼울 때만 써요 */
+  presomaReviewId: process.env.NEXT_PUBLIC_PRESOMA_REVIEW_ID || "7ed658d5-bbe0-4c49-9413-87712e3311df",
   /** GA4 측정 ID(G-XXXX). 비우면 GA가 완전히 꺼져요 */
   gaId: process.env.NEXT_PUBLIC_GA_ID ?? "",
   /** 카카오 JS SDK 키 (관리 링크를 카톡 「나와의 채팅」에 보내기). 없으면 링크 복사로 대신해요 */

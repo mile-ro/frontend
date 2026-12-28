@@ -122,3 +122,22 @@ test("후기 부스는 캐릭터 고르기에 없고, 센터에게 한 줄(60자
   await page.getByRole("button", { name: "센터의 봉투 열기" }).click();
   await expect(page.getByRole("textbox", { name: "센터에게 쓸 편지" })).toHaveAttribute("maxlength", "60");
 });
+
+test("3D 를 못 그리면 뜨는 목록에서 후기 부스는 입장 인원을 세지 않아요", async ({ page }) => {
+  await page.addInitScript(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    // @ts-expect-error WebGL 을 못 쓰는 브라우저 흉내
+    HTMLCanvasElement.prototype.getContext = function (type: string, ...rest) {
+      return /webgl/.test(type) ? null : orig.call(this, type, ...rest);
+    };
+  });
+  await page.goto("/presoma?mockNow=2026-12-20T15:30:00%2B09:00");
+  await page.getByRole("button", { name: /커비팀/ }).click();
+  await page.getByRole("button", { name: /우찬/ }).click();
+  await page.getByRole("button", { name: "캐릭터 만들기" }).click();
+  await page.getByRole("button", { name: /나와의 채팅/ }).click();
+  await page.getByRole("button", { name: "닫기" }).click();
+
+  await expect(page.getByRole("button", { name: /후기 부스.*후기 남기기/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /후기 부스.*입장/ })).toHaveCount(0);
+});
